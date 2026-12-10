@@ -3,13 +3,13 @@
 ; `extend Γ A` is Γ with the object formula A available as its newest assumption. Unary `⊢ A`
 ; is connected explicitly to the empty-context sequent `empty ⊢ A`.
 
-infix → 30 29
-prefix ⊢ 90
-infix ⊢ 10 10
+notation _→_ 30 29
+notation ⊢_ 90
+notation _⊢_ 10 10
 arity extend 2
 
 const →, ⊢, extend, empty
-prop ⊢ 0
+prop _⊢_ 0, ⊢_ 0
 
 var A, B, Γ
 

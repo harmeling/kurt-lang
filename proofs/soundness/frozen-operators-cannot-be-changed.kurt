@@ -14,14 +14,14 @@ expect "EvalError"
 
 ; a file's own operators can still be chained after the frozen ones: `a = b and b lt c`
 ; concluding `a lt c` says nothing new about `=`
-infix lt 20 20
-prop lt 0
+notation _lt_ 20 20
+prop _lt_ 0
 expect "EvalError"
     chain lt =         ; but this one would conclude `=` from `lt`
 chain = lt
 
 ; and a file can't declare `flat`/`sym` for an operator it already used in a formula
-infix plus 60 60
+notation _plus_ 60 60
 const a, b
 use a plus b = b plus a
 expect "EvalError"

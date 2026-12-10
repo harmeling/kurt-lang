@@ -2,7 +2,7 @@
 
 load logic
 arity P 1
-prop P, B, C
+prop P_, B, C
 const P, B, C
 use ∀ a (P(a) ⇒ B)
 use B ⇒ C

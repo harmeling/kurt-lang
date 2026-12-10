@@ -14,12 +14,12 @@ default real              ; every symbol of this file is a number, except where 
 ;; the intervals
 const Icc, Ico, Ioc, Ioo
 arity Icc 2, Ico 2, Ioc 2, Ioo 2
-set Icc 0, Ico 0, Ioc 0, Ioo 0           ; a set of numbers, of the two numbers at its places 1 and 2
-real Icc 1 2, Ico 1 2, Ioc 1 2, Ioo 1 2
-tex Icc [$1, $2]
-tex Ico [$1, $2)
-tex Ioc ($1, $2]
-tex Ioo ($1, $2)
+set Icc__ 0, Ico__ 0, Ioc__ 0, Ioo__ 0           ; a set of numbers, of the two numbers at its places 1 and 2
+real Icc__ 1 2, Ico__ 1 2, Ioc__ 1 2, Ioo__ 1 2
+tex Icc__ [$1, $2]
+tex Ico__ [$1, $2)
+tex Ioc__ ($1, $2]
+tex Ioo__ ($1, $2)
 use $x ∈ Icc $a $b  ≡  $a <= $x ∧ $x <= $b     "in-Icc"
 use $x ∈ Ico $a $b  ≡  $a <= $x ∧ $x < $b      "in-Ico"
 use $x ∈ Ioc $a $b  ≡  $a < $x ∧ $x <= $b      "in-Ioc"
@@ -29,10 +29,10 @@ use Ico $a $b ⊂ Real     "Ico-sub-real"
 use Ioc $a $b ⊂ Real     "Ioc-sub-real"
 use Ioo $a $b ⊂ Real     "Ioo-sub-real"
 ; `kurt --lean`: the sets of the embedded numbers with the property (`k_numset`), so the eight rules are theorems of Mathlib
-lean Icc k_numset (fun x_ => $1 ≤ x_ ∧ x_ ≤ $2)
-lean Ico k_numset (fun x_ => $1 ≤ x_ ∧ x_ < $2)
-lean Ioc k_numset (fun x_ => $1 < x_ ∧ x_ ≤ $2)
-lean Ioo k_numset (fun x_ => $1 < x_ ∧ x_ < $2)
+lean Icc__ k_numset (fun x_ => $1 ≤ x_ ∧ x_ ≤ $2)
+lean Ico__ k_numset (fun x_ => $1 ≤ x_ ∧ x_ < $2)
+lean Ioc__ k_numset (fun x_ => $1 < x_ ∧ x_ ≤ $2)
+lean Ioo__ k_numset (fun x_ => $1 < x_ ∧ x_ < $2)
 
 ;; the progressions
 ; sets of numbers with `...` (an arithmetic progression): `{a, ..., c}` the numbers from `a` to

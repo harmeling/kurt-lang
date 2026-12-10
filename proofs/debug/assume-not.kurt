@@ -1,8 +1,8 @@
 ; assume-not.kurt
 
-prefix not        18     ; logical not
-infix  iff     10 10     ; logical if-and-only-if
-prop   not     0 1       ; `not` and its inputs have type prop
+notation not_ 18         ; logical not
+notation _iff_ 10 10     ; logical if-and-only-if
+prop not_ 0 1            ; `not` and its inputs have type prop
 
 use %A iff %A                                                       "iff-reflexive"
 use (sub %x %a %A) and (%a iff %b)  implies  (sub %x %b %A)         "iff-subst"

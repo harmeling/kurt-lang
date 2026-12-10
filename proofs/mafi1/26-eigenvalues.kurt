@@ -9,7 +9,7 @@ use $x ∈ V ∧ $y ∈ V  ⇒  f($x + $y) = f($x) + f($y)                   "f-
 use $a ∈ K ∧ $x ∈ V  ⇒  f($a · $x) = $a · f($x)                      "f-homogeneous"
 
 ; Definition: v is an eigenvector of f for the eigenvalue λ
-arity eigenvector (_, _)
+notation eigenvector(_,_)
 def eigenvector($v, $l)  ⇔  f($v) = $l · $v ∧ $v ≠ 0                 "eigenvector"
 
 ; Definition: the eigenspace E_λ = Kern(f - λ Id)

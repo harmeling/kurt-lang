@@ -1,5 +1,5 @@
 ; an operator written with its holes: `_+_` (infix), `-_` (prefix), `_!` (postfix), also `_∧_` and `_implies_`.
-; It is the operator itself as a term, like `(+)`, and applied to its arguments it is the same term as the operator
+; It is the operator itself as a term (the older form `(+)` is an error since 2026-12-04), and applied to its arguments it is the same term as the operator
 ; between them: `_+_(a, b)` is `a + b`.
 load number
 const a, b
@@ -38,3 +38,25 @@ expect "EvalError" "takes 2 arguments"
 ; an operator that is declared nowhere is no operator: not a new constant of that name
 expect "ParseError" "`_<+>_` is `<+>` with its holes, but `<+>` is no operator here"
     use group(ℝ, _<+>_, 0, -_)
+
+; a word prefix operator with its hole: `not_` (the word and the `_` are separate tokens; before 2026-11-23 it was
+; `not` applied to a name `_`)
+const P
+show (not P) implies not_(P)
+proof
+    assume not P
+        not P
+
+; a function symbol with one argument may be written with its hole: `g_` is `g` (2026-12-04; before, an error, and
+; before 2026-11-23 `g` applied to a name `_`)
+const g, h
+arity g 1
+arity h 2
+(group(ℝ, _+_, 0, g_)) iff (group(ℝ, _+_, 0, g))
+; with more arguments, one hole is not its shape: it is passed by its name
+expect "ParseError" "`h_` has one hole, but the function symbol `h` takes 2 arguments -- pass it by its name, `h`"
+    use group(ℝ, _+_, 0, h_)
+
+; the older form, the operator alone in round brackets, is an error that says the form with holes (2026-12-04)
+expect "ParseError" "`(+)` is no longer an operator as a term: write it with its holes, `_+_`"
+    use group(ℝ, (+), 0, g)

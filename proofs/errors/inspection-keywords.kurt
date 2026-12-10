@@ -1,6 +1,7 @@
 ; the keywords that only print something -- the declarations without arguments list what is
 ; declared so far, and the inspection keywords show the state -- and their wrong uses
 load number
+calc on
 const c
 use c > 0 "c-pos"
 show c + 1 > 1
@@ -56,6 +57,11 @@ expect "EvalError"
     calc maybe
 expect "EvalError"
     calc on, off
+; `calc on` holds for the whole file, like a `use`: at the top level, once, and no `calc off` (2026-12-04)
+expect "EvalError" "there is no `calc off`"
+    calc off
+expect "EvalError" "`calc on` is not allowed inside `expect`"
+    calc on
 expect "EvalError"
     syntax 1
 expect "EvalError"

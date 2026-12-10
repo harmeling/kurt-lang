@@ -58,20 +58,20 @@ class TestKernelReading(unittest.TestCase):
     def test_binder_reading(self):
         kb = self.kb
         self.assertEqual(kurt.k_bound(S('$$1'), kb), '$$1')
-        self.assertEqual(kurt.k_bound([S('in'), S('$$1'), S('A')], kb), '$$1')           # one variable
-        self.assertEqual(kurt.k_bound([S('in'), S('$$1'), S('$$2')], kb), '$$1')         # the left one
-        self.assertEqual(kurt.k_bound([S('in'), S('x'), S('A')], kb), 'x')               # a new name
+        self.assertEqual(kurt.k_bound([S('_in_'), S('$$1'), S('A')], kb), '$$1')           # one variable
+        self.assertEqual(kurt.k_bound([S('_in_'), S('$$1'), S('$$2')], kb), '$$1')         # the left one
+        self.assertEqual(kurt.k_bound([S('_in_'), S('x'), S('A')], kb), 'x')               # a new name
         with self.assertRaises(kurt.KernelReject):
-            kurt.k_bound([S('in'), S('A'), S('A')], kb)                                  # nothing to bind
+            kurt.k_bound([S('_in_'), S('A'), S('A')], kb)                                  # nothing to bind
 
     def test_alpha_equivalence(self):
         kb = self.kb
-        P = lambda x: [S('in'), S(x), S('A')]
+        P = lambda x: [S('_in_'), S(x), S('A')]
         forall = lambda x, body: [S('forall'), S(x), body]
         self.assertTrue(kurt.k_equal(forall('$$1', P('$$1')), forall('$$2', P('$$2')), kb))
         self.assertFalse(kurt.k_equal(forall('$$1', P('$$1')), forall('$$2', P('$$1')), kb))   # free vs bound
-        self.assertTrue(kurt.k_equal([S('='), S('a'), S('b')], [S('='), S('b'), S('a')], kb))  # `=` either way
-        self.assertFalse(kurt.k_equal([S('in'), S('a'), S('b')], [S('in'), S('b'), S('a')], kb))
+        self.assertTrue(kurt.k_equal([S('_=_'), S('a'), S('b')], [S('_=_'), S('b'), S('a')], kb))  # `=` either way
+        self.assertFalse(kurt.k_equal([S('_in_'), S('a'), S('b')], [S('_in_'), S('b'), S('a')], kb))
 
 
 if __name__ == '__main__':

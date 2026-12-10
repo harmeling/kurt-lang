@@ -18,7 +18,7 @@ f(b) = a
 ; replacement. Kurt is a one-step checker, not a multi-step simplifier.
 ;
 ; A longer derivation chains several such one-step rewrites, each line continuing from the
-; previous line's right-hand side instead of restating it -- see keywords/33-chain.kurt for how
+; previous line's right-hand side instead of restating it -- see keywords/35-chain.kurt for how
 ; `chain` works and which operators may be mixed this way:
 
 f(a) = a
@@ -27,11 +27,11 @@ f(a) = b
 ;
 ; A rule with conditions works for rewriting too, if the conditions are facts: with
 ; `$a ∈ K ⇒ $a · 1 = $a` and `b ∈ K`, the step from `c · (b · 1) = a` to `c · b = a` is
-; accepted -- Kurt derives the instance `b · 1 = b` and shows it as a step of its own (line `38a`
-; before line 38):
+; accepted -- Kurt derives the instance `b · 1 = b` as a step of its own and names its rule in
+; the reason of line 38, `by equal-elim(one-right(36), 37)` (`cert 38` shows both steps):
 
 load set
-infix · 70 70                   ; `·` is written between its arguments (keywords/27-infix.kurt)
+notation _·_ 70 70              ; `·` is written between its arguments (keywords/27-infix.kurt)
 use $x ∈ K  ⇒  $x · 1 = $x      "one-right"
 use b ∈ K
 use c · (b · 1) = a

@@ -1,0 +1,4 @@
+; `to` as an infix operator: set.kurt's `→` of `_:_→_` (for proofs/debug/shapes-share-a-token.kurt)
+notation _to_ 30 30
+const a, b
+use a to b "to-infix"

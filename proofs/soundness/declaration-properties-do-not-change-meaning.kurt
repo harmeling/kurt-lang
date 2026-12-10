@@ -3,33 +3,39 @@
 
 load propositional
 
-expect "EvalError" "can not be `flat`"
-    prefix f 90
-    infix f 50 50
-    flat f
-
-expect "EvalError" "can not also be prefix"
-    infix f 50 50
-    flat f
-    prefix f 90
+; a flat operator may also be prefix, like `-` (todo 73): `f_` and `_f_` are two heads, and
+; flattening `_f_` keeps a prefix `f` around it -- before, `f (A f B)` became `A f B`
+notation f_ 90
+notation _f_ 50 50
+flat f
+prop _f_ 0 1 2, f_ 0 1
+prop A, B, C
+use not f (A f B)
+use A f B
+expect "ProofError"
+    false
+use f (A f (B f C))
+f ((A f B) f C)
+expect "ProofError"
+    (A f B) f C
 
 expect "EvalError" "can not be `sym`"
-    infix q 20 20
+    notation _q_ 20 20
     binder q
     sym q
 
 expect "EvalError" "can not be a binding operator"
-    infix q 20 20
+    notation _q_ 20 20
     sym q
     binder q
 
 expect "EvalError" "explicit arity"
     arity h 2
-    prefix h 90
+    notation h_ 90
 
 expect "EvalError" "between 0 and its arity 1"
-    prefix p 90
-    prop p 0 2
+    notation p_ 90
+    prop p_ 0 2
 
 expect "EvalError" "a term as its result"
     builtin arithmetic add
@@ -38,4 +44,4 @@ expect "EvalError" "a term as its result"
 expect "EvalError" "first position"
     prop binderop 0 1
     arity binderop 2
-    binder binderop 90
+    binder binderop

@@ -29,7 +29,7 @@ class TestBracketSexprDisplay(unittest.TestCase):
         # a user-declared custom bracket pair is internally represented as a synthetic
         # combined token (e.g. `[$$$]`) so the parser can recognise the bracket-placeholder
         # node later. Displaying it should show `[]`, never the internal `$$$` marker.
-        out = run_kurt('brackets "[" "]"\nprop A\nparse [A]\n')
+        out = run_kurt('notation [_]\nprop A\nparse [A]\n')
         self.assertIn('([] A)', out)
         self.assertNotIn('$$$', out)
 

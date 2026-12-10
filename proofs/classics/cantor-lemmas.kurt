@@ -1,0 +1,32 @@
+;; cantor-lemmas.kurt
+; the diagonal set of Cantor's theorem and its two properties (cantor.kurt loads this file).
+; Mappings are the mappings of set.kurt (`f ∈ A → B`, applied `f(a)`); no axiom beyond set.kurt.
+load set
+var A, h, a    ; the set, the mapping and an element: the lemmas hold for all of them
+set h          ; a mapping is a set (a fact gives no sort, doc/kurt-ref.md §5.3)
+
+; the diagonal set of a mapping h on A: the elements a of A with a ∉ h(a) -- a `def`, conservative
+def diag(A, h) = {x ∈ A | ¬(x ∈ h(x))}                            "diag"
+
+; the diagonal set is a subset of A, an element of its power set
+show diag(A, h) ∈ Pow(A)                                          "diag-in-pow"
+proof
+    let c ∈ diag(A, h)
+        c ∈ {x ∈ A | ¬(x ∈ h(x))}
+        c ∈ A
+    diag(A, h) ⊂ A
+qed
+
+; an element a of A is in the diagonal set exactly if it is not in h(a)
+show a ∈ A  ⇒  (a ∈ diag(A, h)  ⇔  ¬(a ∈ h(a)))                    "diag-member"
+proof
+    assume a ∈ A
+        a ∈ {x ∈ A | ¬(x ∈ h(x))}  ⇔  a ∈ A ∧ ¬(a ∈ h(a))        ; separation
+        a ∈ diag(A, h)  ⇔  a ∈ A ∧ ¬(a ∈ h(a))
+        assume a ∈ diag(A, h)
+            a ∈ A ∧ ¬(a ∈ h(a))
+            ¬(a ∈ h(a))
+        assume ¬(a ∈ h(a))
+            a ∈ diag(A, h)
+        a ∈ diag(A, h)  ⇔  ¬(a ∈ h(a))
+qed

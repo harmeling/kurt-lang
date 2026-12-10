@@ -11,3 +11,29 @@ syntax implies
 
 ; With no argument, `syntax` prints *all* declared syntax, at every level:
 syntax
+
+; `syntax X` shows how one symbol is read: by its token, `syntax -`, every shape of
+; it (the prefix `-_` and the infix `_-_`); by a shape, `syntax -_`, that one only.
+
+syntax and
+
+; The declaring keywords so far work the same way: alone, each lists its
+; declarations, with the level and the file and line where each was declared --
+; `const` the constants, `prop` the statement places.  And `load` alone shows
+; which files are loaded.  Together they show what a `load` brought along:
+
+load group
+
+load
+const
+prop
+
+; For one symbol, `syntax star` says how it is read and `theory star` lists the
+; facts that mention it (13-theory.kurt).
+
+syntax star
+theory star
+
+; Only what a theory exports survives loading: its labelled facts and the
+; symbols they need. Local declarations, unlabelled facts and the lines of
+; its proofs stay in its file (17-local.kurt).

@@ -6,6 +6,7 @@
 ;; eight laws (with them, a proof could cite its own law) -- so it is a helper, not a test of its
 ;; own.
 load analysis
+calc on
 
 show ($x - $y) + $y = $x
 proof
@@ -58,16 +59,12 @@ show 2 * $x = $x + $x
 proof
     (1 + 1) * $x = 1 * $x + 1 * $x
                  = $x + $x
-    calc on
     2 * $x = $x + $x
-    calc off
 qed
 
 show $x / 2 + $x / 2 = $x
 proof
-    calc on
     2 ≠ 0
-    calc off
     (2 * $x) / 2 = $x
     $x / 2 + $x / 2 = ($x + $x) / 2
                     = (2 * $x) / 2

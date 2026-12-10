@@ -1,21 +1,21 @@
 ; each misuse of a grammar declaration (`infix`, `prefix`, `postfix`, `brackets`, `arity`,
 ; `binder`, `flat`, `sym`, `chain`, `alias`, `var`, `const`, `prop`) is rejected with an error,
 ; and the declaration isn't half-done -- see doc/kurt-ref.md §4
-infix   plus 60 60
-prefix  neg 80
-postfix fac 82
-brackets < >
+notation _plus_ 60 60
+notation neg_ 80
+notation _fac 82
+notation <_>
 const   c
 var     v
 arity   f 2
 
 ; a symbol can have one role only (an infix operator may also be prefix, like `-`)
 expect "EvalError"
-    postfix plus 82
+    notation _plus 82
 expect "EvalError"
-    brackets plus neg
+    notation plus_neg
 expect "EvalError"
-    brackets << neg
+    notation <<_neg
 expect "EvalError"
     alias c plus
 expect "EvalError"
@@ -35,16 +35,37 @@ expect "EvalError"
 
 ; a binder needs an arity of at least two, first, and isn't an operator
 expect "EvalError"
-    binder g 90
+    binder g
 arity h 1
 expect "EvalError"
-    binder h 90
+    binder h
 expect "EvalError"
     binder neg                      ; (an infix operator can be a binder, like set.kurt's `|`)
 arity b 2
-binder b 90
+binder b
 expect "EvalError"
     prop b 0 1
+
+; the power of a binder's body is a part of its notation (todo 73, step 4): `notation bb__ 65`, then `binder bb`
+notation bb__ 65
+expect "EvalError" "goes with the notation, `notation bb__ 65`, then `binder bb`"
+    binder bb 65
+expect "ParseError" "only a binder reads"
+    use bb 1 2
+binder bb
+notation bs_(_,_)_ 65
+expect "ParseError" "name it so, `bs_(_,_)_`"
+    binder bs_(_)_                  ; (a binder named by its shape, `binder bs_(_,_)_`, as `binder bs`)
+expect "EvalError" "a positive number"
+    notation dd__ 0
+expect "EvalError" "takes at most one power"
+    notation dd__ 60 60
+expect "EvalError" "takes no power"
+    notation ee_(_,_) 65
+expect "EvalError" "without spaces, `notation ee_(_,_)`"
+    notation ee _ (_,_)
+expect "EvalError" "without spaces, `notation ee(_,_)`"
+    notation ee(_, _)
 
 ; `flat` and `sym` are for infix operators, once
 expect "EvalError"
@@ -59,11 +80,11 @@ expect "EvalError"
     sym plus
 
 ; a chain needs different infix operators, and no cycle with other chains
-infix lt 20 20
-infix le 20 20
-prop lt 0, le 0
+notation _lt_ 20 20
+notation _le_ 20 20
+prop _lt_ 0, _le_ 0
 chain le lt
-infix ge 20 20
+notation _ge_ 20 20
 expect "EvalError"
     chain ge ge
 expect "EvalError"
@@ -77,13 +98,37 @@ expect "EvalError" "symbol `P` is already declared prop"
     prop P
 use c = c plus c
 expect "EvalError"
-    prop plus 0
+    prop _plus_ 0
 expect "EvalError"
     const c plus
 expect "EvalError"
     var c
 
+; `infix`, `prefix`, `postfix`, `brackets` are sugar for `notation` with the token only (todo 73): a shape is redundant
+expect "EvalError" "`infix` takes the token"
+    infix _times_ 70 70
+expect "EvalError" "`postfix` takes the token"
+    postfix _bang 82
+expect "EvalError" "`prefix` takes the token"
+    prefix minus_ 72
+expect "EvalError" "`brackets` takes the token"
+    brackets [_]
+; `arity` takes the name and a number: `arity f__ 2` and a shape of the arguments are errors
+expect "EvalError" "`arity` takes the name of the function symbol"
+    arity k__ 2
+expect "EvalError" "`notation g(_,_)`"
+    arity g (_,_)
+expect "EvalError" "`notation g_`"
+    notation g(_)
 ; the wrong number or kind of arguments
+expect "EvalError" "takes 2 power(s)"
+    notation _times_ 70
+expect "EvalError" "takes 1 power(s)"
+    notation minus_ 72 72
+expect "EvalError" "takes 0 power(s)"
+    notation [_] 1
+expect "EvalError" "`notation` takes a shape"
+    notation times 70 70
 expect "EvalError"
     infix times 70
 expect "EvalError"
@@ -114,11 +159,11 @@ use u = u plus w
 expect "EvalError"
     arity u 2
 expect "EvalError"
-    binder u 90
+    binder u
 expect "EvalError"
-    brackets u w2
+    notation u_w2
 expect "EvalError"
-    brackets w3 u
+    notation w3_u
 expect "EvalError"
     var u
 expect "EvalError"
@@ -126,9 +171,9 @@ expect "EvalError"
 expect "EvalError"
     alias u c
 expect "EvalError"
-    prefix u 80
+    notation u_ 80
 expect "EvalError"
-    postfix u 80
+    notation _u 80
 
 ; `load` needs a file that exists
 expect "EvalError"

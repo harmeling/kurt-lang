@@ -124,7 +124,8 @@ class TestReplay(KurtcTestCase):
                                         '                      = (x · x + 1 · x) + (x + 1) · (- 1)\n')
         self.run_file(self.write('warm.kurt', 'load field\n'))      # (field.kurt checked: only the lines below count)
         out1, searches1 = self.count_searches(path, 'match_all_theory')
-        self.assertIn('9a by distributive-right', out1)
+        self.assertIn('by equal-elim(distributive-right(one-in-field, 3, 3), 8)', out1)     # (the instance `9a` is cited by its rule, not printed)
+        self.assertNotIn('9a', out1)
         out2, searches2 = self.count_searches(path, 'match_all_theory')
         self.assertEqual(out1, out2)
         self.assertGreater(searches1, 0)
@@ -166,11 +167,11 @@ class TestReplay(KurtcTestCase):
         # the certificate of a rewriting step with a derived instance (`7a`) refers to that step,
         # which doesn't exist yet on the next run -- then the search has to be the full one again
         # (it used to be the plain one, without the shortcuts, and failed)
-        path = self.write('cr.kurt', 'load set\ninfix · 70 70\nconst K, a, b, c\nuse $a ∈ K  ⇒  $a · 1 = $a  "K7"\n'
+        path = self.write('cr.kurt', 'load set\nnotation _·_ 70 70\nconst K, a, b, c\nuse $a ∈ K  ⇒  $a · 1 = $a  "K7"\n'
                                      'use b ∈ K\nuse c · (b · 1) = a\nc · b = a\n')
         self.run_file(path)
         self.assertTrue(Path(str(path) + 'c').exists())
-        self.assertIn('7a by K7', self.run_file(path))
+        self.assertIn('by equal-elim(K7(5), 6)', self.run_file(path))     # (the instance `7a` by its rule, with its premise)
 
     def test_changed_source_ignores_the_kurtc(self):
         path = self.write('mp.kurt', 'prop A, B\nuse A implies B\nuse A\nB\n')
@@ -189,7 +190,7 @@ class TestReplay(KurtcTestCase):
         forged['steps']['4'][0]['rule']['file'] = str(bad)
         forged['steps']['4'][0]['facts'][0]['file'] = str(bad)
         # the stored rule is exactly line 2 of `bad.kurt`, so it is found -- only the kernel can object
-        forged['steps']['4'][0]['rule']['expr'] = {'e': [['SYMBOL', 'implies'], ['SYMBOL', 'B'], ['SYMBOL', 'A']]}
+        forged['steps']['4'][0]['rule']['expr'] = {'e': [['SYMBOL', '_implies_'], ['SYMBOL', 'B'], ['SYMBOL', 'A']]}
         Path(str(bad) + 'c').write_text(json.dumps(forged))
         verdicts = []
         verify = kurt.kernel_verify
@@ -257,9 +258,9 @@ class TestForgedCertificates(KurtcTestCase):
         file, line = theory_line('set', 'empty-set')
         S = lambda v: ['SYMBOL', v]
         E = lambda *c: {'e': list(c)}
-        self.forge(path, '2', {'goal': E(S('not'), E(S('in'), ['INT', 0], S('Nat'))),
+        self.forge(path, '2', {'goal': E(S('not_'), E(S('_in_'), ['INT', 0], S('Nat'))),
                                'rule': {'file': file, 'line': line, 'label': 'empty-set', 'direction': None,
-                                        'expr': E(S('not'), E(S('in'), S('$$c0'), S('$$c1')))},
+                                        'expr': E(S('not_'), E(S('_in_'), S('$$c0'), S('$$c1')))},
                                'form': 'fact', 'facts': [], 'premise_fresh': [], 'conclusion_fresh': [], 'fact_fresh': [],
                                'values': [['$$c0', ['INT', 0]], ['$$c1', S('Nat')]]})
         with self.assertRaises(kurt.KurtException) as e:
@@ -273,10 +274,10 @@ class TestForgedCertificates(KurtcTestCase):
         fact_file, fact_line = theory_line('number', 'factorial-base')
         S = lambda v: ['SYMBOL', v]
         E = lambda *c: {'e': list(c)}
-        fact = E(S('='), E(S('!'), ['INT', 0]), ['INT', 1])
+        fact = E(S('_=_'), E(S('_!'), ['INT', 0]), ['INT', 1])
         self.forge(path, '2', {'goal': S('false'),
                                'rule': {'file': file, 'line': line, 'label': 'bottom-elim', 'direction': 'rl',
-                                        'expr': E(S('implies'), S('false'), S('%%c0'))},
+                                        'expr': E(S('_implies_'), S('false'), S('%%c0'))},
                                'form': 'impl', 'facts': [{'file': fact_file, 'line': fact_line, 'label': 'factorial-base',
                                                           'direction': None, 'expr': fact}],
                                'premise_fresh': [], 'conclusion_fresh': [], 'fact_fresh': [],
@@ -295,7 +296,7 @@ class TestForgedCertificates(KurtcTestCase):
                 verdicts['constant'] = verify(dataclasses.replace(cert, values=values), kb)
                 clone = cert.rule.clone(['implies', cert.expr, cert.expr], kb)
                 clone.direction_of = cert.rule.simplified_expr         # not an `iff`
-                clone.simplified_expr = [kurt.Token('SYMBOL', 'implies'), cert.expr, cert.expr]
+                clone.simplified_expr = [kurt.Token('SYMBOL', '_implies_'), cert.expr, cert.expr]
                 verdicts['direction'] = verify(dataclasses.replace(cert, rule=clone, expr=clone.simplified_expr), kb)
             return verify(cert, kb)
         kurt.kernel_verify = recording

@@ -1,0 +1,37 @@
+; A rule with `sub $n $m $T` (here "converges-def") used where the body `$T` is the bound variable
+; itself: from `converges n L n` the line with `abs(m - L)` didn't follow, while it did for `2 * n`.
+; The unifier took the bound variable `m` of the goal (renamed to the rule's binder, so a variable
+; that can't take a value) only as a variable, never as a term to match against `sub $n $m $T`
+; (`$T := $n`). Now it is matched like any other term.
+load sequences
+
+let L
+    assume converges n L n
+        ∀ ε > 0 ∃ N ∀ m ∈ Nat (m > N  ⇒  abs(m - L) < ε)
+
+; the same for a body that is no bare variable (this always worked)
+let L
+    assume converges n L (2 * n)
+        ∀ ε > 0 ∃ N ∀ m ∈ Nat (m > N  ⇒  abs(2 * m - L) < ε)
+
+; and backwards: the line gives `converges n L n`
+let L
+    assume ∀ ε > 0 ∃ N ∀ m ∈ Nat (m > N  ⇒  abs(m - L) < ε)
+        converges n L n
+
+; but `m` is no instance of other bodies: not of `N`, not of a constant, not of `2 * n`
+let L
+    assume converges n L n
+        expect "ProofError"
+            ∀ ε > 0 ∃ N ∀ m ∈ Nat (m > N  ⇒  abs(N - L) < ε)
+        expect "ProofError"
+            ∀ ε > 0 ∃ N ∀ m ∈ Nat (m > N  ⇒  abs(2 * m - L) < ε)
+let L, k
+    assume converges n L k
+        expect "ProofError"
+            ∀ ε > 0 ∃ N ∀ m ∈ Nat (m > N  ⇒  abs(m - L) < ε)
+        ∀ ε > 0 ∃ N ∀ m ∈ Nat (m > N  ⇒  abs(k - L) < ε)
+let L
+    assume converges n L (2 * n)
+        expect "ProofError"
+            ∀ ε > 0 ∃ N ∀ m ∈ Nat (m > N  ⇒  abs(m - L) < ε)

@@ -140,6 +140,7 @@ class TestProves(unittest.TestCase):
         data = json.loads(kurt.check_text(PROVED).to_json())
         self.assertEqual([os.path.basename(f) for f in data['loaded']], ['propositional.kurt'])
         self.assertFalse([key for key in data if key.startswith('_')])
+        self.assertNotIn('certificates', json.loads(kurt.check_text(PROVED, certificates=True).to_json()))
 
 
 SCENE = 'load propositional\nprop P, Q\nuse P ⇒ Q "pq"\n'

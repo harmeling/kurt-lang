@@ -15,7 +15,7 @@ class TestNonFlatSymmetricOperators(unittest.TestCase):
         self.token_a = kurt.Token('SYMBOL', 'a')
         self.token_b = kurt.Token('SYMBOL', 'b')
         self.token_c = kurt.Token('SYMBOL', 'c')
-        self.token_tilde = kurt.Token('SYMBOL', '~')
+        self.token_tilde = kurt.Token('SYMBOL', '_~_')   # a head is the shape of the operator
         
         # Variables for pattern matching
         self.var1 = kurt.Token('SYMBOL', '$$var1')
@@ -23,8 +23,8 @@ class TestNonFlatSymmetricOperators(unittest.TestCase):
         
     def test_symmetric_operator_properties(self):
         """Test that our operator is correctly configured"""
-        self.assertTrue(self.kb.is_sym('~'))
-        self.assertFalse(self.kb.is_flat('~'))
+        self.assertTrue(self.kb.is_sym('_~_'))
+        self.assertFalse(self.kb.is_flat('_~_'))
         self.assertTrue(self.kb.is_infix('~'))
         
     def test_match_symmetric_same_length_direct(self):
@@ -127,7 +127,7 @@ class TestNonFlatSymmetricOperators(unittest.TestCase):
         kb_flat.add_sym('&')
         kb_flat.add_flat('&')
         
-        token_amp = kurt.Token('SYMBOL', '&')
+        token_amp = kurt.Token('SYMBOL', '_&_')
         
         # Non-flat: a ~ b ~ c (structure: [~, a, b, c])
         expr_nonflat: kurt.Expr = [self.token_tilde, self.token_a, self.token_b, self.token_c]

@@ -41,7 +41,7 @@ class TestKernelDifferential(unittest.TestCase):
         if kind == 'R':
             return [S('R'), self.terms(rng, depth - 1, bound), self.terms(rng, depth - 1, bound)]
         if kind == 'eq':
-            return [S('='), self.terms(rng, depth - 1, bound), self.terms(rng, depth - 1, bound)]
+            return [S('_=_'), self.terms(rng, depth - 1, bound), self.terms(rng, depth - 1, bound)]
         v = rng.choice(['$x', '$y', '$z'])
         return [S(rng.choice(['forall', 'exists'])), S(v), self.terms(rng, depth - 1, bound + [v])]
 

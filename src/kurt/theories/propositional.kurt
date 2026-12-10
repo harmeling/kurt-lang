@@ -12,30 +12,30 @@
 
 ;; builtin syntax
 ; infix  implies 13 12  ; logical implies, right associative (since 13>12)
-; prop   implies 0 1 2  ; and and its inputs have type prop
+; prop   implies 0 1 2  ; `implies` and its arguments are statements
 ; infix  and     16 16  ; logical and
-; prop   and     0 1 2  ; and and its inputs have type prop
+; prop   and     0 1 2  ; `and` and its arguments are statements
 ; flat   and            ; (a and b) and c  iff  a and b and c
 ; sym    and            ; a and b  iff  b and a
-; prop   true           ; true has type prop
+; prop   true           ; `true` is a statement
 alias  ⊤ true
 alias  ⇒ implies
 alias  ∧ and
 
 ;; syntax
-prefix not        18     ; logical not
-infix  or      14 14     ; logical or
-infix  invimplies 13 12  ; logical implies backwards, right associative (since 13>12)
-infix  iff     10 10     ; logical if-and-only-if
-prop   not     0 1       ; `not` and its inputs have type prop
-prop   or      0 1 2     ; `or` and its inputs have type prop
-prop   invimplies 0 1 2  ; `invimplies` and its inputs have type prop
-prop   iff     0 1 2     ; `and` and its inputs have type prop
-prop   false             ; false has type prop
+notation not_ 18         ; logical not
+notation _or_ 14 14      ; logical or
+notation _invimplies_ 13 12 ; logical implies backwards, right associative (since 13>12)
+notation _iff_ 10 10     ; logical if-and-only-if
+prop not_ 0 1            ; `not` and its argument are statements
+prop _or_ 0 1 2          ; `or` and its arguments are statements
+prop _invimplies_ 0 1 2  ; `invimplies` and its arguments are statements
+prop _iff_ 0 1 2         ; `iff` and its arguments are statements
+prop   false             ; `false` is a statement
 ; the meaning the engine gives these symbols (and nothing has it by its name alone): an `iff`
 ; fact is used as two implications, `case` splits an `or`, an `assume` block whose last line is
 ; `false` also gives `not` of its assumption, and `def` may define with `iff`
-builtin iff equivalence, or disjunction, not negation, false falsum
+builtin _iff_ equivalence, _or_ disjunction, not_ negation, false falsum
 
 flat   or
 sym    or
@@ -160,8 +160,21 @@ proof
     %A or not %A
 qed
 
+; a statement that is equivalent to its own negation gives `false` (the liar, Russell's paradox:
+; proofs/paradoxes/russell.kurt, which writes the argument out)
+show (%A iff not %A) implies false                                  "iff-not-self"
+proof
+    assume %A iff not %A
+        assume %A
+            not %A
+            false
+        not %A
+        %A
+        false
+qed
+
 ;; `kurt --lean`: `invimplies` is Lean's `→` backwards (what "invimplies-def" says)
-lean invimplies ($2 → $1)
+lean _invimplies_ ($2 → $1)
 
 ;; the rules as theorems of Lean's logic (`kurt --lean`, doc/kurt-ref.md): each fact's proof in
 ;; Lean, `lean "label" TACTIC` -- the export writes the rule as a `theorem` with it, which Lean
@@ -189,3 +202,4 @@ lean "not-elim" grind
 lean "not-not-intro" grind
 lean "not-not" grind
 lean "excluded-middle" grind
+lean "iff-not-self" grind

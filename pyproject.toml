@@ -36,7 +36,7 @@ kurt = "kurt.kurt:main"
 
 [tool.pyright]
 include = ["src", "tests", "scripts"]
-exclude = ["dist", "**/__pycache__"]       # dist/kurt.py is generated (scripts/build_standalone.py)
+exclude = ["dist", "**/__pycache__", "scripts/lean/.lake"]   # dist/kurt.py is generated (scripts/build_standalone.py); .lake: Mathlib, installed locally
 extraPaths = ["src", "scripts"]            # the tests import `grade_exercise` etc. from scripts/
 pythonVersion = "3.10"
 reportUnnecessaryTypeIgnoreComment = "error"      # a suppression that suppresses nothing (any more) is an error

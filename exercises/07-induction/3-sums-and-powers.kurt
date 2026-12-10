@@ -51,10 +51,10 @@ proof
 qed
 
 ; (d) The product of two consecutive numbers is even.
-;     Hint: `2 ∣ m` is `∃ $k ($k ∈ Nat ∧ m = 2 * $k)` ("divides"). In the step, `pick` the k of
+;     Hint: `2 divides m` is `∃ $k ($k ∈ Nat ∧ m = 2 * $k)` ("divides"). In the step, `pick` the k of
 ;     the induction hypothesis, write (n + 1) * ((n + 1) + 1) as n * (n + 1) + 2 * (n + 1), and
 ;     find the k for n + 1. Don't forget to show that it is a natural number.
-show ∀ $n ∈ Nat (2 ∣ $n * ($n + 1))
+show ∀ $n ∈ Nat (2 divides $n * ($n + 1))
 proof
     todo
 qed

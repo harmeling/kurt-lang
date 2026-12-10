@@ -30,7 +30,7 @@ sandbox
     default real
     (∀ n (n + 0 = n ⇔ P n)) ⇔ ∀ n ((n + 0 = n ⇒ P n) ∧ (P n ⇒ n + 0 = n))
 
-; ... but not for a binder that the rule's premise doesn't give: the premise `∀ x:set` is not `∀ x` over the numbers
+; ... but not for a binder that the rule's premise doesn't give: the premise's `∀ x` over `set` is not a `∀ x` over the numbers
 sandbox
     default set
     use ∀ x (x ∈ A ⇔ x ∈ B)

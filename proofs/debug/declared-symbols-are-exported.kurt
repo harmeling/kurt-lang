@@ -6,7 +6,7 @@ load equality
 expect "EvalError" "already a constant"
     const pi                  ; `pi` came along
 expect "EvalError" "already exists as infix"
-    infix ++ 50 50            ; `++` is an infix operator here (the line below checks without it too)
+    notation _++_ 50 50       ; `++` is an infix operator here (the line below checks without it too)
 1 ++ 2 = 1 ++ 2
 
 

@@ -1,0 +1,30 @@
+; 34-nested.kurt
+
+; `nested NAME` lets the variable of a binder (33-binder.kurt) be a list, one
+; binder for each name: `∀ x, y P` is `∀ x ∀ y P`.  logic.kurt declares
+; `nested forall, exists`, so a proof can write `∀ x, y (x + y = y + x)`.
+
+load number
+notation myall__ 17
+binder myall
+nested myall
+
+parse myall x, y x < y          ; (myall x (myall y (< x y)))
+
+; Each name may have its own condition, `∀ x > 0, y > 0 P`, which is
+; `∀ x > 0 ∀ y > 0 P`.
+
+parse myall x > 0, y > 0 x < y  ; (myall (< 0 x) (myall (< 0 y) (< x y)))
+
+; A condition after a list of plain names would be ambiguous -- does `y > 0`
+; hold for `x` too? -- so it is an error: write the condition for each name.
+expect "ParseError"
+    parse myall x, y > 0 x < y
+
+; Only a binder of two arguments, the variable and the body, can be nested:
+; `sum i (a, b) T` and `lim v a T` have arguments in between.  And not every
+; binder of two arguments should be: `∃! x, y P` would be `∃! x ∃! y P`, which
+; is not "exactly one pair", so logic.kurt does not declare `∃!` nested.
+
+; `nested` alone lists the nested binders.
+nested

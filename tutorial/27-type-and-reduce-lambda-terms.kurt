@@ -40,7 +40,7 @@ value (λ x x)
 (app (λ y y) unit) ⇝ unit
 (app (λ x x) (app (λ y y) unit)) ⇝ (app (λ x x) unit)
 
-; Sort declarations are ordinary inspection commands too.
+; A sort name alone lists the signatures of that sort; `sort` alone the sorts.
 
-list sort lambda
-list term lambda
+sort
+term

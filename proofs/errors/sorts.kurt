@@ -26,18 +26,18 @@ expect "EvalError" "`default` is not allowed inside `assume`"
     load "helpers/default-in-assume.kurt"
 
 ; the sort of the elements of a set is no declaration (`real ∈ Nat` is gone, todo 35): `∈` is no position
-infix ∈ 25 25
-prop ∈ 0
-builtin ∈ element
+notation _∈_ 25 25
+prop _∈_ 0
+builtin _∈_ element
 const Odd
 expect "EvalError" "positions must be integers"
     real ∈ Odd
 
 ; an inferred sort: a use that doesn't fit is an error naming both places
-infix + 60 60
-infix · 70 70
-real + 0 1 2
-vec · 0 1 2
+notation _+_ 60 60
+notation _·_ 70 70
+real _+_ 0 1 2
+vec _·_ 0 1 2
 const x, v
 use x + x = x
 expect "TypeError" "`x` has the sort `real` (inferred at line 42), but here it is used as `vec`"

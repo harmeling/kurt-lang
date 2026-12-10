@@ -1,6 +1,6 @@
 ; chain.kurt
 
-infix = 10 10, ≤ 10 10, < 10 10
+notation _=_ 10 10, _≤_ 10 10, _<_ 10 10
 chain = ≤ <
 
 ; use $x = $y, $x ≤ $y, $x < $y

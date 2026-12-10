@@ -1,0 +1,42 @@
+; the harmonic series 1 + 1/2 + 1/3 + ... tends to ∞: doubling the number of terms adds at least 1/2,
+; so k doublings reach k/2, which passes every bound, and the partial sums only grow
+load sequence-lemmas      ; the theory of sequences, and the lemmas of this proof
+calc on
+
+; proved in sequence-lemmas.kurt: the m terms 1/(m+1), ..., 1/(2m) are each at least 1/(2m), so
+; their sum is at least m * 1/(2m) = 1/2 ("harmonic-block"); the partial sums grow, every term is
+; positive ("harmonic-grows"); two facts of arithmetic ("add-bounds", "halve")
+
+show converges n ∞ (sum i (1, n) (1 / i))
+proof
+    ; doubling k times: some partial sum is at least k/2 (by induction on k)
+    show ∀ k ∈ Nat ∃ M ∈ Nat (M > 0 ∧ (sum i (1, M) (1 / i)) >= k / 2)
+    proof
+        (sum i (1, 1) (1 / i)) = 1 / 1          ; no doubling: one term, 1, is at least 0/2
+        1 / 1 >= 0 / 2                          ; (calc on)
+        (sum i (1, 1) (1 / i)) >= 0 / 2
+        1 > 0
+        ∃ M ∈ Nat (M > 0 ∧ (sum i (1, M) (1 / i)) >= 0 / 2)   ; the case k = 0, with M = 1
+        let k ∈ Nat
+            assume ∃ M ∈ Nat (M > 0 ∧ (sum i (1, M) (1 / i)) >= k / 2)   ; k doublings reach k/2
+                pick M with M ∈ Nat ∧ M > 0 ∧ (sum i (1, M) (1 / i)) >= k / 2
+                    2 * M ∈ Nat                 ; double the number of terms:
+                    2 * M > 0
+                    (sum i (1, 2 * M) (1 / i)) - (sum i (1, M) (1 / i)) >= 1 / 2   ; at least 1/2 more
+                    (sum i (1, 2 * M) (1 / i)) >= k / 2 + 1 / 2   ; so 2M terms reach (k + 1)/2
+                    2 ≠ 0
+                    (sum i (1, 2 * M) (1 / i)) >= (k + 1) / 2
+                    ∃ K ∈ Nat (K > 0 ∧ (sum i (1, K) (1 / i)) >= (k + 1) / 2)   ; the case k + 1
+    let B                                       ; for every bound B ...
+        ∃ k ∈ Nat (k > 2 * B)                   ; ... take k doublings with k/2 beyond B
+        pick k ∈ Nat ∧ k > 2 * B
+            ∃ M ∈ Nat (M > 0 ∧ (sum i (1, M) (1 / i)) >= k / 2)
+            pick N with N ∈ Nat ∧ N > 0 ∧ (sum i (1, N) (1 / i)) >= k / 2   ; N terms reach k/2
+                k / 2 > B
+                (sum i (1, N) (1 / i)) > B      ; the N-th partial sum is beyond B,
+                let m ∈ Nat
+                    assume m > N                ; and so is every later one
+                        (sum i (1, m) (1 / i)) >= (sum i (1, N) (1 / i))
+                        (sum i (1, m) (1 / i)) > B
+                ∃ K ∀ m ∈ Nat (m > K  ⇒  (sum i (1, m) (1 / i)) > B)   ; N is the index the definition asks for
+qed

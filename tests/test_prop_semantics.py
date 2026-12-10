@@ -30,7 +30,7 @@ class TestPropositionalSemantics(unittest.TestCase):
                 return False
             return values[expr.value]
         op, *args = expr
-        name = op.value
+        name = kurt.op_token_of(op.value)      # (a head is stored as its shape, `_and_`: todo 73)
         evaluated = [self.evaluate(arg, values) for arg in args]
         if name == 'not':
             return not evaluated[0]
@@ -61,8 +61,8 @@ class TestPropositionalSemantics(unittest.TestCase):
             unknown_operators: set = set()
             if isinstance(formula.expr, list):
                 head = formula.expr[0]
-                assert isinstance(head, kurt.Token)
-                unknown_operators = {head.value} - self.CONNECTIVES
+                assert isinstance(head, kurt.Token) and isinstance(head.value, str)
+                unknown_operators = {kurt.op_token_of(head.value)} - self.CONNECTIVES
             self.assertFalse(unknown_operators, formula.formula_str(kb))
             variables = sorted(self.variables(formula.expr))
             for bits in itertools.product((False, True), repeat=len(variables)):
@@ -76,7 +76,7 @@ class TestPropositionalSemantics(unittest.TestCase):
             'invimplies-def', 'iff-intro', 'iff-elim-forward', 'iff-elim-backward',
             'iff-reflexive', 'top-elim', 'iff-true-elim', 'iff-true-intro', 'bottom-intro',
             'bottom-elim', 'not-intro', 'not-elim', 'not-not-intro', 'not-not',
-            'excluded-middle',
+            'excluded-middle', 'iff-not-self',
         })
 
 

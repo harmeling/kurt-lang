@@ -1,0 +1,340 @@
+; The finite model property of the modal logic T: a formula that is not a theorem of T is false in
+; some world of a *finite* reflexive Kripke model ("fmp-T"). With soundness, T is the logic of the
+; finite reflexive frames ("T-finite-frames").
+;
+; The proof is the filtration: take any reflexive countermodel (W, R, V) (by completeness, the
+; canonical model) and a finite set S of formulas that contains B and is closed under subformulas.
+; The new worlds are the S-types of the old ones, tp(w) = {C ∈ S | w ⊨ C}: subsets of S, so there
+; are at most 2^|S| of them. A type s sees a type t if some world of type s sees some world of type t (the smallest
+; filtration), and a letter holds at a type if it is an element of it. The filtration lemma
+; ("filtration-lemma", by induction on the formula) says that a world and its type agree on every
+; formula of S; the □ case is the one that uses that S is closed under subformulas and how the new
+; relation is made. The new relation is reflexive because the old one is.
+;
+; The worlds of the finite model are sets of formulas, so the models are those of set.kurt: W a
+; set, R ⊂ W × W a set of pairs, V a set of pairs (w, atom p), "w ⊨ B in (R, V)" is sat(R, V, w, B).
+; The formulas have the letters `atom p`, `fls` (falsum), `B ⇢ C` and `□B` (¬, ∧, ∨, ◇ are
+; abbreviations). Taken as given, with `use`: the formulas with their structural induction, the
+; truth clauses (definitions by recursion on the formula), soundness and completeness of T for
+; reflexive frames (completeness is the canonical model of the maximal T-consistent sets), that a
+; formula has a finite set of subformulas, and that the power set of a finite set is finite. The
+; theorems of T, thm(B), enter only through soundness and completeness: the Hilbert calculus itself
+; is modal.kurt's.
+load propositional, equality, logic, set, finite
+
+; the formulas
+const fls, atom, box, imp
+arity atom 1
+notation box_ 80
+notation _imp_ 30 29
+alias □ box
+alias ⇢ imp
+
+; truth in a world of a model, theorems of T, the filtration
+notation sat(_,_,_,_), countermodel(_,_,_,_)
+arity thm 1, closed 1
+notation tp(_,_,_,_), FW(_,_,_,_), FR(_,_,_,_)
+arity FV 1
+set tp(_,_,_,_) 0, FW(_,_,_,_) 0, FR(_,_,_,_) 0, FV_ 0
+
+var D
+set $W, $R, $V, $S, $s
+set W, R, V, S, W0, R0, V0, S0, W1, R1, V1     ; models and sets of formulas
+
+; structural induction on the formulas
+use (∀ p sub D (atom p) %P) ∧ (sub D fls %P) ∧ (∀ B ∀ C (sub D B %P ∧ sub D C %P  ⇒  sub D (B ⇢ C) %P)) ∧ (∀ B (sub D B %P  ⇒  sub D (□B) %P))  ⇒  ∀ D' (sub D D' %P)   "formula-induction"
+
+; the truth clauses: sat(R, V, w, B) is "B is true in the world w of the model with relation R and valuation V"
+use sat($R, $V, $w, atom $p)  ⇔  ($w, atom $p) ∈ $V                                  "sat-atom"
+use ¬sat($R, $V, $w, fls)                                                            "sat-fls"
+use sat($R, $V, $w, $B ⇢ $C)  ⇔  (sat($R, $V, $w, $B)  ⇒  sat($R, $V, $w, $C))         "sat-imp"
+use sat($R, $V, $w, □$B)  ⇔  ∀ v (($w, v) ∈ $R  ⇒  sat($R, $V, v, $B))                 "sat-box"
+
+; a reflexive model (W, R, V) with a world where B is false
+def countermodel($W, $R, $V, $B)  ⇔  $R ⊂ $W × $W ∧ (∀ w ∈ $W (w, w) ∈ $R) ∧ ∃ w ∈ $W ¬sat($R, $V, w, $B)   "countermodel"
+
+; thm(B): B is a theorem of T (modal.kurt's `⊢ B`); T is sound and complete for reflexive frames
+use countermodel($W, $R, $V, $B)  ⇒  ¬thm($B)                                         "soundness"
+use ¬thm($B)  ⇒  ∃ W ∃ R ∃ V countermodel(W, R, V, $B)                                 "completeness"
+
+; a set closed under subformulas; every formula has a finite one (its subformulas)
+def closed($S)  ⇔  (∀ B ∀ C (B ⇢ C ∈ $S  ⇒  B ∈ $S ∧ C ∈ $S)) ∧ (∀ B (□B ∈ $S  ⇒  B ∈ $S))   "closed"
+use ∃ S (finite(S) ∧ closed(S) ∧ $B ∈ S)                                              "subformulas"
+use finite($S)  ⇒  finite(Pow($S))                                                    "finite-pow"
+
+;; the filtration of (W, R, V) through S
+
+; the type of a world: the formulas of S true there
+def tp($R, $V, $S, $w) = {c ∈ $S | sat($R, $V, $w, c)}                                  "type"
+; the worlds: the types of the worlds of W
+def FW($W, $R, $V, $S) = {s ∈ Pow($S) | ∃ w ∈ $W (s = tp($R, $V, $S, w))}              "filtered-worlds"
+; the relation: s sees t if a world of type s sees a world of type t
+def FR($W, $R, $V, $S) = {p ∈ FW($W, $R, $V, $S) × FW($W, $R, $V, $S) | ∃ w ∈ $W ∃ v ∈ $W ((w, v) ∈ $R ∧ p = (tp($R, $V, $S, w), tp($R, $V, $S, v)))}   "filtered-relation"
+; the valuation: a letter holds at a type that contains it
+def FV($S) = {q ∈ Pow($S) × $S | snd q ∈ fst q}                                       "filtered-valuation"
+
+show $B ∈ $S  ⇒  ($B ∈ tp($R, $V, $S, $w)  ⇔  sat($R, $V, $w, $B))                   "type-in"
+proof
+    assume $B ∈ $S
+        assume $B ∈ tp($R, $V, $S, $w)
+            $B ∈ {c ∈ $S | sat($R, $V, $w, c)}
+            $B ∈ $S ∧ sat($R, $V, $w, $B)              ; separation
+            sat($R, $V, $w, $B)
+        assume sat($R, $V, $w, $B)
+            $B ∈ $S ∧ sat($R, $V, $w, $B)
+            $B ∈ {c ∈ $S | sat($R, $V, $w, c)}         ; separation
+            $B ∈ tp($R, $V, $S, $w)
+        $B ∈ tp($R, $V, $S, $w)  ⇔  sat($R, $V, $w, $B)
+qed
+
+show tp($R, $V, $S, $w) ⊂ $S                                                         "type-subset"
+proof
+    let x
+        assume x ∈ tp($R, $V, $S, $w)
+            x ∈ {c ∈ $S | sat($R, $V, $w, c)}
+            x ∈ $S                                     ; separation-in
+qed
+
+show $w ∈ $W  ⇒  tp($R, $V, $S, $w) ∈ FW($W, $R, $V, $S)                              "type-world"
+proof
+    assume $w ∈ $W
+        tp($R, $V, $S, $w) ⊂ $S                        ; type-subset
+        tp($R, $V, $S, $w) ∈ Pow($S)                   ; power-set
+        tp($R, $V, $S, $w) = tp($R, $V, $S, $w)
+        ∃ w ∈ $W (tp($R, $V, $S, $w) = tp($R, $V, $S, w))
+        tp($R, $V, $S, $w) ∈ {s ∈ Pow($S) | ∃ w ∈ $W (s = tp($R, $V, $S, w))}    ; separation
+        tp($R, $V, $S, $w) ∈ FW($W, $R, $V, $S)
+qed
+
+; a step of R gives a step between the types
+show $w ∈ $W ∧ $v ∈ $W ∧ ($w, $v) ∈ $R  ⇒  (tp($R, $V, $S, $w), tp($R, $V, $S, $v)) ∈ FR($W, $R, $V, $S)   "filtered-step"
+proof
+    assume $w ∈ $W ∧ $v ∈ $W ∧ ($w, $v) ∈ $R
+        tp($R, $V, $S, $w) ∈ FW($W, $R, $V, $S)        ; type-world
+        tp($R, $V, $S, $v) ∈ FW($W, $R, $V, $S)        ; type-world
+        (tp($R, $V, $S, $w), tp($R, $V, $S, $v)) ∈ FW($W, $R, $V, $S) × FW($W, $R, $V, $S)   ; product
+        ($w, $v) ∈ $R ∧ (tp($R, $V, $S, $w), tp($R, $V, $S, $v)) = (tp($R, $V, $S, $w), tp($R, $V, $S, $v))
+        ∃ v ∈ $W (($w, v) ∈ $R ∧ (tp($R, $V, $S, $w), tp($R, $V, $S, $v)) = (tp($R, $V, $S, $w), tp($R, $V, $S, v)))
+        ∃ w ∈ $W ∃ v ∈ $W ((w, v) ∈ $R ∧ (tp($R, $V, $S, $w), tp($R, $V, $S, $v)) = (tp($R, $V, $S, w), tp($R, $V, $S, v)))
+        (tp($R, $V, $S, $w), tp($R, $V, $S, $v)) ∈ {p ∈ FW($W, $R, $V, $S) × FW($W, $R, $V, $S) | ∃ w ∈ $W ∃ v ∈ $W ((w, v) ∈ $R ∧ p = (tp($R, $V, $S, w), tp($R, $V, $S, v)))}   ; separation
+        (tp($R, $V, $S, $w), tp($R, $V, $S, $v)) ∈ FR($W, $R, $V, $S)
+qed
+
+; and a step between types comes from a step of R
+show ($s, $t) ∈ FR($W, $R, $V, $S)  ⇒  ∃ w ∈ $W ∃ v ∈ $W ((w, v) ∈ $R ∧ $s = tp($R, $V, $S, w) ∧ $t = tp($R, $V, $S, v))   "filtered-step-back"
+proof
+    assume ($s, $t) ∈ FR($W, $R, $V, $S)
+        ($s, $t) ∈ {p ∈ FW($W, $R, $V, $S) × FW($W, $R, $V, $S) | ∃ w ∈ $W ∃ v ∈ $W ((w, v) ∈ $R ∧ p = (tp($R, $V, $S, w), tp($R, $V, $S, v)))}
+        ($s, $t) ∈ FW($W, $R, $V, $S) × FW($W, $R, $V, $S) ∧ ∃ w ∈ $W ∃ v ∈ $W ((w, v) ∈ $R ∧ ($s, $t) = (tp($R, $V, $S, w), tp($R, $V, $S, v)))   ; separation
+        ∃ w ∈ $W ∃ v ∈ $W ((w, v) ∈ $R ∧ ($s, $t) = (tp($R, $V, $S, w), tp($R, $V, $S, v)))
+        pick w1 with w1 ∈ $W ∧ ∃ v ∈ $W ((w1, v) ∈ $R ∧ ($s, $t) = (tp($R, $V, $S, w1), tp($R, $V, $S, v)))
+            pick v1 with v1 ∈ $W ∧ (w1, v1) ∈ $R ∧ ($s, $t) = (tp($R, $V, $S, w1), tp($R, $V, $S, v1))
+                $s = tp($R, $V, $S, w1) ∧ $t = tp($R, $V, $S, v1)      ; pair-eq
+                (w1, v1) ∈ $R ∧ $s = tp($R, $V, $S, w1) ∧ $t = tp($R, $V, $S, v1)
+                ∃ v ∈ $W ((w1, v) ∈ $R ∧ $s = tp($R, $V, $S, w1) ∧ $t = tp($R, $V, $S, v))
+                ∃ w ∈ $W ∃ v ∈ $W ((w, v) ∈ $R ∧ $s = tp($R, $V, $S, w) ∧ $t = tp($R, $V, $S, v))
+qed
+
+; a letter holds at a type that contains it
+show $s ⊂ $S ∧ $c ∈ $S  ⇒  (($s, $c) ∈ FV($S)  ⇔  $c ∈ $s)                             "filtered-valuation-in"
+proof
+    assume $s ⊂ $S ∧ $c ∈ $S
+        $s ∈ Pow($S)                                   ; power-set
+        ($s, $c) ∈ Pow($S) × $S                        ; product
+        fst ($s, $c) = $s                              ; fst
+        snd ($s, $c) = $c                              ; snd
+        assume ($s, $c) ∈ FV($S)
+            ($s, $c) ∈ {q ∈ Pow($S) × $S | snd q ∈ fst q}
+            ($s, $c) ∈ Pow($S) × $S ∧ snd ($s, $c) ∈ fst ($s, $c)     ; separation
+            snd ($s, $c) ∈ fst ($s, $c)
+            $c ∈ $s
+        assume $c ∈ $s
+            snd ($s, $c) ∈ fst ($s, $c)
+            ($s, $c) ∈ Pow($S) × $S ∧ snd ($s, $c) ∈ fst ($s, $c)
+            ($s, $c) ∈ {q ∈ Pow($S) × $S | snd q ∈ fst q}             ; separation
+            ($s, $c) ∈ FV($S)
+        ($s, $c) ∈ FV($S)  ⇔  $c ∈ $s
+qed
+
+;; the filtration lemma: a world and its type agree on the formulas of S
+
+show $R ⊂ $W × $W ∧ closed($S)  ⇒  ∀ D (D ∈ $S  ⇒  ∀ w ∈ $W (sat($R, $V, w, D)  ⇔  sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), D)))   "filtration-lemma"
+proof
+    assume $R ⊂ $W × $W ∧ closed($S)
+        (∀ B ∀ C (B ⇢ C ∈ $S  ⇒  B ∈ $S ∧ C ∈ $S)) ∧ (∀ B (□B ∈ $S  ⇒  B ∈ $S))   ; closed
+        ∀ B ∀ C (B ⇢ C ∈ $S  ⇒  B ∈ $S ∧ C ∈ $S)
+        ∀ B (□B ∈ $S  ⇒  B ∈ $S)
+        ∀ c (c ∈ $R  ⇒  c ∈ $W × $W)                    ; subset
+        ; a letter: both sides say that it is an element of the type
+        let p
+            assume atom p ∈ $S
+                let w ∈ $W
+                    tp($R, $V, $S, w) ⊂ $S                      ; type-subset
+                    atom p ∈ tp($R, $V, $S, w)  ⇔  sat($R, $V, w, atom p)                  ; type-in
+                    (tp($R, $V, $S, w), atom p) ∈ FV($S)  ⇔  atom p ∈ tp($R, $V, $S, w)             ; filtered-valuation-in
+                    sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), atom p)  ⇔  (tp($R, $V, $S, w), atom p) ∈ FV($S)   ; sat-atom
+                    assume sat($R, $V, w, atom p)
+                        atom p ∈ tp($R, $V, $S, w)
+                        (tp($R, $V, $S, w), atom p) ∈ FV($S)
+                        sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), atom p)
+                    assume sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), atom p)
+                        (tp($R, $V, $S, w), atom p) ∈ FV($S)
+                        atom p ∈ tp($R, $V, $S, w)
+                        sat($R, $V, w, atom p)
+                    sat($R, $V, w, atom p)  ⇔  sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), atom p)
+        ; falsum: false on both sides
+        assume fls ∈ $S
+            let w ∈ $W
+                assume sat($R, $V, w, fls)
+                    false                               ; sat-fls
+                    sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), fls)
+                assume sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), fls)
+                    false                               ; sat-fls
+                    sat($R, $V, w, fls)
+                sat($R, $V, w, fls)  ⇔  sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), fls)
+        ; an implication: by the induction hypotheses for both parts
+        let B, C
+            assume (B ∈ $S  ⇒  ∀ w ∈ $W (sat($R, $V, w, B)  ⇔  sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), B))) ∧ (C ∈ $S  ⇒  ∀ w ∈ $W (sat($R, $V, w, C)  ⇔  sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), C)))
+                assume B ⇢ C ∈ $S
+                    B ⇢ C ∈ $S  ⇒  B ∈ $S ∧ C ∈ $S
+                    B ∈ $S ∧ C ∈ $S
+                    B ∈ $S
+                    C ∈ $S
+                    ∀ w ∈ $W (sat($R, $V, w, B)  ⇔  sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), B))
+                    ∀ w ∈ $W (sat($R, $V, w, C)  ⇔  sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), C))
+                    let w ∈ $W
+                        sat($R, $V, w, B)  ⇔  sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), B)
+                        sat($R, $V, w, C)  ⇔  sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), C)
+                        assume sat($R, $V, w, B ⇢ C)
+                            sat($R, $V, w, B)  ⇒  sat($R, $V, w, C)          ; sat-imp
+                            assume sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), B)
+                                sat($R, $V, w, B)
+                                sat($R, $V, w, C)
+                                sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), C)
+                            sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), B ⇢ C)                         ; sat-imp
+                        assume sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), B ⇢ C)
+                            sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), B)  ⇒  sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), C)   ; sat-imp
+                            assume sat($R, $V, w, B)
+                                sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), B)
+                                sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), C)
+                                sat($R, $V, w, C)
+                            sat($R, $V, w, B ⇢ C)                             ; sat-imp
+                        sat($R, $V, w, B ⇢ C)  ⇔  sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), B ⇢ C)
+        ; a box: the case where S closed and the choice of the relation matter
+        let B
+            assume B ∈ $S  ⇒  ∀ w ∈ $W (sat($R, $V, w, B)  ⇔  sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), B))
+                assume □B ∈ $S
+                    □B ∈ $S  ⇒  B ∈ $S
+                    B ∈ $S
+                    ∀ w ∈ $W (sat($R, $V, w, B)  ⇔  sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), B))
+                    let w ∈ $W
+                        ; □B true at w: a type t seen from tp(w) is the type of a world v seen from
+                        ; a world w1 of the same type as w; □B ∈ S, so □B is true at w1, B at v
+                        assume sat($R, $V, w, □B)
+                            □B ∈ tp($R, $V, $S, w)  ⇔  sat($R, $V, w, □B)              ; type-in
+                            □B ∈ tp($R, $V, $S, w)
+                            let t
+                                assume (tp($R, $V, $S, w), t) ∈ FR($W, $R, $V, $S)
+                                    ∃ w2 ∈ $W ∃ v2 ∈ $W ((w2, v2) ∈ $R ∧ tp($R, $V, $S, w) = tp($R, $V, $S, w2) ∧ t = tp($R, $V, $S, v2))   ; filtered-step-back
+                                    pick w1 with w1 ∈ $W ∧ ∃ v2 ∈ $W ((w1, v2) ∈ $R ∧ tp($R, $V, $S, w) = tp($R, $V, $S, w1) ∧ t = tp($R, $V, $S, v2))
+                                        pick v1 with v1 ∈ $W ∧ (w1, v1) ∈ $R ∧ tp($R, $V, $S, w) = tp($R, $V, $S, w1) ∧ t = tp($R, $V, $S, v1)
+                                            □B ∈ tp($R, $V, $S, w1)
+                                            □B ∈ tp($R, $V, $S, w1)  ⇔  sat($R, $V, w1, □B)      ; type-in
+                                            sat($R, $V, w1, □B)
+                                            ∀ v ((w1, v) ∈ $R  ⇒  sat($R, $V, v, B))     ; sat-box
+                                            sat($R, $V, v1, B)
+                                            sat($R, $V, v1, B)  ⇔  sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, v1), B)
+                                            sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, v1), B)
+                                            sat(FR($W, $R, $V, $S), FV($S), t, B)
+                            ∀ t ((tp($R, $V, $S, w), t) ∈ FR($W, $R, $V, $S)  ⇒  sat(FR($W, $R, $V, $S), FV($S), t, B))
+                            sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), □B)                           ; sat-box
+                        ; □B true at tp(w): a world v seen from w has a type seen from tp(w)
+                        assume sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), □B)
+                            ∀ t ((tp($R, $V, $S, w), t) ∈ FR($W, $R, $V, $S)  ⇒  sat(FR($W, $R, $V, $S), FV($S), t, B))   ; sat-box
+                            let v
+                                assume (w, v) ∈ $R
+                                    (w, v) ∈ $W × $W
+                                    w ∈ $W ∧ v ∈ $W                           ; product
+                                    v ∈ $W
+                                    (tp($R, $V, $S, w), tp($R, $V, $S, v)) ∈ FR($W, $R, $V, $S)   ; filtered-step
+                                    sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, v), B)
+                                    sat($R, $V, v, B)  ⇔  sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, v), B)
+                                    sat($R, $V, v, B)
+                            ∀ v ((w, v) ∈ $R  ⇒  sat($R, $V, v, B))
+                            sat($R, $V, w, □B)                               ; sat-box
+                        sat($R, $V, w, □B)  ⇔  sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), □B)
+        ∀ D (D ∈ $S  ⇒  ∀ w ∈ $W (sat($R, $V, w, D)  ⇔  sat(FR($W, $R, $V, $S), FV($S), tp($R, $V, $S, w), D)))   ; formula-induction
+qed
+
+;; the finite model property
+
+show ¬thm($B)  ⇒  ∃ W ∃ R ∃ V (finite(W) ∧ countermodel(W, R, V, $B))               "fmp-T"
+proof
+    assume ¬thm($B)
+        ∃ W ∃ R ∃ V countermodel(W, R, V, $B)          ; completeness
+        pick W0, R0, V0 with countermodel(W0, R0, V0, $B)
+            R0 ⊂ W0 × W0 ∧ (∀ w ∈ W0 (w, w) ∈ R0) ∧ ∃ w ∈ W0 ¬sat(R0, V0, w, $B)   ; countermodel
+            R0 ⊂ W0 × W0
+            ∀ w ∈ W0 (w, w) ∈ R0
+            ∃ w ∈ W0 ¬sat(R0, V0, w, $B)
+            ∃ S (finite(S) ∧ closed(S) ∧ $B ∈ S)        ; subformulas
+            pick S0 with finite(S0) ∧ closed(S0) ∧ $B ∈ S0
+                ; the filtration has finitely many worlds: they are subsets of S0
+                finite(Pow(S0))                         ; finite-pow
+                let x
+                    assume x ∈ FW(W0, R0, V0, S0)
+                        x ∈ {s ∈ Pow(S0) | ∃ w ∈ W0 (s = tp(R0, V0, S0, w))}
+                        x ∈ Pow(S0)                     ; separation-in
+                FW(W0, R0, V0, S0) ⊂ Pow(S0)
+                finite(FW(W0, R0, V0, S0))                            ; finite-subset
+                ; it is a model
+                let x
+                    assume x ∈ FR(W0, R0, V0, S0)
+                        x ∈ {p ∈ FW(W0, R0, V0, S0) × FW(W0, R0, V0, S0) | ∃ w ∈ W0 ∃ v ∈ W0 ((w, v) ∈ R0 ∧ p = (tp(R0, V0, S0, w), tp(R0, V0, S0, v)))}
+                        x ∈ FW(W0, R0, V0, S0) × FW(W0, R0, V0, S0)                 ; separation-in
+                FR(W0, R0, V0, S0) ⊂ FW(W0, R0, V0, S0) × FW(W0, R0, V0, S0)
+                ; it is reflexive: a type is the type of a world, which sees itself
+                let u
+                    assume u ∈ FW(W0, R0, V0, S0)
+                        u ∈ {s ∈ Pow(S0) | ∃ w ∈ W0 (s = tp(R0, V0, S0, w))}
+                        u ∈ Pow(S0) ∧ ∃ w ∈ W0 (u = tp(R0, V0, S0, w))       ; separation
+                        ∃ w ∈ W0 (u = tp(R0, V0, S0, w))
+                        pick w1 with w1 ∈ W0 ∧ u = tp(R0, V0, S0, w1)
+                            (w1, w1) ∈ R0
+                            (tp(R0, V0, S0, w1), tp(R0, V0, S0, w1)) ∈ FR(W0, R0, V0, S0)          ; filtered-step
+                            (u, u) ∈ FR(W0, R0, V0, S0)
+                ∀ u ∈ FW(W0, R0, V0, S0) (u, u) ∈ FR(W0, R0, V0, S0)
+                ; B is false at the type of a world where it is false
+                pick w0 with w0 ∈ W0 ∧ ¬sat(R0, V0, w0, $B)
+                    ∀ D (D ∈ S0  ⇒  ∀ w ∈ W0 (sat(R0, V0, w, D)  ⇔  sat(FR(W0, R0, V0, S0), FV(S0), tp(R0, V0, S0, w), D)))   ; filtration-lemma
+                    $B ∈ S0  ⇒  ∀ w ∈ W0 (sat(R0, V0, w, $B)  ⇔  sat(FR(W0, R0, V0, S0), FV(S0), tp(R0, V0, S0, w), $B))
+                    ∀ w ∈ W0 (sat(R0, V0, w, $B)  ⇔  sat(FR(W0, R0, V0, S0), FV(S0), tp(R0, V0, S0, w), $B))
+                    sat(R0, V0, w0, $B)  ⇔  sat(FR(W0, R0, V0, S0), FV(S0), tp(R0, V0, S0, w0), $B)
+                    ¬sat(FR(W0, R0, V0, S0), FV(S0), tp(R0, V0, S0, w0), $B)
+                    tp(R0, V0, S0, w0) ∈ FW(W0, R0, V0, S0)                    ; type-world
+                    ∃ w ∈ FW(W0, R0, V0, S0) ¬sat(FR(W0, R0, V0, S0), FV(S0), w, $B)
+                ∃ w ∈ FW(W0, R0, V0, S0) ¬sat(FR(W0, R0, V0, S0), FV(S0), w, $B)
+                FR(W0, R0, V0, S0) ⊂ FW(W0, R0, V0, S0) × FW(W0, R0, V0, S0) ∧ (∀ s ∈ FW(W0, R0, V0, S0) (s, s) ∈ FR(W0, R0, V0, S0)) ∧ ∃ w ∈ FW(W0, R0, V0, S0) ¬sat(FR(W0, R0, V0, S0), FV(S0), w, $B)
+                countermodel(FW(W0, R0, V0, S0), FR(W0, R0, V0, S0), FV(S0), $B)    ; countermodel
+                finite(FW(W0, R0, V0, S0)) ∧ countermodel(FW(W0, R0, V0, S0), FR(W0, R0, V0, S0), FV(S0), $B)
+                ∃ V (finite(FW(W0, R0, V0, S0)) ∧ countermodel(FW(W0, R0, V0, S0), FR(W0, R0, V0, S0), V, $B))
+                ∃ R ∃ V (finite(FW(W0, R0, V0, S0)) ∧ countermodel(FW(W0, R0, V0, S0), R, V, $B))
+                ∃ W ∃ R ∃ V (finite(W) ∧ countermodel(W, R, V, $B))
+qed
+
+; with soundness: the theorems of T are the formulas true in every world of every finite reflexive
+; model (and the countermodel above has at most 2^n worlds for n subformulas, so whether a formula
+; is a theorem of T is decidable: try the finitely many models of that size)
+show thm($B)  ⇔  ¬∃ W ∃ R ∃ V (finite(W) ∧ countermodel(W, R, V, $B))                "T-finite-frames"
+proof
+    assume thm($B)
+        assume ∃ W ∃ R ∃ V (finite(W) ∧ countermodel(W, R, V, $B))
+            pick W1, R1, V1 with finite(W1) ∧ countermodel(W1, R1, V1, $B)
+                ¬thm($B)                                ; soundness
+                false
+    assume ¬∃ W ∃ R ∃ V (finite(W) ∧ countermodel(W, R, V, $B))
+        assume ¬thm($B)
+            ∃ W ∃ R ∃ V (finite(W) ∧ countermodel(W, R, V, $B))   ; fmp-T
+            false
+        thm($B)
+qed

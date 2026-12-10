@@ -1,0 +1,39 @@
+; with `calc on`, a line that differs from the line before by rewriting with an equation is computed
+; after the rewriting, whether the equation has conditions or not: `A(0, A(0, 1))` gives `A(0, 2)`
+; with `A(0, $n) = $n + 1` (the instance `A(0, 1) = 2` is a step of its own, `by equal-elim(A-zero, 14)`), as it
+; did with `$n ∈ Nat ⇒ A(0, $n) = $n + 1` (before, only the conditional equation did)
+load number
+calc on
+notation A(_,_)
+var m, n
+use A(0, n) = n + 1                                      "A-zero"
+use m > 0  ⇒  A(m, 0) = A(m - 1, 1)                      "A-succ-zero"
+use m > 0 ∧ n > 0  ⇒  A(m, n) = A(m - 1, A(m, n - 1))   "A-succ-succ"
+0 < 1
+A(1, 1) = A(0, A(1, 0))
+        = A(0, A(0, 1))
+        = A(0, 2)
+        = 3
+
+; a wrong value is still rejected
+A(1, 1) = A(0, A(0, 1))
+expect "ProofError"
+    A(1, 1) = A(0, 3)
+expect "ProofError"
+    A(1, 1) = A(0, 1 + 2)
+expect "ProofError"
+    A(1, 1) = A(0, 1)
+
+; the same with an equation without schema variables
+const c, B
+arity B 1
+use c = 2 + 3
+B(c) = B(5)
+expect "ProofError"
+    B(c) = B(6)
+
+; without `calc`, the instance isn't computed
+use A(2, 0) = A(1, A(0, 5))
+expect "ProofError"
+    A(2, 0) = A(1, 6)
+A(2, 0) = A(1, 5 + 1)

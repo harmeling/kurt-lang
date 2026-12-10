@@ -1,7 +1,7 @@
 ; `⟨ ⟩` are symbols (in the shell: `\langle`, `\rangle`), usable as a bracket pair, e.g. for a
 ; scalar product `⟨a, b⟩` -- which doesn't clash with the relations `<` and `>`
 load number
-brackets ⟨ ⟩
+notation ⟨_⟩
 const a, b
 use ⟨a, b⟩ = ⟨b, a⟩ "symmetry"
 use ⟨a, a⟩ ≥ 0

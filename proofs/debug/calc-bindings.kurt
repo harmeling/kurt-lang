@@ -1,13 +1,13 @@
 ; `calc` computes only the symbols that a theory binds to the calculator (`calc + add`)
 load equality
-infix + 30 30
 calc on
+notation _+_ 30 30
 expect "ProofError"
     1 + 1 = 2                   ; `+` means nothing to the calculator yet
-builtin + add
+builtin _+_ add
 1 + 1 = 2
 expect "EvalError" "`frobnicate` is not built into Kurt"
-    builtin + frobnicate
+    builtin _+_ frobnicate
            ; not an operation of the calculator
 expect "EvalError"
     builtin + add multiply

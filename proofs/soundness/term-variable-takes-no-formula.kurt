@@ -11,7 +11,7 @@ arity Q 1
 const c
 use Q $x "qx"
 expect "TypeError" "is a statement where a term is required"
-    Q (c = c)                ; (and since 2026-10-20 already a type error: a statement is no object)
+    Q (c = c)                ; (and since 2026-10-20 already a type error: a statement is not an object)
 
 ; a `%`-variable takes a formula through the same rule (`%a := ¬¬(c = c)`)
 prop R 0 1              ; `R` takes a statement

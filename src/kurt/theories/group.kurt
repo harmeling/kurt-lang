@@ -1,247 +1,247 @@
 ; groups
 ;
-; covers: `group(G, (∘), e, inv)` -- the set `G` with the operation `∘`, the identity `e` and the
-; inverse `inv` is a group -- defined by its parts (`closed`, `associative`, `identity`, `inverse`),
+; covers: `group(G, _⋆_, e, ι_)` -- the set `G` with the operation `⋆`, the identity `e` and the
+; inverse `ι` is a group -- defined by its parts (`closed`, `associative`, `identity`, `inverse`),
 ; the rules for using it, and the theorems that the identity and the inverse are unique and
-; `inv (inv a) = a`. Also `abelian(G, (∘))` (commutativity) and `abeliangroup(G, (∘), e, inv)` (a
+; `ι (ι a) = a`. Also `abelian(G, _⋆_)` (commutativity) and `abeliangroup(G, _⋆_, e, ι_)` (a
 ; group that is also abelian), with "abeliangroup-commute" as a thin wrapper.
 ;
-; The axioms (`identity`, `inverse`) only ask for the LEFT identity and the LEFT inverse: `e ∘ a =
-; a` and `(inv a) ∘ a = e`. Groups aren't assumed symmetric -- `∘` need not be commutative, so
-; `a ∘ e = a` and `a ∘ (inv a) = e` don't follow from the definitions alone -- but they do follow
-; from the other axioms (associativity, closure), for every group, abelian or not: that's
+; The axioms (`identity`, `inverse`) only ask for the LEFT identity and the LEFT inverse: `e ⋆ a =
+; a` and `(ι a) ⋆ a = e`. Groups aren't assumed symmetric -- `⋆` need not be commutative, so
+; `a ⋆ e = a` and `a ⋆ (ι a) = e` aren't part of the definition -- but they do follow from the
+; left-handed laws with associativity and closure, for every group, abelian or not: that's
 ; "group-right-identity" and "group-right-inverse" below, proved rather than assumed, via
 ; "group-idempotent" (the classic one-sided-axioms argument; see
 ; exercises/06-groups/theory/groups-scene.kurt for the same proof done as a standalone exercise).
 ;
-; `∘` and the inverse `ι` are *variables* here (`var ∘`, `var ι`): operators that stand for any
-; operation -- an operator is no object, so they are operator parameters, not terms (doc/kurt-ref.md
-; §5.3). `∘` is an operator that stands for any operation: the rules and
-; theorems hold for every group -- the numbers with `(+)`, `0`, `(-)` just as well as an abstract
-; group `G` with its own `∘` (which a file loading this one can use as an operation, since only
-; the `infix ∘` is exported, not the `var`). See tutorial/24-use-a-structure-groups.kurt.
+; `⋆` and the inverse `ι` are *variables* here (`var star`, `var iota`, with the aliases `⋆` and `ι`): operators that stand for any
+; operation -- an operator is not an object, so they are operator parameters, not terms (doc/kurt-ref.md
+; §5.3). `⋆` is an operator that stands for any operation: the rules and
+; theorems hold for every group -- the numbers with `_+_`, `0`, `-_` just as well as an abstract
+; group `G` with its own `⋆` (which a file loading this one can use as an operation, since only
+; the `notation _⋆_` is exported, not the `var`). See tutorial/24-use-a-structure-groups.kurt.
 load propositional, equality, logic, set
-infix compose 70 70
-alias ∘ compose         ; the word is the standard name, the symbol its alias (doc/kurt-ref.md, `alias`)
-var compose             ; (after the alias: an alias names a symbol, not a variable)
-var ι                   ; the inverse, an operator variable like `∘` (an operator is no object, doc/kurt-ref.md §5.3)
-arity ι 1           ; like `*`: `a ∘ b ∈ G` is `(a ∘ b) ∈ G`
-arity group (_, _, _, _)
-arity closed (_, _)
-arity associative (_, _)
-arity abelian (_, _)
-arity identity (_, _, _)
-arity inverse (_, _, _, _)
-arity abeliangroup (_, _, _, _)
-def closed($G, (∘))  ⇔  ∀ $a ∈ $G ∀ $b ∈ $G ($a ∘ $b ∈ $G)                                  "closed"
-def associative($G, (∘))  ⇔  ∀ $a ∈ $G ∀ $b ∈ $G ∀ $c ∈ $G (($a ∘ $b) ∘ $c = $a ∘ ($b ∘ $c))    "associative"
-def abelian($G, (∘))  ⇔  ∀ $a ∈ $G ∀ $b ∈ $G ($a ∘ $b = $b ∘ $a)                             "abelian"
-def identity($G, (∘), $e)  ⇔  $e ∈ $G ∧ (∀ $a ∈ $G ($e ∘ $a = $a))                           "identity"
-def inverse($G, (∘), $e, (ι))  ⇔  ∀ $a ∈ $G (ι $a ∈ $G ∧ (ι $a) ∘ $a = $e)            "inverse"
-def group($G, (∘), $e, (ι))  ⇔  closed($G, (∘)) ∧ associative($G, (∘)) ∧ identity($G, (∘), $e) ∧ inverse($G, (∘), $e, (ι))   "group"
-def abeliangroup($G, (∘), $e, (ι))  ⇔  group($G, (∘), $e, (ι)) ∧ abelian($G, (∘))         "abeliangroup"
+notation _star_ 70 70
+alias ⋆ star            ; the word is the standard name, the symbol its alias (`⋆` is typed `\star`; doc/kurt-ref.md, `alias`)
+var star                ; (after the alias: an alias names a symbol, not a variable)
+arity iota 1            ; the inverse has one argument: `ι a`
+alias ι iota            ; (the word as for `λ`, lambda.kurt's `lambda`)
+var iota                ; the inverse, an operator variable like `⋆` (an operator is not an object, doc/kurt-ref.md §5.3)
+notation group(_,_,_,_)
+notation closed(_,_)
+notation associative(_,_)
+notation abelian(_,_)
+notation identity(_,_,_)
+notation inverse(_,_,_,_)
+notation abeliangroup(_,_,_,_)
+def closed($G, _⋆_)  ⇔  ∀ $a ∈ $G ∀ $b ∈ $G ($a ⋆ $b ∈ $G)                                  "closed"
+def associative($G, _⋆_)  ⇔  ∀ $a ∈ $G ∀ $b ∈ $G ∀ $c ∈ $G (($a ⋆ $b) ⋆ $c = $a ⋆ ($b ⋆ $c))    "associative"
+def abelian($G, _⋆_)  ⇔  ∀ $a ∈ $G ∀ $b ∈ $G ($a ⋆ $b = $b ⋆ $a)                             "abelian"
+def identity($G, _⋆_, $e)  ⇔  $e ∈ $G ∧ (∀ $a ∈ $G ($e ⋆ $a = $a))                           "identity"
+def inverse($G, _⋆_, $e, ι_)  ⇔  ∀ $a ∈ $G (ι $a ∈ $G ∧ (ι $a) ⋆ $a = $e)            "inverse"
+def group($G, _⋆_, $e, ι_)  ⇔  closed($G, _⋆_) ∧ associative($G, _⋆_) ∧ identity($G, _⋆_, $e) ∧ inverse($G, _⋆_, $e, ι_)   "group"
+def abeliangroup($G, _⋆_, $e, ι_)  ⇔  group($G, _⋆_, $e, ι_) ∧ abelian($G, _⋆_)         "abeliangroup"
 
 ; the parts one by one, straight from the axioms, for single steps
-show group($G, (∘), $e, (ι)) ∧ $a ∈ $G ∧ $b ∈ $G  ⇒  $a ∘ $b ∈ $G     "group-closed"
+show group($G, _⋆_, $e, ι_) ∧ $a ∈ $G ∧ $b ∈ $G  ⇒  $a ⋆ $b ∈ $G     "group-closed"
 proof
-    assume group($G, (∘), $e, (ι)) ∧ $a ∈ $G ∧ $b ∈ $G
-        group($G, (∘), $e, (ι))
-        closed($G, (∘)) ∧ associative($G, (∘)) ∧ identity($G, (∘), $e) ∧ inverse($G, (∘), $e, (ι))
-        closed($G, (∘))
-        ∀ $x ∈ $G ∀ $y ∈ $G ($x ∘ $y ∈ $G)
+    assume group($G, _⋆_, $e, ι_) ∧ $a ∈ $G ∧ $b ∈ $G
+        group($G, _⋆_, $e, ι_)
+        closed($G, _⋆_) ∧ associative($G, _⋆_) ∧ identity($G, _⋆_, $e) ∧ inverse($G, _⋆_, $e, ι_)
+        closed($G, _⋆_)
+        ∀ $x ∈ $G ∀ $y ∈ $G ($x ⋆ $y ∈ $G)
         $a ∈ $G
-        ∀ $y ∈ $G ($a ∘ $y ∈ $G)
+        ∀ $y ∈ $G ($a ⋆ $y ∈ $G)
         $b ∈ $G
-        $a ∘ $b ∈ $G
+        $a ⋆ $b ∈ $G
 qed
 
-show group($G, (∘), $e, (ι)) ∧ $a ∈ $G ∧ $b ∈ $G ∧ $c ∈ $G  ⇒  ($a ∘ $b) ∘ $c = $a ∘ ($b ∘ $c)     "group-associative"
+show group($G, _⋆_, $e, ι_) ∧ $a ∈ $G ∧ $b ∈ $G ∧ $c ∈ $G  ⇒  ($a ⋆ $b) ⋆ $c = $a ⋆ ($b ⋆ $c)     "group-associative"
 proof
-    assume group($G, (∘), $e, (ι)) ∧ $a ∈ $G ∧ $b ∈ $G ∧ $c ∈ $G
-        group($G, (∘), $e, (ι))
-        closed($G, (∘)) ∧ associative($G, (∘)) ∧ identity($G, (∘), $e) ∧ inverse($G, (∘), $e, (ι))
-        associative($G, (∘))
-        ∀ $x ∈ $G ∀ $y ∈ $G ∀ $z ∈ $G (($x ∘ $y) ∘ $z = $x ∘ ($y ∘ $z))
+    assume group($G, _⋆_, $e, ι_) ∧ $a ∈ $G ∧ $b ∈ $G ∧ $c ∈ $G
+        group($G, _⋆_, $e, ι_)
+        closed($G, _⋆_) ∧ associative($G, _⋆_) ∧ identity($G, _⋆_, $e) ∧ inverse($G, _⋆_, $e, ι_)
+        associative($G, _⋆_)
+        ∀ $x ∈ $G ∀ $y ∈ $G ∀ $z ∈ $G (($x ⋆ $y) ⋆ $z = $x ⋆ ($y ⋆ $z))
         $a ∈ $G
-        ∀ $y ∈ $G ∀ $z ∈ $G (($a ∘ $y) ∘ $z = $a ∘ ($y ∘ $z))
+        ∀ $y ∈ $G ∀ $z ∈ $G (($a ⋆ $y) ⋆ $z = $a ⋆ ($y ⋆ $z))
         $b ∈ $G
-        ∀ $z ∈ $G (($a ∘ $b) ∘ $z = $a ∘ ($b ∘ $z))
+        ∀ $z ∈ $G (($a ⋆ $b) ⋆ $z = $a ⋆ ($b ⋆ $z))
         $c ∈ $G
-        ($a ∘ $b) ∘ $c = $a ∘ ($b ∘ $c)
+        ($a ⋆ $b) ⋆ $c = $a ⋆ ($b ⋆ $c)
 qed
 
-show group($G, (∘), $e, (ι)) ∧ $a ∈ $G  ⇒  $e ∘ $a = $a     "group-left-identity"
+show group($G, _⋆_, $e, ι_) ∧ $a ∈ $G  ⇒  $e ⋆ $a = $a     "group-left-identity"
 proof
-    assume group($G, (∘), $e, (ι)) ∧ $a ∈ $G
-        group($G, (∘), $e, (ι))
-        closed($G, (∘)) ∧ associative($G, (∘)) ∧ identity($G, (∘), $e) ∧ inverse($G, (∘), $e, (ι))
-        identity($G, (∘), $e)
-        $e ∈ $G ∧ (∀ $x ∈ $G ($e ∘ $x = $x))
-        ∀ $x ∈ $G ($e ∘ $x = $x)
+    assume group($G, _⋆_, $e, ι_) ∧ $a ∈ $G
+        group($G, _⋆_, $e, ι_)
+        closed($G, _⋆_) ∧ associative($G, _⋆_) ∧ identity($G, _⋆_, $e) ∧ inverse($G, _⋆_, $e, ι_)
+        identity($G, _⋆_, $e)
+        $e ∈ $G ∧ (∀ $x ∈ $G ($e ⋆ $x = $x))
+        ∀ $x ∈ $G ($e ⋆ $x = $x)
         $a ∈ $G
-        $e ∘ $a = $a
+        $e ⋆ $a = $a
 qed
 
-show group($G, (∘), $e, (ι))  ⇒  $e ∈ $G     "group-identity-in"
+show group($G, _⋆_, $e, ι_)  ⇒  $e ∈ $G     "group-identity-in"
 proof
-    assume group($G, (∘), $e, (ι))
-        closed($G, (∘)) ∧ associative($G, (∘)) ∧ identity($G, (∘), $e) ∧ inverse($G, (∘), $e, (ι))
-        identity($G, (∘), $e)
-        $e ∈ $G ∧ (∀ $x ∈ $G ($e ∘ $x = $x))
+    assume group($G, _⋆_, $e, ι_)
+        closed($G, _⋆_) ∧ associative($G, _⋆_) ∧ identity($G, _⋆_, $e) ∧ inverse($G, _⋆_, $e, ι_)
+        identity($G, _⋆_, $e)
+        $e ∈ $G ∧ (∀ $x ∈ $G ($e ⋆ $x = $x))
         $e ∈ $G
 qed
 
-show group($G, (∘), $e, (ι)) ∧ $a ∈ $G  ⇒  ι $a ∈ $G     "group-inverse-in"
+show group($G, _⋆_, $e, ι_) ∧ $a ∈ $G  ⇒  ι $a ∈ $G     "group-inverse-in"
 proof
-    assume group($G, (∘), $e, (ι)) ∧ $a ∈ $G
-        group($G, (∘), $e, (ι))
-        closed($G, (∘)) ∧ associative($G, (∘)) ∧ identity($G, (∘), $e) ∧ inverse($G, (∘), $e, (ι))
-        inverse($G, (∘), $e, (ι))
-        ∀ $x ∈ $G (ι $x ∈ $G ∧ (ι $x) ∘ $x = $e)
+    assume group($G, _⋆_, $e, ι_) ∧ $a ∈ $G
+        group($G, _⋆_, $e, ι_)
+        closed($G, _⋆_) ∧ associative($G, _⋆_) ∧ identity($G, _⋆_, $e) ∧ inverse($G, _⋆_, $e, ι_)
+        inverse($G, _⋆_, $e, ι_)
+        ∀ $x ∈ $G (ι $x ∈ $G ∧ (ι $x) ⋆ $x = $e)
         $a ∈ $G
-        ι $a ∈ $G ∧ (ι $a) ∘ $a = $e
+        ι $a ∈ $G ∧ (ι $a) ⋆ $a = $e
         ι $a ∈ $G
 qed
 
-show group($G, (∘), $e, (ι)) ∧ $a ∈ $G  ⇒  (ι $a) ∘ $a = $e     "group-left-inverse"
+show group($G, _⋆_, $e, ι_) ∧ $a ∈ $G  ⇒  (ι $a) ⋆ $a = $e     "group-left-inverse"
 proof
-    assume group($G, (∘), $e, (ι)) ∧ $a ∈ $G
-        group($G, (∘), $e, (ι))
-        closed($G, (∘)) ∧ associative($G, (∘)) ∧ identity($G, (∘), $e) ∧ inverse($G, (∘), $e, (ι))
-        inverse($G, (∘), $e, (ι))
-        ∀ $x ∈ $G (ι $x ∈ $G ∧ (ι $x) ∘ $x = $e)
+    assume group($G, _⋆_, $e, ι_) ∧ $a ∈ $G
+        group($G, _⋆_, $e, ι_)
+        closed($G, _⋆_) ∧ associative($G, _⋆_) ∧ identity($G, _⋆_, $e) ∧ inverse($G, _⋆_, $e, ι_)
+        inverse($G, _⋆_, $e, ι_)
+        ∀ $x ∈ $G (ι $x ∈ $G ∧ (ι $x) ⋆ $x = $e)
         $a ∈ $G
-        ι $a ∈ $G ∧ (ι $a) ∘ $a = $e
-        (ι $a) ∘ $a = $e
+        ι $a ∈ $G ∧ (ι $a) ⋆ $a = $e
+        (ι $a) ⋆ $a = $e
 qed
 
 ;; theorems that need both axioms together, not just one unfolded definition
 
 ; the key lemma that gets the right-handed laws out of the left-handed axioms alone: an element
 ; that is its own square is the identity
-show group($G, (∘), $e, (ι)) ∧ $a ∈ $G ∧ $a ∘ $a = $a  ⇒  $a = $e     "group-idempotent"
+show group($G, _⋆_, $e, ι_) ∧ $a ∈ $G ∧ $a ⋆ $a = $a  ⇒  $a = $e     "group-idempotent"
 proof
-    assume group($G, (∘), $e, (ι)) ∧ $a ∈ $G ∧ $a ∘ $a = $a
-        group($G, (∘), $e, (ι))
+    assume group($G, _⋆_, $e, ι_) ∧ $a ∈ $G ∧ $a ⋆ $a = $a
+        group($G, _⋆_, $e, ι_)
         $a ∈ $G
-        $a ∘ $a = $a
+        $a ⋆ $a = $a
         ι $a ∈ $G                                     ; by group-inverse-in
-        $a = $e ∘ $a                                     ; by group-left-identity
-          = ((ι $a) ∘ $a) ∘ $a                        ; by group-left-inverse
-          = (ι $a) ∘ ($a ∘ $a)                        ; by group-associative
-          = (ι $a) ∘ $a                                ; the assumption
+        $a = $e ⋆ $a                                     ; by group-left-identity
+          = ((ι $a) ⋆ $a) ⋆ $a                        ; by group-left-inverse
+          = (ι $a) ⋆ ($a ⋆ $a)                        ; by group-associative
+          = (ι $a) ⋆ $a                                ; the assumption
           = $e                                            ; by group-left-inverse
 qed
 
 ; the left inverse is also a right inverse -- holds for every group, abelian or not
-show group($G, (∘), $e, (ι)) ∧ $a ∈ $G  ⇒  $a ∘ (ι $a) = $e     "group-right-inverse"
+show group($G, _⋆_, $e, ι_) ∧ $a ∈ $G  ⇒  $a ⋆ (ι $a) = $e     "group-right-inverse"
 proof
-    assume group($G, (∘), $e, (ι)) ∧ $a ∈ $G
-        group($G, (∘), $e, (ι))
+    assume group($G, _⋆_, $e, ι_) ∧ $a ∈ $G
+        group($G, _⋆_, $e, ι_)
         $a ∈ $G
         ι $a ∈ $G                                                                ; by group-inverse-in
-        $a ∘ (ι $a) ∈ $G                                                          ; by group-closed
-        ($a ∘ (ι $a)) ∘ ($a ∘ (ι $a)) = $a ∘ ((ι $a) ∘ ($a ∘ (ι $a)))    ; by group-associative
-                                             = $a ∘ (((ι $a) ∘ $a) ∘ (ι $a))   ; by group-associative
-                                             = $a ∘ ($e ∘ (ι $a))                 ; by group-left-inverse
-                                             = $a ∘ (ι $a)                        ; by group-left-identity
-        $a ∘ (ι $a) = $e                                                         ; by group-idempotent, for `a ∘ (inv a)`
+        $a ⋆ (ι $a) ∈ $G                                                          ; by group-closed
+        ($a ⋆ (ι $a)) ⋆ ($a ⋆ (ι $a)) = $a ⋆ ((ι $a) ⋆ ($a ⋆ (ι $a)))    ; by group-associative
+                                             = $a ⋆ (((ι $a) ⋆ $a) ⋆ (ι $a))   ; by group-associative
+                                             = $a ⋆ ($e ⋆ (ι $a))                 ; by group-left-inverse
+                                             = $a ⋆ (ι $a)                        ; by group-left-identity
+        $a ⋆ (ι $a) = $e                                                         ; by group-idempotent, for `a ⋆ (ι a)`
 qed
 
 ; the left identity is also a right identity
-show group($G, (∘), $e, (ι)) ∧ $a ∈ $G  ⇒  $a ∘ $e = $a     "group-right-identity"
+show group($G, _⋆_, $e, ι_) ∧ $a ∈ $G  ⇒  $a ⋆ $e = $a     "group-right-identity"
 proof
-    assume group($G, (∘), $e, (ι)) ∧ $a ∈ $G
-        group($G, (∘), $e, (ι))
+    assume group($G, _⋆_, $e, ι_) ∧ $a ∈ $G
+        group($G, _⋆_, $e, ι_)
         $a ∈ $G
         ι $a ∈ $G                             ; by group-inverse-in
-        (ι $a) ∘ $a = $e                      ; by group-left-inverse
-        $a ∘ $e = $a ∘ ((ι $a) ∘ $a)
-                = ($a ∘ (ι $a)) ∘ $a          ; by group-associative
-                = $e ∘ $a                        ; by group-right-inverse
+        (ι $a) ⋆ $a = $e                      ; by group-left-inverse
+        $a ⋆ $e = $a ⋆ ((ι $a) ⋆ $a)
+                = ($a ⋆ (ι $a)) ⋆ $a          ; by group-associative
+                = $e ⋆ $a                        ; by group-right-inverse
                 = $a                             ; by group-left-identity
 qed
 
 ; the identity holds from both sides at once -- used where a proof needs both halves together,
 ; e.g. "identity-unique" below
-show group($G, (∘), $e, (ι)) ∧ $a ∈ $G  ⇒  $e ∘ $a = $a ∧ $a ∘ $e = $a     "group-identity"
+show group($G, _⋆_, $e, ι_) ∧ $a ∈ $G  ⇒  $e ⋆ $a = $a ∧ $a ⋆ $e = $a     "group-identity"
 proof
-    assume group($G, (∘), $e, (ι)) ∧ $a ∈ $G
-        $e ∘ $a = $a                             ; by group-left-identity
-        $a ∘ $e = $a                             ; by group-right-identity
-        $e ∘ $a = $a ∧ $a ∘ $e = $a
+    assume group($G, _⋆_, $e, ι_) ∧ $a ∈ $G
+        $e ⋆ $a = $a                             ; by group-left-identity
+        $a ⋆ $e = $a                             ; by group-right-identity
+        $e ⋆ $a = $a ∧ $a ⋆ $e = $a
 qed
 
 ; the inverse holds from both sides at once
-show group($G, (∘), $e, (ι)) ∧ $a ∈ $G  ⇒  ι $a ∈ $G ∧ (ι $a) ∘ $a = $e ∧ $a ∘ (ι $a) = $e     "group-inverse"
+show group($G, _⋆_, $e, ι_) ∧ $a ∈ $G  ⇒  ι $a ∈ $G ∧ (ι $a) ⋆ $a = $e ∧ $a ⋆ (ι $a) = $e     "group-inverse"
 proof
-    assume group($G, (∘), $e, (ι)) ∧ $a ∈ $G
+    assume group($G, _⋆_, $e, ι_) ∧ $a ∈ $G
         ι $a ∈ $G                             ; by group-inverse-in
-        (ι $a) ∘ $a = $e                      ; by group-left-inverse
-        $a ∘ (ι $a) = $e                      ; by group-right-inverse
-        ι $a ∈ $G ∧ (ι $a) ∘ $a = $e ∧ $a ∘ (ι $a) = $e
+        (ι $a) ⋆ $a = $e                      ; by group-left-inverse
+        $a ⋆ (ι $a) = $e                      ; by group-right-inverse
+        ι $a ∈ $G ∧ (ι $a) ⋆ $a = $e ∧ $a ⋆ (ι $a) = $e
 qed
 
-; the identity is unique: an `f` with `f ∘ a = a` for all `a` is `e`
-show group($G, (∘), $e, (ι)) ∧ $f ∈ $G ∧ (∀ $x ∈ $G ($f ∘ $x = $x))  ⇒  $f = $e     "identity-unique"
+; the identity is unique: an `f` with `f ⋆ a = a` for all `a` is `e`
+show group($G, _⋆_, $e, ι_) ∧ $f ∈ $G ∧ (∀ $x ∈ $G ($f ⋆ $x = $x))  ⇒  $f = $e     "identity-unique"
 proof
-    assume group($G, (∘), $e, (ι)) ∧ $f ∈ $G ∧ (∀ $x ∈ $G ($f ∘ $x = $x))
-        group($G, (∘), $e, (ι))
+    assume group($G, _⋆_, $e, ι_) ∧ $f ∈ $G ∧ (∀ $x ∈ $G ($f ⋆ $x = $x))
+        group($G, _⋆_, $e, ι_)
         $f ∈ $G
-        $e ∘ $f = $f ∧ $f ∘ $e = $f                 ; by group-identity
-        $f ∘ $e = $f
+        $f ⋆ $e = $f
         $e ∈ $G                                     ; by group-identity-in
-        ∀ $x ∈ $G ($f ∘ $x = $x)
-        $f ∘ $e = $e
+        ∀ $x ∈ $G ($f ⋆ $x = $x)
+        $f ⋆ $e = $e
         $f = $e
 qed
 
-; the inverse is unique: a `b` with `b ∘ a = e` is `inv a`
-show group($G, (∘), $e, (ι)) ∧ $a ∈ $G ∧ $b ∈ $G ∧ $b ∘ $a = $e  ⇒  $b = ι $a     "inverse-unique"
+; the inverse is unique: a `b` with `b ⋆ a = e` is `ι a`
+show group($G, _⋆_, $e, ι_) ∧ $a ∈ $G ∧ $b ∈ $G ∧ $b ⋆ $a = $e  ⇒  $b = ι $a     "inverse-unique"
 proof
-    assume group($G, (∘), $e, (ι)) ∧ $a ∈ $G ∧ $b ∈ $G ∧ $b ∘ $a = $e
-        group($G, (∘), $e, (ι))
+    assume group($G, _⋆_, $e, ι_) ∧ $a ∈ $G ∧ $b ∈ $G ∧ $b ⋆ $a = $e
+        group($G, _⋆_, $e, ι_)
         $a ∈ $G
         $b ∈ $G
-        $b ∘ $a = $e
-        ι $a ∈ $G ∧ (ι $a) ∘ $a = $e ∧ $a ∘ (ι $a) = $e     ; by group-inverse
+        $b ⋆ $a = $e
+        ι $a ∈ $G ∧ (ι $a) ⋆ $a = $e ∧ $a ⋆ (ι $a) = $e     ; by group-inverse
         ι $a ∈ $G
-        $a ∘ (ι $a) = $e
-        $e ∘ $b = $b ∧ $b ∘ $e = $b                                ; by group-identity
-        $b ∘ $e = $b
-        $e ∘ (ι $a) = ι $a ∧ (ι $a) ∘ $e = ι $a
-        $e ∘ (ι $a) = ι $a
-        ($b ∘ $a) ∘ (ι $a) = $b ∘ ($a ∘ (ι $a))              ; by group-associative
-        $b = $b ∘ $e
-           = $b ∘ ($a ∘ (ι $a))
-           = ($b ∘ $a) ∘ (ι $a)
-           = $e ∘ (ι $a)
+        $a ⋆ (ι $a) = $e
+        $e ⋆ $b = $b ∧ $b ⋆ $e = $b                                ; by group-identity
+        $b ⋆ $e = $b
+        $e ⋆ (ι $a) = ι $a ∧ (ι $a) ⋆ $e = ι $a
+        $e ⋆ (ι $a) = ι $a
+        ($b ⋆ $a) ⋆ (ι $a) = $b ⋆ ($a ⋆ (ι $a))              ; by group-associative
+        $b = $b ⋆ $e
+           = $b ⋆ ($a ⋆ (ι $a))
+           = ($b ⋆ $a) ⋆ (ι $a)
+           = $e ⋆ (ι $a)
            = ι $a
 qed
 
 ; the inverse of the inverse
-show group($G, (∘), $e, (ι)) ∧ $a ∈ $G  ⇒  ι (ι $a) = $a     "inverse-inverse"
+show group($G, _⋆_, $e, ι_) ∧ $a ∈ $G  ⇒  ι (ι $a) = $a     "inverse-inverse"
 proof
-    assume group($G, (∘), $e, (ι)) ∧ $a ∈ $G
-        group($G, (∘), $e, (ι))
+    assume group($G, _⋆_, $e, ι_) ∧ $a ∈ $G
+        group($G, _⋆_, $e, ι_)
         $a ∈ $G
-        ι $a ∈ $G ∧ (ι $a) ∘ $a = $e ∧ $a ∘ (ι $a) = $e     ; by group-inverse
+        ι $a ∈ $G ∧ (ι $a) ⋆ $a = $e ∧ $a ⋆ (ι $a) = $e     ; by group-inverse
         ι $a ∈ $G
-        $a ∘ (ι $a) = $e
-        $a = ι (ι $a)                                         ; by inverse-unique, for `inv a`
+        $a ⋆ (ι $a) = $e
+        $a = ι (ι $a)                                         ; by inverse-unique, for `ι a`
         ι (ι $a) = $a
 qed
 
 ; an abelian group's operation commutes on its elements -- a thin wrapper unpacking `abeliangroup`
-show abeliangroup($G, (∘), $e, (ι)) ∧ $a ∈ $G ∧ $b ∈ $G  ⇒  $a ∘ $b = $b ∘ $a     "abeliangroup-commute"
+show abeliangroup($G, _⋆_, $e, ι_) ∧ $a ∈ $G ∧ $b ∈ $G  ⇒  $a ⋆ $b = $b ⋆ $a     "abeliangroup-commute"
 proof
-    assume abeliangroup($G, (∘), $e, (ι)) ∧ $a ∈ $G ∧ $b ∈ $G
-        abeliangroup($G, (∘), $e, (ι))
-        group($G, (∘), $e, (ι)) ∧ abelian($G, (∘))
-        abelian($G, (∘))
-        ∀ $x ∈ $G ∀ $y ∈ $G ($x ∘ $y = $y ∘ $x)
+    assume abeliangroup($G, _⋆_, $e, ι_) ∧ $a ∈ $G ∧ $b ∈ $G
+        abeliangroup($G, _⋆_, $e, ι_)
+        group($G, _⋆_, $e, ι_) ∧ abelian($G, _⋆_)
+        abelian($G, _⋆_)
+        ∀ $x ∈ $G ∀ $y ∈ $G ($x ⋆ $y = $y ⋆ $x)
         $a ∈ $G
-        ∀ $y ∈ $G ($a ∘ $y = $y ∘ $a)
+        ∀ $y ∈ $G ($a ⋆ $y = $y ⋆ $a)
         $b ∈ $G
-        $a ∘ $b = $b ∘ $a
+        $a ⋆ $b = $b ⋆ $a
 qed

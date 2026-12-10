@@ -1,0 +1,36 @@
+; Every rule of lambda.kurt once: typing derivations (de Bruijn and named terms, both notations),
+; beta reduction and call-by-value evaluation. `kurt --lean` makes each rule a theorem of Lean
+; (the relations are inductive predicates, their constructors the rules), so the export of this file
+; has no axiom (tests/test_export_lean.py).
+load lambda
+
+; de Bruijn terms: the variables, an abstraction, an application
+(extend empty base) ⊢ (at zero) : base
+(extend (extend empty base) base) ⊢ (at (succ zero)) : base
+empty ⊢ (abs base (at zero)) : (fun base base)
+empty ⊢ (app (abs base (at zero)) unit) : base
+has (extend empty base) (at zero) base
+has (extend (extend empty base) base) (at (succ zero)) base
+has (extend empty base) (abs base (at (succ zero))) (fun base base)
+has empty (abs base (at zero)) (fun base base)
+has empty (app (abs base (at zero)) unit) base
+
+; named terms
+empty ⊢ (λ x x) : (fun base base)
+empty ⊢ (λ x unit) : (fun base base)
+empty ⊢ (λ y (app (λ x x) y)) : (fun base base)
+has empty (λ x x) (fun base base)
+has empty (λ x unit) (fun base base)
+has empty (λ y (app (λ x x) y)) (fun base base)
+
+; beta reduction, also inside an application
+(app (λ x x) unit) ↦ unit
+(app (app (λ x x) unit) unit) ↦ (app unit unit)
+(app unit (app (λ x x) unit)) ↦ (app unit unit)
+
+; call-by-value evaluation
+value unit
+value (λ x x)
+(app (λ x x) unit) ⇝ unit
+(app (app (λ x x) unit) unit) ⇝ (app unit unit)
+(app (λ y y) (app (λ x x) unit)) ⇝ (app (λ y y) unit)

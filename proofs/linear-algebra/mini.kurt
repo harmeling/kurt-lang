@@ -3,8 +3,8 @@
 load logic, equality
 
 ; define function symbols for infix and prefix notations
-infix  +  60 60           ; binary plus
-prefix -     80           ; unary minus
+notation _+_ 60 60        ; binary plus
+notation -_ 80            ; unary minus
 
 parse ∀z (-(z + -z) + (z + (0 + -z)) = 0)
 

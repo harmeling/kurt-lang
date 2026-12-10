@@ -13,13 +13,12 @@ THEORIES = os.path.join(os.path.dirname(kurt.__file__), 'theories')
 # the words of the theories, with their symbols (doc/kurt-ref.md, the table of the words)
 WORDS = {
     'set.kurt': {'∪': 'union', '∩': 'intersect', '∅': 'emptyset', '⊂': 'subset', '⊃': 'superset', '∉': 'notin',
-                 '×': 'cross', '→': 'to', '∈': 'in'},
+                 '×': 'cross', '∈': 'in', '∘': 'compose', '∖': 'setminus'},
     'equality.kurt': {'≠': 'neq'},
-    'divisibility.kurt': {'∣': 'divides'},
     'field.kurt': {'·': 'times'},
     'matrix.kurt': {'·': 'times'},
-    'group.kurt': {'∘': 'compose'},
-    'finite.kurt': {'∖': 'setminus'},
+    'group.kurt': {'⋆': 'star', 'ι': 'iota'},
+    'sequences.kurt': {'∞': 'infinity', '-∞': 'neginfinity'},
     'lambda.kurt': {'λ': 'lambda', '↦': 'reduces', '⇝': 'steps', '⊢': 'proves'},
     'modal.kurt': {'→': 'imp', '⇔': 'equiv', '∧': 'wedge', '∨': 'vee', '¬': 'neg', '⊥': 'bot', '□': 'box',
                    '◇': 'diamond', '⊢': 'proves'},
@@ -34,8 +33,7 @@ def loaded(name: str) -> kurt.KnowledgeBase:
 
 class TestTheoryWords(unittest.TestCase):
     def test_every_symbol_of_the_theories_is_ascii(self):
-        # a symbol of a theory that isn't an alias has an ASCII name -- but a Greek letter that is
-        # a variable (group.kurt's `ι`): a name, not an operator
+        # a symbol of a theory that isn't an alias has an ASCII name -- but a Greek letter, a name
         for path in sorted(glob.glob(os.path.join(THEORIES, '*.kurt'))):
             name = os.path.basename(path)
             kb = copy.deepcopy(kurt.initial_kb) if name == 'minimal.kurt' else loaded(name)
@@ -84,11 +82,17 @@ class TestTheoryWords(unittest.TestCase):
         self.assertIn(r'\neq', kurt.tex_line('A ≠ ∅', kb) or '')
         self.assertIn(r'\emptyset', kurt.tex_line('A neq emptyset', kb) or '')
 
+    def test_divides_has_no_lookalike_symbol(self):
+        # `∣` (U+2223), which looks like `|` but isn't, is gone (2026-12-08): divisibility is `a divides b`, `\\mid` in LaTeX
+        kb = loaded('divisibility.kurt')
+        self.assertIsNone(kb.get_alias('∣'))
+        self.assertIn(r'\mid', kurt.tex_line('a divides b', kb) or '')
+
     def test_a_declaration_with_the_alias_is_about_the_word(self):
-        # `tex ∪ ...` (a file's own LaTeX for the theory's symbol) is about `union`, and shown as written
-        result = kurt.check_text('load set\ntex ∪ \\sqcup\n')
+        # `tex _∪_ ...` (a file's own LaTeX for the theory's symbol) is about `union`, and shown as written
+        result = kurt.check_text('load set\ntex _∪_ \\sqcup\n')
         self.assertTrue(result.ok, result.error)
-        self.assertIn('tex ∪ \\sqcup', result.output)
+        self.assertIn('tex _∪_ \\sqcup', result.output)
         result = kurt.check_text('load set\nchain ⊂\n')
         self.assertFalse(result.ok)
         self.assertIn('subset', result.error or '')

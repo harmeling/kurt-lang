@@ -2,7 +2,7 @@
 ; parsed as one expression, its tokens are split at commas -- which used to split inside brackets
 ; too (several witnesses are `pick x, y with F`)
 load set
-arity P (_, _)
+notation P(_,_)
 const Q
 use ∃ $x P($x, $x)
 pick m with P(m, m)

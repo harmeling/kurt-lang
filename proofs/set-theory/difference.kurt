@@ -1,0 +1,20 @@
+; the difference of two sets, `A ∖ B` (typed `\setminus`), from set.kurt alone
+load set
+set A, B
+
+show A ∖ B ⊂ A                                       "difference-subset"
+proof
+    let x ∈ A ∖ B
+        x ∈ A ∧ ¬(x ∈ B)                             ; in-setminus
+        x ∈ A
+qed
+
+show ¬($x ∈ A ∖ B ∧ $x ∈ B)                          "difference-disjoint"
+proof
+    assume $x ∈ A ∖ B ∧ $x ∈ B
+        $x ∈ A ∖ B
+        $x ∈ A ∧ ¬($x ∈ B)                           ; in-setminus
+        ¬($x ∈ B)
+        $x ∈ B
+        false
+qed

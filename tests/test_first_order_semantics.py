@@ -25,8 +25,8 @@ has two or three variables (2^(|D|^k) tables).
 Sets (set.kurt): the domain is a transitive universe of hereditarily finite sets -- every
 object is a set, as the theory assumes -- with `∈` as membership, pairs as Kuratowski pairs
 `{{a}, {a, b}}` (so a pair is a set too, and extensionality holds of it), `A × B`, `Pow`,
-`A → B` (the set of all mappings, as sets of pairs) and `{$z ∈ $A | %F}` computed as sets, and
-`f a` as the unique `b` with `(a, b) ∈ f`. The universe is not closed under `Pow`, `×` and `→`
+`map A B` (the set of all mappings, as sets of pairs; `f : A → B` is read as `f ∈ map A B`) and `{$z ∈ $A | %F}` computed as sets, and
+`f a` as the unique `b` with `(a, b) ∈ f`. The universe is not closed under `Pow`, `×` and `map`
 (no finite one is): a computed value may lie outside it, and `fst`/`snd` of a non-pair or the
 application of a non-mapping is undefined -- such a sample is skipped, like 1/0 in
 test_numbers_semantics.py, and the test asserts that every statement still has samples where
@@ -60,7 +60,10 @@ SETBUILDER = '|'
 
 
 def token_name(e):
-    return e.value if isinstance(e, kurt.Token) and isinstance(e.value, str) else None
+    # an operator by its token: a head is stored as its shape, `_iff_` (todo 73)
+    if not (isinstance(e, kurt.Token) and isinstance(e.value, str)):
+        return None
+    return kurt.op_token_of(e.value) if e.value[:1] not in ('$', '%') else e.value
 
 
 def is_variable(name):
@@ -136,7 +139,7 @@ class Evaluator:
 
     The connectives are three-valued only as far as a partial operation needs: `A ∧ B` is false
     when one side is false even if the other has no value, so a sample isn't lost to an
-    undefined conjunct that doesn't matter (`f a` next to `f ∈ (A → B)` for a non-mapping `f`)."""
+    undefined conjunct that doesn't matter (`f a` next to `f : A → B` for a non-mapping `f`)."""
 
     def __init__(self, model, deps, tables):
         self.model = model
@@ -213,7 +216,7 @@ class Evaluator:
                 return len(list(itertools.islice(witnesses, 2))) == 1
             return frozenset(env2[v] for env2 in instances if self.eval(body, env2))
         values = [self.eval(arg, env) for arg in args]
-        if is_variable(op):                      # `$f $a`: the application of a value
+        if is_variable(op) or isinstance(head, list):   # `$f $a`, `($g ∘ $f) $a`: the application of a value
             return self.model.apply(self.eval(head, env), values)
         return self.model.operation(op, values)
 
@@ -318,6 +321,8 @@ class SetModel:
             return values[0] | values[1]
         if op == 'intersect':
             return values[0] & values[1]
+        if op == 'setminus':
+            return values[0] - values[1]
         if op == 'subset':
             return values[0] <= values[1]
         if op == 'Pow':
@@ -328,7 +333,18 @@ class SetModel:
             return unpair(values[0])[1]
         if op == 'cross':
             return frozenset(pair(a, b) for a in values[0] for b in values[1])
-        if op == 'to':
+        if op == 'compose':                      # `g ∘ f`: the pairs (a, c) with (a, b) in f and (b, c) in g
+            g, f = values
+            def pairs(r):
+                out = []
+                for p in r:
+                    try:
+                        out.append(unpair(p))
+                    except Undefined:
+                        pass
+                return out
+            return frozenset(pair(a, c) for a, b in pairs(f) for b2, c in pairs(g) if b == b2)
+        if op == 'map':
             a_list, b_list = list(values[0]), list(values[1])
             return frozenset(frozenset(pair(a, b) for a, b in zip(a_list, image))
                              for image in itertools.product(b_list, repeat=len(a_list)))
@@ -462,6 +478,9 @@ class TestFirstOrderSemantics(unittest.TestCase):
         checks = {}
         for formula in statements:
             self.assertIn(formula.keyword, ('use', 'def', ''), formula.label)   # axioms and theorems
+            if formula.keyword == 'def' and isinstance(formula.expr, list) and token_name(formula.expr[0]) == 'iff' \
+                    and not isinstance(formula.expr[1], list):
+                continue    # `def AC ⇔ ...` (set.kurt): a name for a statement, not assumed -- true in every model that reads the name as its body
             check = check_statement(formula, models, kb)
             self.assertGreater(check.samples, 0, formula.label)
             op = token_name(formula.expr[0]) if isinstance(formula.expr, list) else None
@@ -567,22 +586,25 @@ class TestFirstOrderSemantics(unittest.TestCase):
             'pair-eq', 'triple-eq', 'fst', 'snd', 'product', 'product-pairs', 'function-space',
             'apply',
             # the definitions
-            'subset', 'intersection',
+            'subset', 'intersection', 'setminus',
             # the theorems (only their statements)
             'subset-cond', 'eq-def', 'nonempty-element', 'element-nonempty', 'in-intersection',
-            'apply-in', 'function-extensionality',
+            'in-setminus', 'apply-in', 'function-extensionality',
+            # the composition (axioms and theorems)
+            'in-compose', 'compose-pairs', 'compose-pair', 'compose-mapping', 'compose-apply',
         })
-        # all 24 in the universe of 5 sets; those with few free variables and binders in the larger
+        # all 31 in the universe of 5 sets; those with few free variables and binders in the larger
         # ones too (the rest would take 10^5 to 10^10 samples there)
         largest = {label: c.largest for label, c in checks.items()}
         self.assertEqual({label for label in largest if largest[label] == 21}, {
             'extensionality', 'empty-set', 'singleton', 'union', 'power-set', 'fst', 'snd',
             'product-pairs', 'subset', 'intersection', 'subset-cond', 'eq-def',
-            'nonempty-element', 'element-nonempty', 'in-intersection',
+            'nonempty-element', 'element-nonempty', 'in-intersection', 'setminus', 'in-setminus',
         })
         self.assertEqual({label for label in largest if largest[label] == 10}, {'pair-eq', 'product', 'apply-in'})
         self.assertEqual({label for label in largest if largest[label] == 5},
-                         {'separation', 'separation-in', 'triple-eq', 'function-space', 'apply', 'function-extensionality'})
+                         {'separation', 'separation-in', 'triple-eq', 'function-space', 'apply', 'function-extensionality',
+                          'in-compose', 'compose-pairs', 'compose-pair', 'compose-mapping', 'compose-apply'})
 
     def test_prop_iff_subst_holds(self):
         # the one rule of propositional.kurt that the truth tables of test_prop_semantics.py skip: a

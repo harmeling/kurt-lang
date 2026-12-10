@@ -22,11 +22,11 @@
 ; in the reals of number.kurt.
 load propositional, equality, set, number, natural
 sort set complex real
-complex + 0 1 2
-complex - 0 1 2
-complex * 0 1 2
-complex / 0 1 2
-complex ^ 0 1 2
+complex _+_ 0 1 2
+complex _-_ 0 1 2, -_ 0 1
+complex _*_ 0 1 2
+complex _/_ 0 1 2
+complex _^_ 0 1 2
 
 complex i
 builtin i imaginary                  ; `calc on` computes with it exactly: `i * i` is `-1`, `(1 + 2 * i) * (3 - i)` is `5 + 5 * i`
@@ -74,12 +74,12 @@ use $n ∈ Nat ⇒ $a ^ ($n + 1) = $a ^ $n * $a  "complex-pow-succ"
 const re, im
 arity re 1
 arity im 1
-real re 0
-complex re 1
-real im 0
-complex im 1
-tex re \operatorname{Re}($1)
-tex im \operatorname{Im}($1)
+real re_ 0
+complex re_ 1
+real im_ 0
+complex im_ 1
+tex re_ \operatorname{Re}($1)
+tex im_ \operatorname{Im}($1)
 use re($a) + i * im($a) = $a                 "complex-decomp"
 use re($a) = re($b) ∧ im($a) = im($b) ⇒ $a = $b   "complex-ext"
 use re($a + $b) = re($a) + re($b)            "re-add"
@@ -94,8 +94,8 @@ use im(i) = 1                                "im-i"
 ;; the conjugate
 const conj
 arity conj 1
-complex conj 0 1
-tex conj \overline{$1}
+complex conj_ 0 1
+tex conj_ \overline{$1}
 use conj(conj($a)) = $a                      "conj-conj"
 use conj($a + $b) = conj($a) + conj($b)      "conj-add"
 use conj($a * $b) = conj($a) * conj($b)      "conj-mul"
@@ -106,9 +106,9 @@ use conj($x) = $x                            "conj-real"
 ;; the modulus: a non-negative real, `|z|² = Re² + Im²`
 const cabs
 arity cabs 1
-real cabs 0
-complex cabs 1
-tex cabs \left|$1\right|
+real cabs_ 0
+complex cabs_ 1
+tex cabs_ \left|$1\right|
 use cabs($a) * cabs($a) = re($a) * re($a) + im($a) * im($a)   "cabs-sq"
 use cabs($a) >= 0                                             "cabs-ge-zero"
 use $a * conj($a) = re($a) * re($a) + im($a) * im($a)         "conj-mul-self"
@@ -118,13 +118,13 @@ use $a * conj($a) = re($a) * re($a) + im($a) * im($a)         "conj-mul-self"
 ; overloaded operator by the least sort of each occurrence -- `+` of `ℝ` or of `ℂ` (Lean's `+` either
 ; way), `^` of two complex numbers `k_cpow` (the real power on reals, Mathlib's `cpow` otherwise)
 lean complex ℂ
-lean complex ^ k_cpow $1 $2
+lean complex _^_ k_cpow $1 $2
 lean i Complex.I
 lean Complex (ZFSet.range k_embC)
-lean re Complex.re $1
-lean im Complex.im $1
-lean conj (starRingEnd ℂ) $1
-lean cabs ‖$1‖
+lean re_ Complex.re $1
+lean im_ Complex.im $1
+lean conj_ (starRingEnd ℂ) $1
+lean cabs_ ‖$1‖
 
 ;; the rules as theorems of Mathlib (`lean "label" TACTIC`, as in number.kurt)
 lean "complex-all" intro a; exact ZFSet.mem_range.mpr ⟨a, rfl⟩

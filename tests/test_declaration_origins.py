@@ -8,7 +8,7 @@ import kurt.kurt as kurt
 class TestDeclarationOrigins(unittest.TestCase):
     def test_each_property_lists_the_line_that_established_it(self):
         result = kurt.check_text(
-            'infix rel 20 20\n'
+            'notation _rel_ 20 20\n'
             'use a rel b\n'
             'var x\n'
             'const\n'
@@ -26,7 +26,7 @@ class TestDeclarationOrigins(unittest.TestCase):
                       next(line for line in result.output.splitlines()
                            if line.startswith('var x') and '; level' in line))
         self.assertIn('; level 1, declarations.kurt:1',
-                      next(line for line in result.output.splitlines() if line.startswith('infix rel')))
+                      next(line for line in result.output.splitlines() if line.startswith('notation _rel_')))
 
     def test_origins_survive_load(self):
         with tempfile.TemporaryDirectory() as tmp:

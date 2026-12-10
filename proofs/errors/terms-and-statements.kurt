@@ -9,7 +9,7 @@ expect "TypeError" "is a term"
     assume a
         a
 
-; `def` with `=` defines a term: a formula on the right side needs `iff` (a statement is no object)
+; `def` with `=` defines a term: a formula on the right side needs `iff` (a statement is not an object)
 expect "TypeError" "is a statement where a term is required"
     def c = (a = a)
 
@@ -17,4 +17,4 @@ expect "TypeError" "is a statement where a term is required"
 ; and `2 plus 1` were read differently)
 inline g $x = $x plus 1
 expect "EvalError" "already used"
-    infix plus 60 60
+    notation _plus_ 60 60

@@ -16,12 +16,12 @@ class TestUnicodeSymbols(unittest.TestCase):
         return result, [line for line in err.getvalue().splitlines() if 'Warning:' in line]
 
     def test_a_mathematical_symbol_is_an_operator_when_declared(self):
-        result, _ = self.check('infix ⋈ 50 50\nconst a, b\nuse a ⋈ b\nuse b ⋈ a\n')
+        result, _ = self.check('notation _⋈_ 50 50\nconst a, b\nuse a ⋈ b\nuse b ⋈ a\n')
         self.assertTrue(result.ok, result.error)
 
     def test_other_symbols_arrows_and_emoji_are_accepted(self):
         for symbol in ('⊗', '↪', '∮', '★', '€', '⤳'):
-            result, _ = self.check(f'infix {symbol} 50 50\nconst a, b\nuse a {symbol} b\n')
+            result, _ = self.check(f'notation _{symbol}_ 50 50\nconst a, b\nuse a {symbol} b\n')
             self.assertTrue(result.ok, f'{symbol}: {result.error}')
 
     def test_the_letters_of_the_mathematics_are_symbols(self):

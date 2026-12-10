@@ -1,8 +1,8 @@
 ; 49-info.kurt
 
 ; `info SYMBOL` asks about one symbol: its declarations, its `def` if it has one, and every
-; retained fact that mentions it. (`list` is about files, `info` about symbols: `info four` is
-; always the symbol, even when a file `four.kurt` is loaded.)
+; retained fact that mentions it (`info four` is always the symbol, even when a file `four.kurt`
+; is loaded). `info` alone shows everything: `syntax` and `theory`.
 
 load number
 calc on

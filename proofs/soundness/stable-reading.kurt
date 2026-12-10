@@ -12,7 +12,7 @@ use (∀ x (P x)) ⇒ Q                 ; `x` over all objects: `P`'s place has 
 use P 1
 use P {1}                           ; (the place still takes every object)
 expect "EvalError"
-    real P 1                         ; a sort after the first use is refused
+    real P_ 1                         ; a sort after the first use is refused
 use ∀ n (n + 0 = n ⇒ P n)
 let y
     y + 0 = y                       ; `y` a number

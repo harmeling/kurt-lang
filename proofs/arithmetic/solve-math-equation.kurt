@@ -10,6 +10,7 @@
 ; `calc` is switched on only for the steps with concrete numbers (it justifies a step and keeps
 ; the line as written, so `2^3` would stay too; the rewriting steps don't need it)
 load number
+calc on
 const x
 use 2^x + 8^x = 130            "given"
 use 8 = 2^3                    "eight"   ; a numeric fact (with `calc on`, `8 = 2^3` would follow by calc)
@@ -27,11 +28,9 @@ y + (2^x)^3 = 130
 y + y^3 = 130                  "cubic"
 
 ; y is positive
-calc on
 2 > 0
 3 > 0
 5 > 0
-calc off
 2^x > 0
 y > 0
 
@@ -41,17 +40,14 @@ case y < 5
     y^3 < 5^3
     y + y^3 < 5 + 5^3
     130 < 5 + 5^3
-    calc on
     130 < 130
     130 >= 130
     false
     y = 5
 case y > 5
-    calc off                   ; `calc` is a global toggle, still on from the case above
     y^3 > 5^3
     y + y^3 > 5 + 5^3
     130 > 5 + 5^3
-    calc on
     130 > 130
     130 <= 130
     false

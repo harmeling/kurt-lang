@@ -1,8 +1,8 @@
 ; two-styles.kurt
 
 ; syntax
-prefix not        18  ; logical not
-prop   not     0 1    ; `not` and its inputs have type prop
+notation not_ 18      ; logical not
+prop not_ 0 1         ; `not` and its inputs have type prop
 prop   false          ; false has type prop
 alias  ¬ not
 alias  ⊥ false

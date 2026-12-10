@@ -39,9 +39,9 @@ class TestCannotUnify(unittest.TestCase):
         self.assertFalse(cannot_unify(app("in", sym("$x"), sym("K")), a_in_K, self.kb))     # a variable
         self.assertFalse(cannot_unify(a_in_K, app("in", sym("$x"), sym("K")), self.kb))
         self.assertFalse(cannot_unify(sym("%A"), a_in_K, self.kb))                          # a boolean variable
-        self.assertFalse(cannot_unify(app("plus", sym("a"), real(1)), app("plus", real(1), sym("a")), self.kb))   # `sym`
-        self.assertFalse(cannot_unify(app("circ", sym("a"), sym("b")), app("plus", sym("a"), sym("b")), self.kb))   # an operator variable
-        self.assertFalse(cannot_unify(app("plus", sym("a"), sym("b")), app("circ", sym("a"), sym("b")), self.kb))
+        self.assertFalse(cannot_unify(app("_plus_", sym("a"), real(1)), app("_plus_", real(1), sym("a")), self.kb))   # `sym`
+        self.assertFalse(cannot_unify(app("circ", sym("a"), sym("b")), app("_plus_", sym("a"), sym("b")), self.kb))   # an operator variable
+        self.assertFalse(cannot_unify(app("_plus_", sym("a"), sym("b")), app("circ", sym("a"), sym("b")), self.kb))
         sub: Expr = [sym(SUB_SYMBOL), sym("$x"), sym("$a"), sym("%A")]                             # `sub` matches by substitution
         self.assertFalse(cannot_unify(sub, a_in_K, self.kb))
         self.assertFalse(cannot_unify(a_in_K, sub, self.kb))
@@ -52,7 +52,7 @@ class TestCannotUnify(unittest.TestCase):
         a_in_K = app("in", sym("a"), sym("K"))
         self.assertTrue(cannot_unify(sym("G"), a_in_K, self.kb))
         self.assertTrue(cannot_unify(a_in_K, sym("G"), self.kb))
-        self.assertTrue(cannot_unify(sym("G"), app("plus", sym("a"), sym("b")), self.kb))    # also `flat`/`sym`
+        self.assertTrue(cannot_unify(sym("G"), app("_plus_", sym("a"), sym("b")), self.kb))    # also `flat`/`sym`
         self.assertFalse(cannot_unify(sym("$x"), a_in_K, self.kb))                           # a variable
         self.assertFalse(cannot_unify(sym("G"), app("circ", sym("a"), sym("b")), self.kb))   # an operator variable
         self.assertFalse(cannot_unify(sym("G"), [sym(SUB_SYMBOL), sym("$x"), sym("$a"), sym("%A")], self.kb))   # `sub`
@@ -63,12 +63,12 @@ class TestCannotUnify(unittest.TestCase):
         self.kb.add_infix("eq", 20, 20)
         self.kb.add_sym("eq")
         f_b = app("f", sym("b"))
-        self.assertTrue(cannot_unify(app("eq", sym("a"), f_b), app("eq", sym("c"), sym("d")), self.kb))      # `a` fits neither
-        self.assertTrue(cannot_unify(app("eq", sym("$x"), sym("b")), app("eq", sym("c"), sym("d")), self.kb))  # `b` fits neither
-        self.assertFalse(cannot_unify(app("eq", sym("a"), sym("b")), app("eq", sym("b"), sym("a")), self.kb))  # swapped
-        self.assertFalse(cannot_unify(app("eq", sym("$x"), f_b), app("eq", sym("c"), app("f", sym("$y"))), self.kb))
-        self.assertFalse(cannot_unify(app("eq", sym("$x"), sym("$y")), app("eq", sym("c"), f_b), self.kb))
-        self.assertFalse(cannot_unify(app("plus", sym("a"), sym("$x")), app("plus", sym("c"), sym("d"), sym("a")), self.kb))  # `flat`: groups
+        self.assertTrue(cannot_unify(app("_eq_", sym("a"), f_b), app("_eq_", sym("c"), sym("d")), self.kb))      # `a` fits neither
+        self.assertTrue(cannot_unify(app("_eq_", sym("$x"), sym("b")), app("_eq_", sym("c"), sym("d")), self.kb))  # `b` fits neither
+        self.assertFalse(cannot_unify(app("_eq_", sym("a"), sym("b")), app("_eq_", sym("b"), sym("a")), self.kb))  # swapped
+        self.assertFalse(cannot_unify(app("_eq_", sym("$x"), f_b), app("_eq_", sym("c"), app("f", sym("$y"))), self.kb))
+        self.assertFalse(cannot_unify(app("_eq_", sym("$x"), sym("$y")), app("_eq_", sym("c"), f_b), self.kb))
+        self.assertFalse(cannot_unify(app("_plus_", sym("a"), sym("$x")), app("_plus_", sym("c"), sym("d"), sym("a")), self.kb))  # `flat`: groups
 
     def test_below_a_flat_operator(self):
         # todo 50 (2026-10-23): with rigid arguments only on both sides -- constants, terms with a
@@ -77,18 +77,18 @@ class TestCannotUnify(unittest.TestCase):
         # false goal after a 9-way disjunction matched `A7 ∨ A7 ∨ A7 ∨ A7` against it in every grouping
         self.kb.add_infix("seq", 60, 60)
         self.kb.add_flat("seq")                                  # flat, not sym
-        self.assertTrue(cannot_unify(app("plus", sym("a"), sym("b")), app("plus", sym("c"), sym("d")), self.kb))
-        self.assertTrue(cannot_unify(app("plus", sym("a"), sym("b"), sym("c")), app("plus", sym("a"), sym("b")), self.kb))   # 3 against 2
-        self.assertTrue(cannot_unify(app("plus", sym("a"), sym("a"), sym("a")), app("plus", sym("a"), sym("b"), sym("c")), self.kb))  # `b` has no partner
-        self.assertTrue(cannot_unify(app("plus", app("plus", sym("a"), sym("a")), app("plus", sym("a"), sym("a"))),
-                                     app("plus", sym("a"), sym("b"), sym("c"), sym("d")), self.kb))                              # nested, as flattened
+        self.assertTrue(cannot_unify(app("_plus_", sym("a"), sym("b")), app("_plus_", sym("c"), sym("d")), self.kb))
+        self.assertTrue(cannot_unify(app("_plus_", sym("a"), sym("b"), sym("c")), app("_plus_", sym("a"), sym("b")), self.kb))   # 3 against 2
+        self.assertTrue(cannot_unify(app("_plus_", sym("a"), sym("a"), sym("a")), app("_plus_", sym("a"), sym("b"), sym("c")), self.kb))  # `b` has no partner
+        self.assertTrue(cannot_unify(app("_plus_", app("_plus_", sym("a"), sym("a")), app("_plus_", sym("a"), sym("a"))),
+                                     app("_plus_", sym("a"), sym("b"), sym("c"), sym("d")), self.kb))                              # nested, as flattened
         self.assertTrue(cannot_unify(app("seq", sym("a"), sym("b")), app("seq", sym("b"), sym("a")), self.kb))                  # not `sym`: in order
-        self.assertFalse(cannot_unify(app("plus", sym("a"), sym("b")), app("plus", sym("b"), sym("a")), self.kb))               # `sym`
-        self.assertFalse(cannot_unify(app("plus", sym("a"), app("f", sym("$y"))), app("plus", app("f", sym("c")), sym("a")), self.kb))
-        self.assertFalse(cannot_unify(app("plus", sym("a"), sym("%A")), app("plus", sym("a"), sym("b"), sym("c")), self.kb))    # a variable: a group
-        self.assertFalse(cannot_unify(app("plus", sym("a"), app("circ", sym("b"))), app("plus", sym("a"), sym("b"), sym("c")), self.kb))  # an operator variable
+        self.assertFalse(cannot_unify(app("_plus_", sym("a"), sym("b")), app("_plus_", sym("b"), sym("a")), self.kb))               # `sym`
+        self.assertFalse(cannot_unify(app("_plus_", sym("a"), app("f", sym("$y"))), app("_plus_", app("f", sym("c")), sym("a")), self.kb))
+        self.assertFalse(cannot_unify(app("_plus_", sym("a"), sym("%A")), app("_plus_", sym("a"), sym("b"), sym("c")), self.kb))    # a variable: a group
+        self.assertFalse(cannot_unify(app("_plus_", sym("a"), app("circ", sym("b"))), app("_plus_", sym("a"), sym("b"), sym("c")), self.kb))  # an operator variable
         sub: Expr = [sym(SUB_SYMBOL), sym("$x"), sym("$a"), sym("%A")]
-        self.assertFalse(cannot_unify(app("plus", sym("a"), sub), app("plus", sym("a"), sym("b"), sym("c")), self.kb))          # `sub`
+        self.assertFalse(cannot_unify(app("_plus_", sym("a"), sub), app("_plus_", sym("a"), sym("b"), sym("c")), self.kb))          # `sub`
 
     def test_a_number_against_a_sub_term(self):
         # `match_against_sub` matches `1` with `sub y 1 y` -- before 2026-10-25 `cannot_unify` took a
@@ -124,7 +124,7 @@ class TestCannotUnify(unittest.TestCase):
                 result.append([sym(SUB_SYMBOL), sym("$v"), sym("$a"), t])
                 result.append(app("all", sym("z"), app("f", sym("z")) if t == sym("a") else t))
                 for u in few[:4]:
-                    result.append(app("plus", t, u))
+                    result.append(app("_plus_", t, u))
                     result.append(app("eq", t, u))
                     result.append(app("g", t, u))
             return result

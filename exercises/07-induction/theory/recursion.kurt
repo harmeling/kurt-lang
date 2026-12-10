@@ -7,7 +7,7 @@
 ;     odds(n)     1 + 3 + 5 + ... + (2n - 1), the sum of the first n odd numbers (odds(0) = 0)
 ;     a(n)        the sequence 0, 1, 3, 7, 15, ...: start with 0, then double and add 1
 ;     2 ^ n       the powers of 2 (number.kurt)
-;     d ∣ m       d divides m (`\mid`, natural.kurt): m = d * k for some k ∈ Nat
+;     d divides m m = d * k for some k ∈ Nat (divisibility.kurt)
 ;
 ; The rules of this scene:
 ;
@@ -24,7 +24,7 @@
 ;     "induction"     A(0) ∧ ∀ n ∈ Nat (A(n) ⇒ A(n + 1))  ⇒  ∀ n ∈ Nat A(n)
 ;     "nat-zero", "nat-one", "nat-succ", "nat-add", "nat-mul"   0, 1, n + 1, m + n, m * n ∈ Nat
 ;     "nat-nonneg"    n ∈ Nat ⇒ 0 <= n
-;     "divides"       d ∣ m ⇔ ∃ k (k ∈ Nat ∧ m = d * k)
+;     "divides"       d divides m ⇔ ∃ k (k ∈ Nat ∧ m = d * k)
 ;     "distrib-add"   (a + b) * c = a * c + b * c    (+ and * are commutative and associative:
 ;                                                     Kurt doesn't care about order and brackets)
 ;     "mul-identity"  a * 1 = a,   "mul-zero"  a * 0 = 0,   "add-identity"  a + 0 = a
@@ -34,6 +34,7 @@
 ;
 ; This file is the scene of exercise 3: it loads it with `load theory/recursion`. Don't change it.
 load natural, divisibility
+calc on
 
 const odds, a
 arity odds 1, a 1
@@ -51,23 +52,17 @@ show 2 * $x = $x + $x     "double"
 proof
     (1 + 1) * $x = 1 * $x + 1 * $x
         = $x + $x
-    calc on
     2 * $x = $x + $x
-    calc off
 qed
 
 show 2 ^ 0 = 1     "pow2-zero"
 proof
-    calc on
     2 ≠ 0
-    calc off
 qed
 
 show 2 ^ ($x + 1) = 2 * 2 ^ $x     "pow2-succ"
 proof
-    calc on
     2 > 0
-    calc off
     2 ^ 1 * 2 ^ $x = 2 ^ (1 + $x)
     2 * 2 ^ $x = 2 ^ (1 + $x)
 qed

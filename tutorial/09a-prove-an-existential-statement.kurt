@@ -8,7 +8,7 @@
 ; to *use* an existential you have, `pick` a witness.)
 
 load logic, number
-calc on              ; for evaluating `3 > 2` and `3 * 3` below
+calc on
 
 ; 1. The witness is known to have the property: a fact about it, then the existential.
 

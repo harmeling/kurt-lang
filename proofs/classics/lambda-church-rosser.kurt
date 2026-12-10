@@ -35,15 +35,16 @@
 
 load natural, logic
 load analysis          ; for "sub-add-cancel": (n - 1) + 1 = n
+calc on
 
 sort tm
 const ix, lam, app, shift, subst, dev
 arity ix 1, lam 1, app 2, shift 2, subst 3, dev 1
-infix >> 20 20
-infix >>* 20 20
-prop >> 0, >>* 0
-tm ix 0, lam 0 1, app 0 1 2, shift 0 2, subst 0 2 3, dev 0 1, >> 1 2, >>* 1 2
-real ix 1, shift 1, subst 1
+notation _>>_ 20 20
+notation _>>*_ 20 20
+prop _>>_ 0, _>>*_ 0
+tm ix_ 0, lam_ 0 1, app__ 0 1 2, shift__ 0 2, subst___ 0 2 3, dev_ 0 1, _>>_ 1 2, _>>*_ 1 2
+real ix_ 1, shift__ 1, subst___ 1
 
 var M, N, F, P, Q, R, B, M', N', F', P', Q', B'
 tm M, N, F, P, Q, R, B, M', N', F', P', Q', B'
@@ -76,9 +77,7 @@ def I = lam (ix 0)                                                      "identit
 ; arithmetic
 show c < c + 1                                                          "lt-succ"
 proof
-    calc on
     0 < 1
-    calc off
     0 + c < 1 + c                                      ; lt-add
     c < c + 1
 qed
@@ -1133,10 +1132,10 @@ qed
 
 ;; one beta step anywhere in a term (full beta reduction), by recursion on the left side, and its
 ;; reflexive-transitive closure, an inductive relation like `>>*`
-infix -> 20 20
-infix ->* 20 20
-prop -> 0, ->* 0
-tm -> 1 2, ->* 1 2
+notation _->_ 20 20
+notation _->*_ 20 20
+prop _->_ 0, _->*_ 0
+tm _->_ 1 2, _->*_ 1 2
 use ¬(ix n -> M)                                                        "beta-var"
 use lam P -> M  ⇔  ∃ P' (P -> P' ∧ M = lam P')                          "beta-lam"
 use app F N -> M  ⇔  (∃ F' (F -> F' ∧ M = app F' N)) ∨ (∃ N' (N -> N' ∧ M = app F N')) ∨ (∃ P (F = lam P ∧ M = subst 0 N P))   "beta-app"

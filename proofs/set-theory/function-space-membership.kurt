@@ -1,10 +1,10 @@
-; coverage test for set.kurt's mappings: a mapping f ∈ (A → B) is a set of pairs, f ⊂ A × B, with
+; coverage test for set.kurt's mappings: a mapping f : A → B is a set of pairs, f ⊂ A × B, with
 ; exactly one pair (a, b) for each a ∈ A ("function-space"), and `f(a)` is that b ("apply")
 load set
 const A, B, f, g, a
-set f, g                     ; mappings are sets: `f ∈ (A → B)` gives `f` no sort
+set f, g                     ; mappings are sets: `f : A → B` gives `f` no sort
 
-use f ∈ (A → B)
+use f : A → B
 use g : A → B
 use a ∈ A
 (a, f(a)) ∈ f ∧ f(a) ∈ B                ; apply-in
@@ -38,4 +38,4 @@ let x, y, z
         y = z
 ∀ $x ∀ $y ∀ $z (($x, $y) ∈ ∅ ∧ ($x, $z) ∈ ∅  implies  $y = $z)
 ∅ ⊂ ∅ × B ∧ (∀ $x ∈ ∅ ∃ $y (($x, $y) ∈ ∅)) ∧ ∀ $x ∀ $y ∀ $z (($x, $y) ∈ ∅ ∧ ($x, $z) ∈ ∅  implies  $y = $z)
-∅ ∈ (∅ → B)
+∅ : ∅ → B

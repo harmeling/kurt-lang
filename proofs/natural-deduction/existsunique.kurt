@@ -6,7 +6,7 @@ load logic
 ;    proof would need `sub`). Here each of them is derived for a predicate `P` from the
 ;    definition alone -- with a binder `eu` of our own that has only the defining axiom.
 arity  eu 2
-binder eu 90
+binder eu
 prop   eu 0 2
 use (eu $x %A)  iff  exists $x (%A and (forall $y ((sub $x $y %A) implies ($y = $x))))  "eu-def"
 
@@ -65,7 +65,7 @@ e = f
 ; 3. With a condition: `∃! x ∈ M Q(x)` is `∃! x (x ∈ M and Q(x))`.
 prop Q, in
 arity Q 1
-infix in 25 25
+notation _in_ 25 25
 const M
 use ∃! x (x in M and Q(x))
 ∃! x in M Q(x)

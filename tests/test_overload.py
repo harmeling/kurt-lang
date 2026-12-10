@@ -21,11 +21,11 @@ class TestOverload(unittest.TestCase):
         return trees[0]
 
     def test_profiles_are_one_chain(self):
-        for op in ('+', '-', '*', '/', '^'):           # (`^` since todo 48: a complex power, natural-number exponents)
+        for op in ('_+_', '_-_', '_*_', '_/_', '_^_'):   # (the infix shapes, todo 73)           # (`^` since todo 48: a complex power, natural-number exponents)
             self.assertEqual(self.kb.pos_sorts(op, 0), frozenset({'real', 'complex'}))
             self.assertEqual(self.kb.pos_sort(op, 0), 'complex')
             self.assertEqual(self.kb.pos_sort_least(op, 0), 'real')
-        self.assertEqual(self.kb.pos_sorts('<', 1), frozenset({'real'}))
+        self.assertEqual(self.kb.pos_sorts('_<_', 1), frozenset({'real'}))
 
     def test_the_search_and_the_kernel_read_the_same_least_sort(self):
         for text, sort in [('1 + 2', 'real'), ('(1 + 2) * 3', 'real'), ('i + 1', 'complex'),
@@ -41,9 +41,9 @@ class TestOverload(unittest.TestCase):
         kb.sorts.add('other')
         kb.sort_sigs['other'] = {}
         with self.assertRaisesRegex(kurt.KurtException, 'not in one chain'):
-            kb.add_sort_signature('other', '+', [0, 1, 2])
+            kb.add_sort_signature('other', '_+_', [0, 1, 2])
         with self.assertRaisesRegex(kurt.KurtException, 'already has a `complex` signature'):
-            kb.add_sort_signature('complex', '+', [0, 1, 2])
+            kb.add_sort_signature('complex', '_+_', [0, 1, 2])
 
 
 if __name__ == '__main__':

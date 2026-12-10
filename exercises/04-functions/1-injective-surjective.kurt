@@ -26,7 +26,7 @@ proof
 qed
 
 ; (b) The composition of two injective maps is injective.
-;     Hint: `(g ∘ f) x = g(f(x))` by "comp" (it needs `f : A → B` as a step), and `f(x) ∈ B` by
+;     Hint: `(g ∘ f) x = g(f(x))` by "compose-apply" (it needs `f : A → B` and `g : B → C` as steps), and `f(x) ∈ B` by
 ;     "map".
 show f : A → B ∧ g : B → C ∧ injective(f, A) ∧ injective(g, B) ⇒ injective(g ∘ f, A)    "comp-injective"
 proof
@@ -38,7 +38,7 @@ qed
 ;     Then pick an x for y. Inside `pick x ...`, x is a constant, so write an ∃ with another
 ;     name for its variable: `∃ u ∈ A ((g ∘ f) u = z)`. A `pick` block passes only its last
 ;     line on.
-show f : A → B ∧ surjective(f, A, B) ∧ surjective(g, B, C) ⇒ surjective(g ∘ f, A, C)    "comp-surjective"
+show f : A → B ∧ g : B → C ∧ surjective(f, A, B) ∧ surjective(g, B, C) ⇒ surjective(g ∘ f, A, C)    "comp-surjective"
 proof
     todo
 qed

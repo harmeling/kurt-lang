@@ -6,7 +6,7 @@
 ; the todo list; every axiom below holds in each real inner product space.)
 load number
 default real                 ; the vectors are numbers too (they share `+` and `*`, see above): `$z` of `0 * $z` and of `⟨$z, $z⟩` is one
-brackets ⟨ ⟩
+notation ⟨_⟩
 const a, b
 
 ; an inner product: linear in the first argument, symmetric, positive definite

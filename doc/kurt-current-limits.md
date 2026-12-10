@@ -478,12 +478,12 @@ Through: c = sup {x ∈ [a, b] | f(x) ≤ 0} by analysis.kurt's "sup-upper" and 
 completeness of the numbers), continuity by "cont-def", and the two cases f(c) < 0 and f(c) > 0 by
 ε = |f(c)|, δ/2. The limits found:
 
-- **A real function as a value can't enter analysis.** For a mapping `g ∈ A → B` (set.kurt), `g y`
+- **A real function as a value can't enter analysis.** For a mapping `g : A → B` (set.kurt), `g y`
   has the sort `set` -- the sort of a value comes from the syntax, never from `g ∈ A → Real` --, and
   `cont y x (g y)` is a type error ("`g y` must have sort `real`"). So "for every continuous `f : [a, b]
   → ℝ`" can't be a quantifier; the theorem is a schema over a function symbol (`var f`, an operator
   variable as in group.kurt), and it applies to any function symbol `g` in one step. Since an operator
-  is no object (doc/kurt-ref.md §5.3), the function can't be quantified either way.
+  is not an object (doc/kurt-ref.md §5.3), the function can't be quantified either way.
 - **Bug, fixed 2026-10-20** (`proofs/soundness/inline-condition-binds-the-written-variable.kurt`,
   doc/kurt-soundness.md §8.49): the bound variable of a condition with an `inline` operator. `∀ x > y (P x)` bound `y`,
   not `x`, and makes `x` a constant: the condition is read as `y < x` (the `inline` of `>`) before the

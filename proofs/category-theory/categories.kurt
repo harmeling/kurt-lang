@@ -8,18 +8,18 @@
 ; has no other one-sided inverse, and monomorphisms compose.
 load propositional, equality, logic
 
-infix ∘ 70 70
+notation _∘_ 70 70
 arity id 1
-arity hom (_, _, _)
-arity iso (_, _, _, _)
-arity mono (_, _, _)
+notation hom(_,_,_)
+notation iso(_,_,_,_)
+notation mono(_,_,_)
 
 ; how it reads as a document (`kurt --latex`): `f : A → B`, `id_A`, `g ∘ f`
-tex hom $1 \colon $2 \to $3
-tex id \mathrm{id}_{$1}
-tex iso $1 \colon $2 \xrightarrow{\cong} $3 \ (\text{inverse } $4)
-tex mono $1 \colon $2 \rightarrowtail $3
-tex ∘ \circ
+tex hom(_,_,_) $1 \colon $2 \to $3
+tex id_ \mathrm{id}_{$1}
+tex iso(_,_,_,_) $1 \colon $2 \xrightarrow{\cong} $3 \ (\text{inverse } $4)
+tex mono(_,_,_) $1 \colon $2 \rightarrowtail $3
+tex _∘_ \circ
 
 ; the axioms (`$A` stands for any object, `$f` for any morphism: a schema, as in group.kurt)
 use hom(id $A, $A, $A)                                                                      "identity-morphism"

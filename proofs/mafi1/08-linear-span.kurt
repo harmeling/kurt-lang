@@ -3,7 +3,7 @@
 ; (the slides take r vectors, which needs sums with indices; their scalars λi, μi, κ are
 ; written ai, bi, k here, since Kurt reads λ1 as λ 1)
 load 06-subspaces
-arity L (_, _)
+notation L(_,_)
 def L($v1, $v2) = { $u ∈ V | ∃ $a1 ∃ $a2 ($a1 ∈ K ∧ $a2 ∈ K ∧ $u = $a1 · $v1 + $a2 · $v2) }   "span"
 
 ; Theorem: for v1, v2 ∈ V, U := L(v1, v2) is a subspace of V

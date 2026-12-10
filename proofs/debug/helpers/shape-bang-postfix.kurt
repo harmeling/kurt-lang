@@ -1,0 +1,5 @@
+; `_!`, a postfix operator (for proofs/debug/shapes-share-a-token.kurt)
+load equality
+notation _! 82
+const n
+use n ! = n ! "bang-postfix"

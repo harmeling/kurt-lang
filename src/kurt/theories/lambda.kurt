@@ -16,27 +16,27 @@
 sort type, term, index, ctx, typing
 
 arity fun 2, app 2, has 3, value 1, lambda 2, succ 1, at 1, abs 2, extend 2
-infix reduces 15 15
-infix steps 15 15
-infix : 25 24
-infix proves 10 9
-binder lambda 90
+notation _reduces_ 15 15
+notation _steps_ 15 15
+notation _:_ 25 24
+notation _proves_ 10 9
+binder lambda
 
 const fun, app, has, value, reduces, steps, :, proves, succ, at, abs, extend, zero, empty, base, unit
 ; the words are the standard names, the symbols their aliases (doc/kurt-ref.md, `alias`)
 alias λ lambda, ↦ reduces, ⇝ steps, ⊢ proves
 
-type fun 0 1 2, has 3, base
-type abs 1, extend 2
-type : 2
-term app 0 1 2, lambda 0 1 2, at 0, abs 0 2, has 2, value 1, reduces 1 2, steps 1 2, unit
-term : 1
-index zero, succ 0 1, at 1
-ctx empty, extend 0 1, has 1
-ctx proves 1
-typing : 0
-typing proves 2
-prop has 0, value 0, reduces 0, steps 0, proves 0
+type fun__ 0 1 2, has___ 3, base
+type abs__ 1, extend__ 2
+type _:_ 2
+term app__ 0 1 2, lambda 0 1 2, at_ 0, abs__ 0 2, has___ 2, value_ 1, _reduces_ 1 2, _steps_ 1 2, unit
+term _:_ 1
+index zero, succ_ 0 1, at_ 1
+ctx empty, extend__ 0 1, has___ 1
+ctx _proves_ 1
+typing _:_ 0
+typing _proves_ 2
+prop has___ 0, value_ 0, _reduces_ 0, _steps_ 0, _proves_ 0
 
 var Γ, M, N, F, x, n, A, B, C
 ctx Γ
@@ -88,3 +88,38 @@ use value (λ x M) "value-lambda"
 use (F ⇝ M) implies ((app F N) ⇝ (app M N)) "cbv-function"
 use (value F) and (M ⇝ N) implies ((app F M) ⇝ (app F N)) "cbv-argument"
 use (value N) implies ((app (λ x M) N) ⇝ (sub x N M)) "cbv-beta"
+
+;; the rules in Lean (`kurt --lean`, plain Lean, doc/kurt-ref.md): each relation is an inductive
+;; predicate whose constructors are exactly its rules above (`lean has inductive`, named after the
+;; labels), the least relation closed under them -- so each rule is a theorem. The terms, types and
+;; contexts stay opaque constants (Kurt assumes nothing about them either); `λ x M` is a constant
+;; applied to the function `fun x => M`, and `sub x N M` that function applied to `N`
+lean has___ inductive
+lean _proves_ inductive
+lean _reduces_ inductive
+lean _steps_ inductive
+lean value_ inductive
+lean "unit-type" (try simp only [and_imp]); intros; apply has.unit_type <;> assumption
+lean "unit-type-paper" (try simp only [and_imp]); intros; apply proves.unit_type_paper <;> assumption
+lean "variable-zero" (try simp only [and_imp]); intros; apply has.variable_zero <;> assumption
+lean "variable-successor" (try simp only [and_imp]); intros; apply has.variable_successor <;> assumption
+lean "abstraction" (try simp only [and_imp]); intros; apply has.abstraction <;> assumption
+lean "application" (try simp only [and_imp]); intros; apply has.application <;> assumption
+lean "variable-zero-paper" (try simp only [and_imp]); intros; apply proves.variable_zero_paper <;> assumption
+lean "variable-successor-paper" (try simp only [and_imp]); intros; apply proves.variable_successor_paper <;> assumption
+lean "abstraction-paper" (try simp only [and_imp]); intros; apply proves.abstraction_paper <;> assumption
+lean "application-paper" (try simp only [and_imp]); intros; apply proves.application_paper <;> assumption
+lean "named-identity" (try simp only [and_imp]); intros; apply has.named_identity <;> assumption
+lean "named-constant-abstraction" (try simp only [and_imp]); intros; apply has.named_constant_abstraction <;> assumption
+lean "named-application-abstraction" (try simp only [and_imp]); intros; apply has.named_application_abstraction <;> assumption
+lean "named-identity-paper" (try simp only [and_imp]); intros; apply proves.named_identity_paper <;> assumption
+lean "named-constant-abstraction-paper" (try simp only [and_imp]); intros; apply proves.named_constant_abstraction_paper <;> assumption
+lean "named-application-abstraction-paper" (try simp only [and_imp]); intros; apply proves.named_application_abstraction_paper <;> assumption
+lean "beta" (try simp only [and_imp]); intros; apply reduces.beta <;> assumption
+lean "beta-app-function" (try simp only [and_imp]); intros; apply reduces.beta_app_function <;> assumption
+lean "beta-app-argument" (try simp only [and_imp]); intros; apply reduces.beta_app_argument <;> assumption
+lean "value-unit" (try simp only [and_imp]); intros; apply value.value_unit <;> assumption
+lean "value-lambda" (try simp only [and_imp]); intros; apply value.value_lambda <;> assumption
+lean "cbv-function" (try simp only [and_imp]); intros; apply steps.cbv_function <;> assumption
+lean "cbv-argument" (try simp only [and_imp]); intros; apply steps.cbv_argument <;> assumption
+lean "cbv-beta" (try simp only [and_imp]); intros; apply steps.cbv_beta <;> assumption

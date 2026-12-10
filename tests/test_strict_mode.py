@@ -24,9 +24,9 @@ class TestStrictMode(unittest.TestCase):
         kurt.load_file(path, copy.deepcopy(kurt.initial_kb), main=False)
 
     def test_rejects_unproven_statements(self):
-        for source in ['prop A\nuse A\n', 'prop A\ntodo A\n', 'infix lt 20 20\nprop lt 0\nchain lt\n',
-                       'infix plus 60 60\nbuiltin plus add\n',       # a `calc` binding is like an axiom
-                       'infix plus 60 60\nsym plus\n', 'infix plus 60 60\nflat plus\n']:   # so are `sym` and `flat`
+        for source in ['prop A\nuse A\n', 'prop A\ntodo A\n', 'notation _lt_ 20 20\nprop _lt_ 0\nchain lt\n',
+                       'notation _plus_ 60 60\nbuiltin _plus_ add\n',       # a `calc` binding is like an axiom
+                       'notation _plus_ 60 60\nsym plus\n', 'notation _plus_ 60 60\nflat plus\n']:   # so are `sym` and `flat`
             with self.subTest(source=source), tempfile.TemporaryDirectory() as tmp:
                 with self.assertRaises(kurt.KurtException) as caught:
                     self.check(source, tmp)
@@ -36,15 +36,15 @@ class TestStrictMode(unittest.TestCase):
         # todo 3 (2026-10-14; before, `chain` was refused with --strict): it generates no rules, each
         # of them must be a fact before it, and its notation uses them; a missing one is named
         with tempfile.TemporaryDirectory() as tmp:
-            self.check('load natural\ninfix ≺ 20 20\ndef $x ≺ $y iff $x < $y   "prec"\nshow ($a ≺ $b) and ($b ≺ $c) implies ($a ≺ $c)\nproof\n    assume ($a ≺ $b) and ($b ≺ $c)\n        $a < $b\n        $b < $c\n        ($a < $b) and ($b < $c)\n        $a < $c\n        $a ≺ $c\nqed\nchain ≺\nconst p, q, r\nshow (p ≺ q) and (q ≺ r) implies p ≺ r\nproof\n    assume (p ≺ q) and (q ≺ r)\n        p ≺ q\n          ≺ r\nqed\n', tmp)
+            self.check('load natural\nnotation _≺_ 20 20\ndef $x ≺ $y iff $x < $y   "prec"\nshow ($a ≺ $b) and ($b ≺ $c) implies ($a ≺ $c)\nproof\n    assume ($a ≺ $b) and ($b ≺ $c)\n        $a < $b\n        $b < $c\n        ($a < $b) and ($b < $c)\n        $a < $c\n        $a ≺ $c\nqed\nchain ≺\nconst p, q, r\nshow (p ≺ q) and (q ≺ r) implies p ≺ r\nproof\n    assume (p ≺ q) and (q ≺ r)\n        p ≺ q\n          ≺ r\nqed\n', tmp)
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(kurt.KurtException) as caught:      # `x R y` for `y = x + 1` isn't transitive
-                self.check('load natural\ninfix R 20 20\ndef $x R $y iff $y = $x + 1\nchain R\n', tmp)
+                self.check('load natural\nnotation _R_ 20 20\ndef $x R $y iff $y = $x + 1\nchain R\n', tmp)
             self.assertIn('show ($a R $b) and ($b R $c) implies ($a R $c)', caught.exception.msg)
 
     def test_a_chain_has_at_most_three_operators(self):
         kurt.run_state.strict_mode = False
-        result = kurt.check_text('infix a1 20 20, a2 20 20, a3 20 20, a4 20 20\nchain a1 a2 a3 a4\n')
+        result = kurt.check_text('notation _a1_ 20 20, _a2_ 20 20, _a3_ 20 20, _a4_ 20 20\nchain a1 a2 a3 a4\n')
         self.assertIn('at most three operators', result.error or '')
 
     def test_requires_declarations(self):

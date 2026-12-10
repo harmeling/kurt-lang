@@ -3,8 +3,8 @@
 ; as in mafi1: "= 0 + 0" from `⟨x,u⟩ + ⟨y,u⟩`)
 load equality, logic, set
 const x, y, z, a, b, K
-infix + 60 60
-infix · 70 70
+notation _+_ 60 60
+notation _·_ 70 70
 use x = 0
 use y = 0
 x + y = 0 + 0                           ; two places, from `L = L`

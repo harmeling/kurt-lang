@@ -4,34 +4,34 @@
 load vectorspace
 const V, W, Y, f, g
 arity f 1, g 1
-
+var x, y, a
 use vectorspace(V)                                                   "V-vectorspace"
 use vectorspace(W)                                                   "W-vectorspace"
 use vectorspace(Y)                                                   "Y-vectorspace"
 
 ; f: V → W is linear
-use $x ∈ V  ⇒  f($x) ∈ W                                             "f-map"
-use $x ∈ V ∧ $y ∈ V  ⇒  f($x + $y) = f($x) + f($y)                   "f-additive"
-use $a ∈ K ∧ $x ∈ V  ⇒  f($a · $x) = $a · f($x)                      "f-homogeneous"
+use x ∈ V  ⇒  f(x) ∈ W                                               "f-map"
+use x ∈ V ∧ y ∈ V  ⇒  f(x + y) = f(x) + f(y)                         "f-additive"
+use a ∈ K ∧ x ∈ V  ⇒  f(a · x) = a · f(x)                            "f-homogeneous"
 
 ; g: W → Y is linear
-use $x ∈ W  ⇒  g($x) ∈ Y                                             "g-map"
-use $x ∈ W ∧ $y ∈ W  ⇒  g($x + $y) = g($x) + g($y)                   "g-additive"
-use $a ∈ K ∧ $x ∈ W  ⇒  g($a · $x) = $a · g($x)                      "g-homogeneous"
+use x ∈ W  ⇒  g(x) ∈ Y                                               "g-map"
+use x ∈ W ∧ y ∈ W  ⇒  g(x + y) = g(x) + g(y)                         "g-additive"
+use a ∈ K ∧ x ∈ W  ⇒  g(a · x) = a · g(x)                            "g-homogeneous"
 
 ; Lemma: f(x - y) = f(x) - f(y) and f(0) = 0, where x - y is x + (-y)
-show $x ∈ V ∧ $y ∈ V  ⇒  f($x + (- $y)) = f($x) + (- f($y))          "f-minus"
+show x ∈ V ∧ y ∈ V  ⇒  f(x + (- y)) = f(x) + (- f(y))                "f-minus"
 proof
-    assume $x ∈ V ∧ $y ∈ V
-        $x ∈ V
-        $y ∈ V
-        - $y ∈ V
+    assume x ∈ V ∧ y ∈ V
+        x ∈ V
+        y ∈ V
+        - y ∈ V
         - 1 ∈ K
-        f($y) ∈ W
-        f($x + (- $y)) = f($x) + f(- $y)
-                       = f($x) + f((- 1) · $y)
-                       = f($x) + (- 1) · f($y)
-                       = f($x) + (- f($y))
+        f(y) ∈ W
+        f(x + (- y)) = f(x) + f(- y)
+                     = f(x) + f((- 1) · y)
+                     = f(x) + (- 1) · f(y)
+                     = f(x) + (- f(y))
 qed
 
 show f(0) = 0                                                        "f-zero"
@@ -46,40 +46,40 @@ qed
 
 ; Theorem: g ∘ f is linear, with h(x) = (g f)(x) = g(f(x))
 arity h 1
-def h($x) = g(f($x))                                                 "h"
+def h(x) = g(f(x))                                                   "h"
 
-show $x ∈ V  ⇒  h($x) ∈ Y                                            "h-map"
+show x ∈ V  ⇒  h(x) ∈ Y                                              "h-map"
 proof
-    assume $x ∈ V
-        f($x) ∈ W
-        g(f($x)) ∈ Y
-        h($x) ∈ Y
+    assume x ∈ V
+        f(x) ∈ W
+        g(f(x)) ∈ Y
+        h(x) ∈ Y
 qed
 
-show $x ∈ V ∧ $y ∈ V  ⇒  h($x + $y) = h($x) + h($y)                  "h-additive"
+show x ∈ V ∧ y ∈ V  ⇒  h(x + y) = h(x) + h(y)                        "h-additive"
 proof
-    assume $x ∈ V ∧ $y ∈ V
-        $x ∈ V
-        $y ∈ V
-        f($x) ∈ W
-        f($y) ∈ W
-        h($x + $y) = g(f($x + $y))
-                   = g(f($x) + f($y))
-                   = g(f($x)) + g(f($y))
-                   = h($x) + g(f($y))
-                   = h($x) + h($y)
+    assume x ∈ V ∧ y ∈ V
+        x ∈ V
+        y ∈ V
+        f(x) ∈ W
+        f(y) ∈ W
+        h(x + y) = g(f(x + y))
+                 = g(f(x) + f(y))
+                 = g(f(x)) + g(f(y))
+                 = h(x) + g(f(y))
+                 = h(x) + h(y)
 qed
 
-show $a ∈ K ∧ $x ∈ V  ⇒  h($a · $x) = $a · h($x)                     "h-homogeneous"
+show a ∈ K ∧ x ∈ V  ⇒  h(a · x) = a · h(x)                           "h-homogeneous"
 proof
-    assume $a ∈ K ∧ $x ∈ V
-        $a ∈ K
-        $x ∈ V
-        f($x) ∈ W
-        h($a · $x) = g(f($a · $x))
-                   = g($a · f($x))
-                   = $a · g(f($x))
-                   = $a · h($x)
+    assume a ∈ K ∧ x ∈ V
+        a ∈ K
+        x ∈ V
+        f(x) ∈ W
+        h(a · x) = g(f(a · x))
+                 = g(a · f(x))
+                 = a · g(f(x))
+                 = a · h(x)
 qed
 
 ; Kern f and Bild f

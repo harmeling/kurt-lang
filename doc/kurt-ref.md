@@ -1,13 +1,12 @@
 # The Kurt Programming Language Reference
 
-**Author:** Stefan Harmeling (implementation); this reference rewritten 2026-09-04 to match the current behaviour of `src/kurt/kurt.py`.
+**Author:** Stefan Harmeling (implementation); this reference describes the current behaviour of `src/kurt/kurt.py`.
 
 ---
 
 This is a reference for the current behaviour of Kurt: what each keyword
 does, what the grammar allows, and what is and isn't checked. It describes
-things as they are, not as they're planned to become — see `dev/dev-notes.md` for
-the history of *why* things ended up this way. The logic itself -- which symbols are variables,
+things as they are, not as they're planned to become. The logic itself -- which symbols are variables,
 when a line follows, what a block proves, what crosses a file boundary, who may postulate -- is
 specified in `kurt-spec.md`, short and normative. To actually learn Kurt hands-on, start with
 `keywords/00-true.kurt` and work through the numbered lessons instead; this
@@ -34,7 +33,7 @@ That goal is also why Kurt's search only ever finds and reports *one*
 inference step per line (§6.1), rather than letting a tactic or an automated
 solver jump from premises to a conclusion in one call. A tactic that closes
 a goal in one step can save real work, but it also hides the steps it took
--- the file no longer contains them for a reader to check. Writing out every
+-- the file does not contain them for a reader to check. Writing out every
 single step is slower, and that's the point: it's the same discipline as
 refusing to write "clearly" or "trivially" or "obviously" in a proof on paper, and
 it's where whatever understanding a proof is supposed to produce actually
@@ -61,8 +60,7 @@ person still has to understand, is a separate, open question.
 The logic under Kurt is classical first-order logic with equality and sorts (`doc/kurt-spec.md`; the
 soundness argument is in `doc/kurt-kernel.md` §8). Everything below is *added* to that core, or changes
 how it is used. For each: what it is for, what it buys, what it costs, and the alternative that Kurt did not choose (a plain many-sorted logic,
-another proof assistant, or leaving the addition out). The paper (`dev/marketing/arxiv/kurt-intro.tex`, Section "What Kind of Logic Is This?") has
-the same list as a table.
+another proof assistant, or leaving the addition out).
 
 **Schematic variables (`%A`, `$x`, `$$x`; §3.2, §5.1).** A fact's free variables stand for all its
 instances; `%A` ranges over statements, `$x` over terms of a sort, `$$x` over terms of any sort.
@@ -73,9 +71,9 @@ instances, and a wrong rule that a user adds with `use` can make a theory incons
 steps, not axioms; `--foundation` lists what a fact rests on). *Alternative:* rules are meta-level objects of
 a Hilbert- or natural-deduction system written outside the language.
 
-**Sorts, their order and overloading (§5.2).** `sort real complex`, `real + 0 1 2`: a subsort is a subset;
+**Sorts, their order and overloading (§5.2).** `sort complex real`, `real _+_ 0 1 2`: a subsort is a subset;
 an operator may have several signatures along one chain of sorts; a symbol's sort is that of its first
-sorted use, and then final; a file may set a `default`. *Use:* type errors without proofs, and `+` for
+sorted use, and then final; a file may set one `default` (once, at its top level). *Use:* type errors without proofs, and `+` for
 `real` and `complex` alike. *Pro:* a rule written once holds at every sort (`$$x`). *Con:* the user must know
 that a sort is final once used; only chains, no retracts and no subsorts defined by a property (`Pos ⊂ real`
 is a set, not a sort); the checker needs the sorts of every symbol (inferred, but sometimes a `set A` is
@@ -89,8 +87,8 @@ declaration boilerplate. *Con:* a typo is a new constant (`--strict` makes it an
 lists what was added). *Alternative:* every symbol declared with its sort before use.
 
 **Binders with conditions, lists and a binding power (§4.4).** `∀ x > 0 P`, `∃ x ∈ A, y ∈ B P`,
-`∑ k ∈ A f(k)`; `binder SYMBOL POWER` says how far the body reaches, `nested` that a list of variables
-nests. *Use:* the notation of the lecture, and the same for `∑`, `lim`, `∫`, `{x ∈ A | P}`. *Pro:*
+`sum k (1, n) f(k)`; `binder SYMBOL POWER` says how far the body reaches, `nested` that a list of variables
+nests. *Use:* the notation of the lecture, and the same for `sum`, `lim`, `integral`, `{x ∈ A | P}`. *Pro:*
 conditioned quantifiers have rules of their own (`∀ x > 0`), so a step is not "unfold the condition, then
 instantiate". *Con:* each binder's rules are axioms of its theory (the audit lists them); the condition
 syntax is a convention the parser must agree on with the kernel (it does, one implementation). *Alternative:*
@@ -110,18 +108,18 @@ would make a theory inconsistent: the loaded theories declare only laws they pro
 rewrite with the laws of associativity and commutativity, one line each, which a theory gets in Kurt too
 by not declaring `flat` and `sym`.
 
-**Exact computation (`calc on`).** Numerals are computed exactly (integers, fractions, powers), a fact that
+**Exact computation (`calc on`, once at the top level of a file, §10).** Numerals are computed exactly (integers, fractions, powers), a fact that
 computes to the goal closes it, and `2 + 3 < 6` needs no proof. *Use:* the arithmetic of a proof stays
 out of sight, as on paper. *Pro:* readable proofs. *Con:* the kernel recomputes every such step, so it
 contains a calculator (its own part of the trusted code); only the operations of the calculator count
 (`CALCULATOR_OPERATIONS`), so a computation is never a surprise but the list is a boundary the user meets.
 *Alternative:* a theory of numerals with axioms for every sum and product, or a decision procedure. The
-first is Kurt with `calc off`, the default.
+first is Kurt without `calc on`, the default.
 
-**Operator variables (§5.4).** `var ∘`, with `infix ∘ 70 70`, stands for an operator; a definition
-with an operator parameter, `group(G, (∘), e, inv)`, unfolds into first-order formulas about the operator
+**Operator variables (§5.4).** `var ⋆`, with `notation _⋆_ 70 70`, stands for an operator; a definition
+with an operator parameter, `group(G, _⋆_, e, ι_)`, unfolds into first-order formulas about the operator
 it is given. *Use:* algebraic structures without namespaces and without type classes. *Pro:* the definition
-of a group is one definition for all groups. *Con:* an operator is no object, so the structure itself
+of a group is one definition for all groups. *Con:* an operator is not an object, so the structure itself
 cannot be quantified over (no "for every group"; one writes a rule per theory); a schema, not a formula.
 *Alternative:* quantifying over operations (second-order logic), or a theory parametrized by its operations
 and instantiated per structure (Isabelle's locales, Lean's structures and type classes).
@@ -140,7 +138,7 @@ a guard in every term.
 
 **Definitions (§6.2).** `def` is a conservative extension and is checked (a new symbol, no recursion
 through itself, the body's free variables are the parameters); `def` in a block is local to it. *Pro:*
-a definition can not make a theory inconsistent. *Con:* no recursive definitions yet (§11.1: a recursive function is
+a definition can not make a theory inconsistent. *Con:* no recursive definitions (§11.1: a recursive function is
 introduced by its equations as `use` axioms in a theory, with a Lean proof or as an `axiom` in the audit).
 *Alternative:* an inductive-definition principle in the logic.
 
@@ -162,8 +160,9 @@ offers (no tactics; deliberate, §0). *Alternative:* tactics and a proof term, a
 **Theories are files (`load`, `local`, §8).** Rules, grammar, sorts and notation live in `.kurt` files
 that a proof loads; only labelled facts and the symbols they need cross a file boundary. *Pro:* the logic
 is data, a student can read and change it, and no theory is built into the program. *Con:* no
-namespaces (§11.2), so a symbol is declared by one file only; the load time of a theory is a cost for
-every file that uses it (`load number` takes 1.4 s). *Alternative:* a built-in library with fixed names.
+namespaces (§11.2), so the syntax of a symbol is declared by one file only (another file may add
+signatures, as complex.kurt does for `+`); the load time of a theory is a cost for
+every file that uses it (`load number` takes a few seconds). *Alternative:* a built-in library with fixed names.
 
 **Visible gaps and errors as tests (`todo`, `expect`, `--foundation`, §6.3, §9.6).** An unfinished step is
 admitted visibly and every report lists it; an `expect "ProofError"` checks that an error happens; each
@@ -189,7 +188,7 @@ checker alone.
     kurt path/to/proof.kurt     # check a proof file, then exit
     kurt -i path/to/proof.kurt  # check the file, then drop into the shell (after an error: at the failing line)
     kurt -d path/to/proof.kurt  # also print debug information
-    kurt -v                     # show the version (also `-V`, `--version`)
+    kurt -v                     # show the version, then the path of kurt.py and its fingerprint (also `-V`, `--version`)
     kurt -p DIR path/to/proof.kurt   # also search DIR for `load`ed theories
     kurt -s path/to/proof.kurt       # strict, for grading (see below)
     kurt -a path/to/proof.kurt       # all errors, not only the first (also `--all-errors`, see below)
@@ -206,7 +205,9 @@ checker alone.
     kurt --latex path/to/proof.kurt      # the checked file as a document, proof.tex (also --markdown: proof.md; see below)
     kurt --lean path/to/proof.kurt       # ... as a Lean 4 file, proof.lean (a prototype; see below)
     kurt --lean proof.kurt -o -          # -o FILE: to FILE instead, -o -: to the standard output
+    kurt --annotate path/to/proof.kurt   # ... as a Kurt file with each line's reason as a comment, proof.annotated.kurt (see below)
     kurt --no-line-numbers proof.kurt    # the output without the source line numbers in front
+    kurt --all-lines proof.kurt          # the output with the empty and comment lines of the file too
     kurt --share path/to/proof.kurt      # the playground link of the proof (its text in the link; see below)
     kurt --unshare LINK > proof.kurt     # the proof of such a link, back (see below)
     kurt --lsp                           # a language server for editors (see below)
@@ -216,7 +217,7 @@ Kurt, checked as you type, with the tutorial, the keyword lessons, the exercises
 the proofs of a lecture in its menus. A link can open one of these files:
 `https://www.kurt-lang.org/#file=` followed by its path in the playground, e.g.
 `#file=exercises/01-knights-and-knaves/2-two-islanders.kurt`,
-`#file=tutorial/02-prove-an-implication.kurt` or `#file=theories/set.kurt`; it shows the
+`#file=tutorial/02-prove-an-implication.kurt` or `#file=theories/set.kurt` (`&line=12` after it: at that line); it shows the
 file's current version, and an exercise loads its scene. "Copy link to this proof" (in the menu
 File) gives such a link for a file opened from a menu, as long as it is unchanged; for an edited
 one, the link contains the text itself.
@@ -266,7 +267,7 @@ on that line):
 From Python, `kurt.RunConfig(profile=True)` fills `CheckResult.profile` (also in `--json`): a record `file`, `line`,
 `seconds`, `steps`, `kernel` (seconds) for each line. The editors (`kurt --lsp`) mark a line that took 2 s or more with an Information
 diagnostic (`slow line: 2.4 s, 5300 search steps`) and write the time into the hint at its end. An editor that asks for it
-(the initialization option `heat`: VS Code's `kurt.heat.enabled`) also gets two notifications: `kurt/progress` (the line being checked,
+(the initialization option `heat`: VS Code's `kurt.heat.enabled`, on by default) also gets two notifications: `kurt/progress` (the line being checked,
 at most ten times a second, for tinting the lines done and the line at work) and `kurt/profile` (time, steps and kernel seconds of each line, after the
 check, for a heat map of the lines). `kurt/cancel` (with `uri`) from the editor stops the check that runs, at its next step (the editor is told
 by `kurt/progress` with `done` and `cancelled`); VS Code's status item shows `Kurt: checking 12/84` and a menu with the cancel.
@@ -322,7 +323,7 @@ writes `foo.kurtc` next to `foo.kurt` (if the directory is writable) -- the cert
 claims (§6.5), in JSON, with the hash of the file and the files it loads. When `foo.kurt` is
 checked or loaded again, unchanged, each claim first tries its stored certificate: rebuilt with
 the facts as they are now (a step of the line itself that it cites, `17a`, from its own stored
-certificate first), and checked by the kernel; only if that doesn't work, Kurt searches
+certificate first; one found while `calc on` computed the line is tried in that pass only), and checked by the kernel; only if that doesn't work, Kurt searches
 as usual. So the output is the same, it is just faster (for the proof files of this repository,
 up to five times). A `.kurtc` can't make Kurt accept anything the kernel doesn't check -- a wrong
 or outdated one only costs the time of the search -- so it is also used with `--strict`. Kurt
@@ -344,11 +345,12 @@ written again. (Without them, `load divisibility` in the single-file `kurt.py` t
 failed, §6.1), `errors` (each with its `kind`, `line`, `column`, `message`, `failure`, and the
 `file` for an error in a file it loads; with `--all-errors` all of them, else the one), `exhausted`
 and `cancelled` (a budget was used up, the check was cancelled; see above), `todos`,
-`loaded` (the files it loaded, also through other files), `certificates` (of each line, as `cert` shows them), the text `output`, and `events`, each printed line as a record -- the
+`loaded` (the files it loaded, also through other files), `foundations` and `profile` (see `--foundation` and `--profile`), the text `output`, and `events`, each printed line as a record -- the
 source `line`, its `id` (`5`, `5a`, `11-13`), its `kind` (`step`, `claim`, `open`, `close`,
-`assumed`, `load`, `declaration`, `expect`, `error`, `text`, `other`), `level`, `text`, the
+`assumed`, `load`, `declaration`, `expect`, `error`, `text`, `other`), `level`, `text`, its `reason` as printed, the
 `rule` and the lines it `uses`, its `label`, the user's `comment`, and where they apply its
-`steps` and `schema`:
+`steps` and `schema`, `cites` (everything a step by an instance of a rule cites) and `chain` (for a line
+that continues a chain: the line of its left side); an `error` event has its `error_kind` and `failure`:
 
     {"line": 5, "id": "5", "kind": "step", "level": 0, "text": "B", "reason": "5 by rule(4)",
      "comment": "modus ponens", "rule": "rule", "uses": ["4"]}
@@ -356,9 +358,25 @@ source `line`, its `id` (`5`, `5a`, `11-13`), its `kind` (`step`, `claim`, `open
 From Python, the same comes from `kurt.check_file(path)` or `kurt.check_text(text)` (a
 `CheckResult`, with `.events` and `.to_json()`). A text is never trusted (under `strict`, it may
 not `use`), whatever name it is given -- trust comes from where a file is read. One exception, for
-the editors: a text under the path of a theory of the running Kurt that is exactly that file's text
-(saved, unchanged) is that theory, trusted like it; a changed text is not. Like the command
+the editors and the playground: a text that is exactly the text of a theory of the running Kurt
+(saved, unchanged), under its path or any other name, is that theory, trusted like it (it declares
+what `load` of the theory declares); a changed text is not. Like the command
 line, the module refuses to check under `python -O` (which removes Kurt's internal checks).
+
+The options of a check are a `kurt.RunConfig`, given to a `kurt.Session`
+(`s = kurt.Session(kurt.RunConfig(strict=True))`, then `s.check_file(path)` or
+`kurt.check_text(text, session=s)`): `strict`, `paths` (trusted theory directories, as `-p`),
+`search_cwd` (`load` also looks in the working directory; `False` for the grader), `untrusted_paths`
+(directories searched first, without trust), `overlays` (pairs of an absolute file name and a text
+that `load` reads instead of the file: an editor's unsaved text), `kurtc`, `comment_indent`,
+`line_numbers`, `all_lines`, `all_errors`, `time_limit`, `step_limit`, `cancel`, `progress` and
+`profile` (see above). A session keeps what it has checked between its checks; it runs one check at
+a time per process. `Session.check_file` and `check_text` also take `certificates=True` (fills
+`CheckResult.certificates`, the certificate of each line as `cert` shows it; not in `to_json`) and `foundation=True` (below). `kurt.Shell(config)` is the shell as an
+object, for the playground and the editors: `start_text(text)` or `start_file(path)` checks a proof
+and stops where `kurt -i` would (its first `breakpoint`, its failing line, or its end; `stopped` says
+which), `feed(text)` checks more lines there and returns what Kurt prints (`accepted` lists the lines
+it accepted), and `next_steps()`, `completions(line, word)` and `summary()` say what the shell would.
 
 **Does the file prove a given theorem?** `ok` and `complete` say that the file checks (an empty
 file is complete), not what it proves. `result.proves(statement, label=None)` says whether the
@@ -386,7 +404,7 @@ whose proofs are sound from the ones admitted after an error.
     >>> result.proves('(A and B) implies A'), result.proves('A ∧ B ⇒ A', 'b'), result.proof_of('A')
     (True, False, None)
 
-**A proof as a link (`--share`, `--unshare`).** The playground's Share button makes a link that
+**A proof as a link (`--share`, `--unshare`).** The playground's "Copy link to this proof" (menu File) makes, for an edited proof, a link that
 holds the whole proof: `https://www.kurt-lang.org/#proof=CODE`, where CODE is the text of the file as
 UTF-8 bytes in base64 with `-` and `_` instead of `+` and `/`, without the `=` padding (no
 compression, nothing secret: anyone can read it; an optional `&folder=tutorial/` after it says
@@ -458,7 +476,7 @@ diagnostics at their lines, the reason of each checked line appears at its end
 (an inlay hint) and on hover; what a line prints besides a reason (`builtin`, `infix`,
 `theory` without arguments, `cert 14`, ...) appears on hover too (its first 60 lines); a line
 without a certificate says on hover what it does, with its own symbols (`var a, b`: "`a`, `b`
-stand for anything ..."; `infix ^ 75 74`: right-associative; `calc on`, `tex`, ...); a theorem
+stand for anything ..."; `notation _^_ 75 74`: right-associative; `calc on`, `tex`, ...); a theorem
 at the top level says what it rests on ("rests on: 3 axioms of propositional.kurt, 1 def, no
 todo", see `--foundation`). A line
 inside a proof that nothing cites is greyed out (a hint with the LSP tag "unnecessary", as an
@@ -480,8 +498,10 @@ directories), `strict`, `allErrors` (all errors of a file, the default; `false`:
 only the first, as `kurt` without `-a`), `budget` (seconds of search per line, 30 by
 default; 0 for none; a line that takes longer gets a `ResourceError` diagnostic, see
 "Budgets" above), `checkOnChange` (also accepted as
-`checkOnType`), and `checkOnChangeDelay` in seconds. A check of a text that is edited while it
-runs stops at its next step. The directory of the edited file is searched
+`checkOnType`; off by default), `checkOnChangeDelay` in seconds (0.3 by default), and `heat` (the
+notifications `kurt/progress` and `kurt/profile`, above). A check of a text that is edited while it
+runs stops at its next step. The request `kurt/check` (with `textDocument`) checks a document at
+once and answers `{"ok": ...}`. The directory of the edited file is searched
 first but remains untrusted; only an explicit theory path grants trust. When an
 open document loads another open document, Kurt checks the current unsaved
 text of the loaded document. Closing a document clears its diagnostics.
@@ -521,11 +541,11 @@ relation and its right side (`= x`), without the left side Kurt repeats. How a s
 
     tex alpha \alpha                    ; a symbol
     tex sum \sum_{$1=$2}^{$3} $4        ; $1, $2, ... the places of the arguments, in the order of
-                                        ; the shape (`arity sum _ (_, _) _`: the variable, a, b, T)
+                                        ; the shape (`notation sum_(_,_)_`: the variable, a, b, T)
 
 (only output: nothing Kurt checks changes; exported with `load`). The `tex` lines, and the `lean`
 lines (below), belong in the theory files, with the symbols they write -- not in a file of their
-own (decided 2026-10-23); Kurt's theories in `src/kurt/theories/` keep theirs there. Without a declaration, Greek
+own; Kurt's theories in `src/kurt/theories/` keep theirs there. Without a declaration, Greek
 letters and symbols are written by their LaTeX names, longer names upright (`\mathrm{abs}`), and a
 variable `$x` as `x` -- as `\mathsf{x}` only where a constant `x` is in the same formula.
 
@@ -542,10 +562,9 @@ says, `∃ x, P x ∧ ∀ y, P y → y = x`, by its `lean`), a `def` is a Lean `
 equation proved by `rfl` (a `def` inside a block an `obtain ⟨t, h⟩ : ∃ t, t = R := ⟨R, rfl⟩` in the
 proof, local as in Kurt; a `def` over a tuple, `def coprime($a, $b) ⇔ ...`, a function of the
 components, `coprime a b`; the `def`s of the symbols in what a step cites of a loaded file are Lean
-`def`s too), a `case` step `rcases`, and a symbol that is applied and also an object (`f a`, `f ∈ (A
-→ B)`) is an `Obj` applied with `k_apply`. Without a number theory, a number is a constant of its
-own (`k_num_17 : Obj`; `0` and `1` of field.kurt are its zero and one, which only its axioms
-describe -- Kurt knows nothing else of them there), and a `calc` step is not translated: a `sorry`,
+`def`s too), a `case` step `rcases`, and a symbol that is applied and also an object (`f a`, `f : A →
+B`) is an `Obj` applied with `k_apply`. Without a number theory, a number is a constant of its
+own (`k_num_17 : Obj`, unless a theory maps the numeral, as field.kurt does: below), and a `calc` step is not translated: a `sorry`,
 listed at the end of the file. The rules of propositional.kurt, logic.kurt and equality.kurt are theorems
 of Lean's logic (each `lean "label" grind`, see below; `invimplies` by its `lean`), so Lean checks the
 logical rules a proof uses, with or without Mathlib.
@@ -556,15 +575,15 @@ per number of arguments, so `-` has two; only output, exported with `load`):
 
     lean Obj ZFSet                      ; the Lean type of Kurt's objects (set.kurt)
     lean real ℝ                          ; the Lean type of the sort `real` (number.kurt), embedded into it
-    lean complex ^ k_cpow $1 $2          ; the `complex` profile of the overloaded `^` (complex.kurt)
-    lean + $1 + $2
-    lean - $1 - $2                      ; `a - b`
-    lean - -$1                          ; `- a`
-    lean - opaque $1                    ; `- a` has no Lean meaning here: a constant of its own
-    lean ! Real.Gamma ($1 + 1)
+    lean complex _^_ k_cpow $1 $2        ; the `complex` profile of the overloaded `^` (complex.kurt)
+    lean _+_ $1 + $2                    ; an operator by its shape
+    lean _-_ $1 - $2                    ; `a - b`
+    lean -_ -$1                         ; `- a`
+    lean -_ opaque $1                   ; `- a` has no Lean meaning here: a constant of its own
+    lean _! Real.Gamma ($1 + 1)
     lean Nat member $1 ∈ Set.range (fun n : ℕ => (n : ℝ))     ; what `x ∈ Nat` means
     lean {_,...,_} k_numset (fun x_ => ∃ k_ : ℕ, x_ = $1 + k_ ∧ x_ ≤ $2)   ; a set with `...`, by its shape
-    lean lim (Filter.limUnder (nhdsWithin $1 {$1}ᶜ) $2)        ; a binder: `lim v a T`
+    lean lim (Filter.limUnder (Filter.comap (fun x_ : ℝ => (x_ : EReal)) (nhdsWithin (($1 : EReal)) {(($1 : EReal))}ᶜ)) $2)   ; a binder: `lim v a T`
 
 A `lean` declaration replaces the one of a file it loads (for the same number of arguments). An
 overloaded operator (§5.2) is written by the least sort of each occurrence: `lean SORT OP TEMPLATE` for
@@ -586,7 +605,15 @@ their arguments (`k_dec`, the inverse of `k_emb`), compute in ℝ and embed the 
 
     lean K def ZFSet.range (fun x : ℝ => k_emb x)
     lean 0 k_emb (0 : ℝ)
-    lean + def k_emb ((k_dec $1 : ℝ) + (k_dec $2 : ℝ))
+    lean _+_ def k_emb ((k_dec $1 : ℝ) + (k_dec $2 : ℝ))
+
+*An inductive relation.* `lean has inductive` makes the relation `has` an inductive predicate of
+Lean (plain Lean, no Mathlib): its constructors are the `use`s that conclude it, one each, named
+after the label (`has.variable_zero` for "variable-zero"; a premise `A ∧ B` curried), so it is the
+least relation closed under them and each rule is a theorem, `lean "variable-zero" intros; apply
+has.variable_zero <;> assumption`. Several such relations are one `mutual` block; a `use` with the
+relation in a premise other than as an atom (`¬`, `∨`) is no constructor. lambda.kurt is the
+example (typing, `↦`, `⇝`, `value`).
 
 modal.kurt has a model of its own as the objects (`lean Obj ((Nat → Nat → Prop) → Nat → Prop)`,
 Kripke semantics): `kurt --lean field.kurt` and `kurt --lean modal.kurt` prove every axiom of the
@@ -600,15 +627,15 @@ A variable, constant or binder of the sort `real` is a real (`∀ x ∈ Nat` ove
 every other object a set; a number at the place of a set is `k_emb x` (`1 ∈ A` is `k_emb 1 ∈ A`,
 `{1, 2}` Lean's own `{k_emb 1, k_emb 2}`, `(1, c)` the Kuratowski pair `ZFSet.pair`), and `=`
 between a number and a set compares them as sets. In set.kurt `∈` is `ZFSet`'s membership, `∅`,
-`∪`, `Pow`, `×`, `A → B` (`ZFSet.funs`) Mathlib's, `{z ∈ A | P}` separation (`ZFSet.sep`; a part
+`∪`, `Pow`, `×`, `map A B` (`ZFSet.funs`) Mathlib's, `{z ∈ A | P}` separation (`ZFSet.sep`; a part
 chosen among the numbers, `{n ∈ Nat | n > 2}`, with the property read on the embedded numbers,
 `k_lift`), a mapping applied, `f a`, the `b` with `(a, b) ∈ f` (`k_apply`, a choice), and every rule
 of set.kurt, its theorems and the rules of a set by its elements (`$x ∈ {a, b, c} ≡ ...`) are
 theorems of Mathlib. So a proof that mixes sets and numbers is checked against one model of both --
 no axiom of set.kurt is read over the reals. The rules of propositional.kurt, logic.kurt and equality.kurt
 are proved once for every type (`∀ {α : Type u}`: their variables without a sort), so "forall-elim"
-applies to `∀ x ∈ Nat` over the reals and to `∀ x` over the sets alike. Without set.kurt and the
-numbers (field.kurt, group.kurt, vectorspace.kurt: no sorts), the objects stay an opaque `Obj`.
+applies to `∀ x ∈ Nat` over the reals and to `∀ x` over the sets alike. Without set.kurt (matrix.kurt,
+lambda.kurt, a file of propositional logic) and without a model of its own (modal.kurt), the objects stay an opaque `Obj`.
 
 The theories of numbers all read Kurt's numbers as Mathlib's reals `ℝ` (number.kurt's `lean real
 ℝ`; `Real`, `Int`, `Rat` of number.kurt and natural.kurt's `Nat` extend it, as in Kurt): `Nat`, `Int`, `Rat` are the
@@ -618,10 +645,11 @@ is the real power `Real.rpow`, and `n!` is `Γ(n + 1)` (`Real.Gamma`: `0! = 1` a
 analysis.kurt `abs` is `|x|`, `sum i (a, b) T` the sum of `T(b), T(b-1), ..., T(b - k)` for the `k + 1 =
 ⌊b - a⌋ + 1` terms that are at least `a`, and `0` for `a > b` (the empty sum: "sum-empty"; "sum-last" is
 for `a <= b + 1`), `max`/`sup` the supremum `sSup` of the values (`min`/`inf`: `sInf`), `argmax` a
-choice (Hilbert's ε), `lim` and `tends` Mathlib's limit along the punctured neighbourhoods; in
+choice (Hilbert's ε), `lim` and `tends` Mathlib's limit along the punctured neighbourhoods (`lim`'s point in `EReal`, so that `lim n ∈ Nat ∞ T` is the limit along the natural numbers); in
 continuity.kurt and derivative.kurt `cont`, `diff`, `deriv` are `ContinuousAt`,
-`DifferentiableAt`, `deriv`; in sequences.kurt `converges` and `seqlim` the limit along `atTop` of
-the values at `0, 1, 2, ...`; in integral.kurt `integral` is Mathlib's interval integral and
+`DifferentiableAt`, `deriv`; in sequences.kurt `converges` the limit along `atTop` of
+the values at `0, 1, 2, ...` (`converges` in Mathlib's `EReal`: a real limit `L` is its cast `((L : ℝ) : EReal)`, ∞ and -∞ are `⊤`
+and `⊥`, `ereal` is `EReal`, embedded into the sets by `k_embE` as a real by `k_emb`, ∞ and -∞ above all reals and complex numbers); in integral.kurt `integral` is Mathlib's interval integral and
 `integrable` is read as "continuous on [a, b]" (the rules make a function integrable only that way).
 
 complex.kurt reads `complex` as Mathlib's `ℂ` (`lean complex ℂ`): a real where a complex number is
@@ -643,18 +671,18 @@ Mathlib's `cpow` otherwise. A rule about complex numbers used for reals (`comple
 comment after it; more lines for the same label are the next lines of the proof, an indentation
 after one space is kept) of the fact "label" of the file, at its top level and after the fact --
 only output, as `tex`: Kurt doesn't read the tactic. `kurt --lean` writes such a rule as a
-`theorem` with this proof instead of an `axiom` (with a comment `-- number.kurt:76 "add-eq":
+`theorem` with this proof instead of an `axiom` (with a comment `-- number.kurt:77 "add-eq":
 proved in Lean`), so Lean checks the theory's rules, not only the steps of the proof; a tactic that
 doesn't prove the rule is an error in Lean. The rules a `chain` of Mathlib's relations generates
 (`chain = <= <`: "chain-trans-<=/<") are theorems by `linarith`, as `flat`/`sym` of `+` are by `ring`,
 and what the calculator knows of `Nat` (`6 ∈ Nat`, `k_calc_Nat`) is one of `k_mem_Nat`; a `def` of a
 loaded file that a step uses is a Lean `def`, as the file's own. Every rule of the theories of
 numbers (number, natural, divisibility, analysis, continuity, sequences, derivative,
-integral) and of set.kurt is proved this way -- interval.kurt's six rules of `{a, ..., c}` and `{a, b,
-...}` too (the sets of their shapes' `lean`) -- but "integral-riemann" (true for a continuous
+integral), of complex.kurt, interval.kurt and set.kurt is proved this way -- the rules of `{a, ..., c}` and `{a, b,
+...}` by the sets of their shapes' `lean`; field.kurt's and modal.kurt's in their models, lambda.kurt's as constructors -- but "integral-riemann" (true for a continuous
 function, but its proof isn't in Mathlib); and the theorems Kurt proves in number.kurt, natural.kurt
 and divisibility.kurt have a `lean "label"` too, for a proof that cites them (those about
-`⊂`, `even`, `odd`, `∣`, `coprime` unfold the `def`s of these symbols). The tactics don't name the variables (`intros`, `‹_›`):
+`⊂`, `even`, `odd`, `divides`, `coprime` unfold the `def`s of these symbols). The tactics don't name the variables (`intros`, `‹_›`):
 Kurt orders the arguments of `+`, `*` and `∧` its own way, and names its variables by numbers.
 `kurt --lean number.kurt` writes a theory itself, all its rules with their proofs.
 
@@ -675,6 +703,27 @@ the standard output, for a pipe: `kurt --lean proof.kurt -o - | lean --stdin`, `
 proof.kurt -o - | pandoc -o proof.pdf`. Then what Kurt says goes to the standard error, and a proof
 that doesn't check writes nothing (an error, exit status 1). With `-o`, one format per run
 (without it, `--latex --lean` writes both files).
+
+**An annotated file (`--annotate`).** `kurt --annotate proof.kurt` writes `proof.annotated.kurt`
+(`-o FILE` elsewhere, `-o -` to the standard output, as above): the file as written, each checked
+line with its reason as a comment at the column of the reasons (`-r`); for the three lines
+`use A implies B`, `use A`, `B`:
+
+    use A implies B                           ; without proof
+    use A                                     ; without proof
+    B                                         ; by 1(2)
+
+Only comments are added: the lines keep their numbers, so the reasons name the lines of the file.
+The declarations Kurt inferred (`const A`, `prop A 0`, `real x`, §5) are not written; Kurt infers
+them again when it checks the annotated file. It is a Kurt file that checks again, with the same
+result. (An annotated copy of one of Kurt's own theories is not that theory any more: its `builtin` lines
+are refused, as in any file of one's own.) A line with a comment of its
+own keeps it, and the reason follows it (`B   ; modus ponens ; by 5(6)`). Only the lines of the
+file get a reason, not the lines Kurt derives in between (`12a`) or the results of the blocks
+(`15-23 by impl-intro`); a `lean "label" TACTIC` line gets none (the tactic runs to the end of
+the line). Annotating an annotated file gives the same file: a line that already ends with its
+reason keeps it (a reason that changed since, after an edit, stays, and the new one follows).
+A proof that doesn't check writes nothing.
 
 ## 2. Lexical structure
 
@@ -701,7 +750,7 @@ more physical lines (see §2.1 on indentation/continuation).
 - **Numbers** are `INT` (`[0-9]+`) or `FLOAT` (`[0-9]+\.[0-9]+`) literals.
 - **Strings** are `"..."` (no escaping of embedded quotes); used for labels
   (`use ... "my-label"`) and for some keyword arguments that take an
-  operator symbol as text (`infix "+" 20 20`).
+  operator symbol as text (`notation _+_ 20 20`).
 - **Operator characters.** Besides letters/digits, `(`, `)`, `{`, `}`, `[`,
   `]`, and `,` are always their own single-character symbols — they never
   glue to each other or to anything else, precisely so a custom `brackets`
@@ -710,11 +759,12 @@ more physical lines (see §2.1 on indentation/continuation).
   swallows the closing brace). A run of characters from `.:=+-*/#&^'∈!<>|_~`
   (note: no brackets in this class) glues together into *one* symbol
   instead (so declaring `!=` gives you a single two-character operator, but
-  writing `!!` without spaces is one symbol `!!`, not two `!` tokens). Other characters are symbols
-  one character at a time (decided 2026-11-11): every character of the Unicode categories `Sm` (mathematical symbols: `⋈ ⊗ ∮ ∈ ≤`),
+  writing `!!` without spaces is one symbol `!!`, not two `!` tokens). One exception: `-∞` (a `-` right before `∞`) is one
+  symbol, minus infinity of sequences.kurt, not `-` applied to `∞`; `- ∞` with a space is two. `∃!` and `⁻¹` are one symbol each too, and the transpose `ᵀ` (a modifier letter) is a symbol of its own: `Aᵀ` is `A` and `ᵀ`. Other characters are symbols
+  one character at a time: every character of the Unicode categories `Sm` (mathematical symbols: `⋈ ⊗ ∮ ∈ ≤`),
   `So` (other symbols: arrows, `⊕ ↪ ⊢`, also emoji), `Sc` and `Sk` (currency and modifier symbols), and the letters of the blocks of
   the mathematics, the Letterlike Symbols (`ℝ ℂ ℓ`) and the Mathematical Alphanumeric Symbols (`𝒜 𝔸 𝐀`). Such a character means nothing until it is
-  declared: `infix ⋈ 50 50`, `alias`, `tex ⋈ \bowtie` (otherwise a first use makes it a constant, as any new name). The common ones have
+  declared: `notation _⋈_ 50 50`, `alias`, `tex _⋈_ \bowtie` (otherwise a first use makes it a constant, as any new name). The common ones have
   a typing shortcut (§2.2: `\bowtie`, `\otimes`, `\oplus`, ...); any other is typed or pasted. **Letters of other scripts, digits, combining marks and
   invisible characters are a lexing error**: a Cyrillic `а` must not be a second `a`, so names stay ASCII and Greek. Before a line is scanned
   it is normalised to Unicode form NFC (a symbol typed as a base character and a combining mark is one character, `=` and U+0338 are `≠`);
@@ -722,8 +772,7 @@ more physical lines (see §2.1 on indentation/continuation).
   `＋ ＝ ＜ ＞ ｜ ～`, is a symbol of its own, and its first use as a new symbol gives a warning that says the ASCII spelling (an error with `--strict`,
   as for the notations of other languages). In a LaTeX export a symbol without a `tex` declaration is written as the character itself, which needs
   a Unicode engine (`xelatex`, `lualatex`): declare `tex`.
-- **`load` (and `save`, `list`, `tex`, `lean`) are special in the lexer.** A line starting with `load` (case
-  insensitive) is scanned specially: everything after it up to a `;` or end
+- **`load` (and `save`, `tex`, `lean`) are special in the lexer.** A line starting with `load` is scanned specially: everything after it up to a `;` or end
   of line is taken as a comma-separated list of filenames (quoted or bare),
   not parsed as an expression. This is why `load propositional, equality` and `load
   "my-theory.kurt"` both work, without `propositional`/`equality`/`"my-theory.kurt"`
@@ -777,9 +826,9 @@ commands to their Unicode equivalent: `\forall` → `∀`, `\exists` → `∃`,
 `\implies` → `⇒`, `\invimplies` → `⇐`, `\and`/`\or`/`\not` (or `\neg`)/`\iff`/`\equiv`/
 `\top`/`\bottom` → `∧`/`∨`/`¬`/`⇔`/`≡`/`⊤`/`⊥`, `\in`/`\notin`/`\ni`/`\subset`/`\subseteq`/
 `\supset`/`\supseteq`/`\cup`/`\cap`/`\setminus`/`\complement`/`\emptyset`/`\to`/`\mapsto`/`\leadsto`/`\circ`,
-`\times`/`\cdot`/`\mid`/`\langle`/`\rangle`/`\perp`/`\infty`, `\leq`/`\geq`/`\neq`, `\sim`/`\approx`/`\prec`/`\preceq`,
-`\inv` → `⁻¹`, `\N`/`\Z`/`\Q`/`\R`/`\C` → `ℕ`/`ℤ`/`ℚ`/`ℝ`/`ℂ`,
-`\box`/`\b`/`\diamond`/`\d` (modal logic), `\vdash` → `⊢`, and the full Greek alphabet
+`\times`/`\cdot`/`\langle`/`\rangle`/`\perp`/`\infty`, `\leq`/`\geq`/`\neq`, `\sim`/`\approx`/`\prec`/`\preceq`,
+`\inv` → `⁻¹`, `\T` → `ᵀ` (the transpose), `\N`/`\Z`/`\Q`/`\R`/`\C` → `ℕ`/`ℤ`/`ℚ`/`ℝ`/`ℂ`,
+`\box`/`\b`/`\diamond`/`\d` (modal logic), `\vdash` → `⊢`, `\star` → `⋆` (group.kurt), the other symbols of §2 (`\bowtie`, `\otimes`, `\oplus`, ...), and the full Greek alphabet
 (`\alpha`, `\Gamma`, ...). The standard LaTeX names work too: `\le`/`\ge`/`\ne`,
 `\lnot`, `\land`/`\wedge`, `\lor`/`\vee`, `\Rightarrow`, `\Leftrightarrow`, `\bot`. **This replacement only happens for lines typed
 at the interactive prompt — it is not applied when reading a `.kurt` file.**
@@ -854,7 +903,7 @@ fresh object, §9.2). After `var x, y`, `show x > y implies not x = y` is proved
 `var x, y, z` followed by `real x, y, z` (§5.2); `const real c, d` is `const c, d` and `real c, d` the same way. Only the plain
 form: a sort in front of the list, no places (`real x 0` is the sort line of §5.2 itself).
 
-**How Kurt handles variables** (the design, kept as it is on 2026-10-15):
+**How Kurt handles variables:**
 
 - A variable stands for anything: a `use`, `def` or `todo` with a variable
   in it is a *schema*, which the search instantiates by matching -- `use $a
@@ -862,7 +911,7 @@ form: a sort in front of the list, no places (`real x 0` is the sort line of §5
   `$x` for a term and `%A` for a formula -- or as a plain name declared with
   `var x`, which is the same thing in nicer clothes: the theories write `var
   n, m` and then `use n + 0 = n`, as a textbook would. Kurt shows the schema
-  it reads (`; schema: ∃ z (R z $x)`), and warns when a `use` only relates
+  it reads from such names (`var x`, then `use ∃ z (R z x)` gives `; schema: ∃ z (R z $x)`), and warns when a `use` only relates
   declared variables (`use a <= b` with `var a, b` says every number is
   below every number).
 - A constant stands for one object. `const c` declares it; `let x`, `pick c`
@@ -893,8 +942,7 @@ everywhere, without a declaration:
 | `%A` | a statement variable: stands for any statement | `use %A and %B implies %A` |
 | `$$x` | a polymorphic (polysorted) term variable: the bound variable of a rule for a binder over any sort (§5.2) | logic.kurt's `∀ $$x %A ⇒ sub $$x $a %A` |
 
-There are two kinds, `$` and `%`, because a statement is no object (§5.1; decision 17 of
-dev/todo-sorts.md): a term and a statement are never a value of the same variable, so the sigil
+There are two kinds, `$` and `%`, because a statement is not an object (§5.1): a term and a statement are never a value of the same variable, so the sigil
 says which a variable stands for. `$$` is a `$` that isn't tied to one sort.
 
 *A sigil and the sorts* (§5.2). A term variable has a sort like every symbol: `$x` ranges over the
@@ -902,7 +950,7 @@ objects of its sort and of the smaller sorts, and the sigil doesn't say which. T
 a declaration (`real $x` or `var real x`, `set $A`), from a place of an operator where it is used
 (`$x + 1` is a number, `$x ∈ $A` takes an element of any sort on the left, a set on the right) or
 from `default real` of the file; without any of them it is `any`, the sort of all objects, so
-`$x` is any object. A statement variable `%A` has no sort: it is no object. `$$x` is the one
+`$x` is any object. A statement variable `%A` has no sort: it is not an object. `$$x` is the one
 exception, a variable that has no sort of its own: a rule with a binder `∀ $$x ...` is
 *polymorphic* (polysorted): each use of the rule takes the sort of the binder it is matched with
 (`∀ n (...)` over the numbers, `∀ A (...)` over the sets), once per use (the rule can't mix two
@@ -919,7 +967,7 @@ and `%A` stands for an arbitrary statement (e.g. `use %A and %B
 implies %A`); mixing them up is a type error (`$A implies $A`), and no
 step gives a `$`-variable a formula or a `%`-variable a term as its value
 (the search refuses it, the kernel checks it again). `let` fixes a term
-only (`let %A` is a type error since 2026-10-20): a statement variable needs
+only (`let %A` is a type error): a statement variable needs
 no `let`, in a proof it stays the same statement, and an `assume` holds it
 fixed in its block (§5.1). You'll see `$`-variables and `%`-variables throughout every
 `.kurt` theory file under `src/kurt/theories/`.
@@ -938,9 +986,9 @@ Most symbols are declared by using them. What each kind of line does to a symbol
 | line | the symbol is then |
 |---|---|
 | `$x`, `%A`, `$$x` anywhere | a variable, by its name alone: `$x` for a term, `%A` for a formula, `$$x` for a term of any sort (needs no declaration, never a constant) |
-| `var x` | a variable (also an operator: `infix ∘ 50 50` and then `var ∘`) |
+| `var x` | a variable (also an operator: `notation _⋆_ 50 50` and then `var ⋆`) |
 | `const x` | a constant |
-| `brackets ⟨ ⟩` | both brackets constants |
+| `notation ⟨_⟩` | both brackets constants |
 | `def g = ...` | `g` a new constant (a new symbol on the right side is introduced as on any line) |
 | `let x`, `pick x` | a constant inside the block (one arbitrary object); after the block, `x` is free again. `x` is a new name or a declared `var x`; an existing constant, a name fixed by an enclosing `assume`, and a `$`/`%` name are errors |
 | `assume P $x` | `$x` fixed inside the block (not a variable there) |
@@ -948,7 +996,7 @@ Most symbols are declared by using them. What each kind of line does to a symbol
 | `sort nat` | `nat` a reserved sort name and declaration keyword, never a term symbol |
 | `binder`, `flat`, `sym` | a constant: each gives the named operator fixed semantic behavior |
 | `chain OP...` | every named relation a constant with a statement as its result (`prop OP 0`), because `chain` adds fixed transitivity rules |
-| `builtin x operation` | `x` a constant with the fixed calculator meaning (a bracket binding applies to the bracket expression); with a role of the engine (`builtin iff equivalence`), `x` keeps what it is |
+| `builtin x operation` | `x` a constant with the fixed calculator meaning (a bracket binding applies to the bracket expression); with a role of the engine (`builtin _iff_ equivalence`; an operator by its shape), `x` keeps what it is |
 | `alias new old` | `new` another spelling of `old`, including `old`'s constant/variable role and properties |
 | the first use in a formula of a symbol that isn't a variable | a constant, reported as `const SYMBOL ; added constant` |
 
@@ -956,7 +1004,8 @@ Further rules:
 - **The prop signature comes from the first use** (§5), unless declared with `prop`: a symbol
   at a statement place is a statement (`use P a` makes `P` one, `a` not), an operator whose
   arguments are statements gets these places. Each inferred signature is reported as a valid
-  declaration, for example `prop P 0 ; added statement places`.
+  declaration, for example `prop P 0 ; added statement places`, before the line that uses the
+  symbol first: written there in the file, these lines declare the same.
 - **Declare before the first use.** After it, `const`, `var`, `prop`, a user sort, `arity`, `infix`,
   `prefix`, `postfix` for that symbol are errors ("already used in a formula"): the formula was
   read with what was known then.
@@ -964,7 +1013,7 @@ Further rules:
   typed; they deliberately do not decide whether it is a constant or a variable. `binder`,
   `flat`, `sym`, `chain` and calculator bindings do decide: their behavior belongs to one fixed
   operator, so Kurt makes it a constant and prints the implied declaration. A variable operator
-  may still have fixity, arity and a prop signature, as `group.kurt`'s schematic `∘` does.
+  may still have fixity, arity and a prop signature, as `group.kurt`'s schematic `⋆` does.
 - **The variable of a binder.** Without a condition, `∀ x (...)` binds `x` (a new name or a
   variable; it doesn't become a constant). The bound variable is written as a plain name, `∀ x (x = x)`,
   `∃ x > 0 P(x)`: it needs no declaration and no sigil, and a `$` on it (`∀ $x ($x = $x)`) is accepted but
@@ -980,10 +1029,10 @@ Further rules:
   its top level without `local` (§8.2), with their declarations.
 - **`--strict`** (§1) keeps all these rules but one: the first use of a symbol that wasn't
   declared at all (neither by a line of the table nor by an earlier use) is an error, not a new
-  constant. A declaration like `prop Q` or `infix ∘ 50 50` counts. (It also refuses `use`,
+  constant. A declaration like `prop Q` or `notation _⋆_ 50 50` counts. (It also refuses `use`,
   `todo`, `flat`, `sym` and `builtin` outside the trusted theories, and a `chain` there needs its rules proved, §4.6.)
 
-**Variables, constants and binders in one place** (the four rules, checked 2026-10-30):
+**Variables, constants and binders in one place** (the four rules):
 
 1. **A variable is ad hoc or declared.** `$x` (a term), `%A` (a statement) and `$$x` are variables by
    their name and need no declaration; a plain name is a variable after `var x`. A plain name that
@@ -1007,87 +1056,147 @@ Further rules:
 
 ## 4. Building the grammar
 
-Kurt's grammar is not fixed — the fixity, precedence, and arity of every
-operator (including `implies`/`and`/space itself) is declared from Kurt
-source, using a small set of keywords, and looked up dynamically by the
-parser (a Pratt/TDOP parser). This is what "extensible from Kurt source"
-means throughout `CLAUDE.md`.
+Kurt's grammar is not fixed. Kurt reads with a Pratt (TDOP) parser whose table is filled from declarations in Kurt
+source; only grouping `( )`, the comma `"_,_" 5 4` and application, the space `"_ _" 90 90`, are declared by the
+core (minimal.kurt). The declarations fall into four groups:
 
-### 4.1 `infix`, `prefix`, `postfix`
+| group | keywords | examples |
+|---|---|---|
+| how a symbol is **written** | `notation` (§4.1-§4.3); its short forms `infix`, `prefix`, `postfix`, `brackets`, `arity` | `notation _+_ 60 60`, `notation -_ 72`, `notation {_}`, `notation _:_→_ 25 25`, `notation f__`, `notation g(_,_)`, `notation sum_(_,_)_ 65` |
+| what it **means** | `binder`, `nested` (§4.4), `flat`, `sym` (§4.5), `chain` (§4.6), `alias` (§4.7), `const`, `var`, `prop`, the sorts (§5), `builtin` (§10) | `binder sum`, `nested forall`, `flat +`, `chain = <= <`, `alias ⇒ implies`, `prop _<_ 0`, `real _+_ 0 1 2`, `builtin _iff_ equivalence` |
+| how it is **read and translated** | `inline` (§6.2), `tex`, `lean` (§1) | `inline $a > $b iff $b < $a`, `tex _/_ \frac{$1}{$2}`, `lean _+_ $1 + $2` |
+| **asking** what is declared | a keyword alone, `syntax`, `theory`, `info`, `help`, `parse`, `tokenize` (§4.8, §4.9) | `notation`, `syntax -`, `syntax _-_`, `theory sum`, `info four`, `help binder` |
 
-    infix OP lbp rbp     ; e.g. infix "+" 20 20
-    prefix OP rbp        ; e.g. prefix "-" 100
-    postfix OP lbp       ; e.g. postfix "!" 100
+Three rules hold throughout:
 
-Each accepts a comma-separated list to declare several operators in one
-line (e.g. `infix "+" 20 20, "-" 20 20`). Binding powers control precedence
-and associativity: for `infix`, `lbp > rbp` makes the operator *right*-
-associative (as `implies` is: `infix implies 13 12`, so `A implies B
-implies C` parses as `A implies (B implies C)`; and number.kurt's `infix ^
-75 74`, so `2 ^ 3 ^ 2` is `2 ^ 9`); `lbp == rbp` (as with `+` above) makes
-it left-associative (`a - b - c` is `(a - b) - c`), and a `flat` operator
-(§4.5) collects all its arguments anyway. Declaring the same symbol both `infix` and `prefix` is
-allowed (useful for something like unary/binary `-`); declaring it as more
-than one of `infix`/`prefix`/`postfix`/a bracket otherwise is an error.
-Fixity alone does not classify a symbol as constant or variable.
+- **A shape is written without spaces**, with a `_` for each argument and a binding power for each hole at an end
+  of it: `_+_` takes two, `-_` one, `{_}` none. A function symbol is declared by its arguments, `f__` (`f a b`) or
+  `g(_,_)` (`g(a, b)`, one argument, a pair); its last argument may get a power, which only a binder reads.
+- **The short forms take the token only**: `infix + 60 60` is `notation _+_ 60 60`, `arity f 2` is `notation f__`.
+- **A declaration about a symbol names it by its shape**, as declared (`prop _<_ 0`, `builtin -_ negate`,
+  `tex g(_,_) ...`), since a token alone may be two operators (`_-_` and `-_`). `flat`, `sym`, `chain` and `binder`
+  take the token too (`flat +`, `binder sum`), where it can only mean one symbol.
 
-Called with no arguments (`infix`, `prefix`, `postfix`), each prints every
-currently-declared operator of that kind, across all open levels. The other
-property keywords (`const`, `var`, `sort`, `prop`, `arity`, `brackets`, `binder`,
-`nested`, `chain`, `flat`, `sym`, and `alias`) work the same way. Every listed entry's
-comment gives both its scope level and the source location that established
-that exact property, for example `; level 1, natural.kurt:20`. A basename is
-shown normally; if two loaded files have the same basename, Kurt shows their
-paths to keep the locations unambiguous. Hard-coded core declarations have no
-source line and therefore show only their level.
+`notation` says how a symbol is written, the other keywords what it means: so the power of a binder's body is a part
+of its notation (`notation forall__ 17`), and `binder forall` adds only the binding.
 
-### 4.2 `brackets`
+### 4.1 `notation`
 
-    brackets LEFT RIGHT     ; e.g. brackets "[" "]"
+    notation _OP_ lbp rbp     ; infix, e.g. notation _+_ 60 60:        a + b
+    notation OP_ rbp          ; prefix, e.g. notation -_ 72:           - a
+    notation _OP lbp          ; postfix, e.g. notation _! 82:          n !
+    notation L_R              ; brackets, e.g. notation ⟨_⟩:           ⟨a, b⟩ (§4.2)
+    notation SHAPE [L] [R]    ; mixfix, e.g. notation _:_→_ 25 25:     f : A → B (set.kurt)
+    notation f__              ; a function symbol, the same as `arity f 2` (§4.3)
+    notation g(_,_)          ; a function symbol of one argument, a pair (§4.3)
 
-Declares a new matching pair of bracket symbols. **Only Kurt's own `(` `)`
-pair (declared exactly this way in `minimal.kurt`) is treated as pure,
-disappearing grouping** — `(A)` really is just `A`. Any *other* bracket
-pair you declare yourself stays around as a genuine operator: `[A]` parses
-to a real term whose operator is an internal name combining `[` and `]`
-(rendered as `[]` if you `parse`/`format sexpr` it), not to `A`. Custom brackets
-are meant to carry their own meaning (e.g. `⟨a, b⟩` for a scalar product,
-`brackets ⟨ ⟩`; in the shell `\langle`, `\rangle`) via `arity`/`prop`/`use`
-axioms about the resulting operator, not as alternative parentheses. `brackets` takes exactly the two
-symbols — there is no separate binding-power argument.
-The two delimiter symbols become constants. A later `prop LEFT ...` or `builtin LEFT ...`
-declaration applies to the combined bracket expression, and listings print the source left
-delimiter rather than its internal combined name.
+    infix OP lbp rbp          ; the same as notation _OP_ lbp rbp (sugar, the token only)
+    prefix OP rbp             ; the same as notation OP_ rbp
+    postfix OP lbp            ; the same as notation _OP lbp
+    brackets L R              ; the same as notation L_R
+
+An operator is declared by its *shape*: the operator with a `_` for each argument, written without spaces. The shape
+says where the arguments go, and the numbers after it are its binding powers, **one for each hole at an end** of the
+shape: two for an infix operator, one for a prefix or postfix one, none for brackets (whose hole is between two
+tokens). A token that can't be written bare is written in a string, as minimal.kurt does for the comma and the
+space: `notation "_,_" 5 4`, `notation "_ _" 90 90`. A comma-separated list declares several shapes in one line,
+`notation _+_ 60 60, _-_ 60 60`. Examples from the theories:
+
+    notation _implies_ 13 12      ; minimal.kurt: right associative (13 > 12), `A ⇒ B ⇒ C` is `A ⇒ (B ⇒ C)`
+    notation _and_ 16 16          ; minimal.kurt: left associative (equal powers)
+    notation not_ 18              ; propositional.kurt: a prefix operator
+    notation _^_ 75 74            ; number.kurt: `2 ^ 3 ^ 2` is `2 ^ 9`
+    notation _! 82                ; number.kurt: the factorial
+    notation {_}                  ; set.kurt: the curly brackets of `{a, b}`
+    notation _:_→_ 25 25          ; set.kurt: `f : A → B`, a mixfix shape
+
+Binding powers control precedence and associativity: for an infix shape, `lbp > rbp` makes the operator *right*
+associative, `lbp == rbp` left associative (`a - b - c` is `(a - b) - c`), and a `flat` operator (§4.5) collects all
+its arguments anyway. The same token may have a prefix and an infix shape, `-_` and `_-_`: two symbols, the inverse and
+subtraction, each with its own laws. Other shapes of one token are an error, `_!` next to `_!_` (after `n !`, the
+parser could not tell whether an argument follows). Fixity alone does not classify a symbol as constant or variable.
+
+**A file declares shapes, not tokens.** Two theories may share a token by different shapes: lambda.kurt's `M : A`
+is the shape `_:_`, set.kurt's `f : A → B` the shape `_:_→_`, and the two are loaded together (§8.2).
+
+**A declaration about an operator names its shape.** `lean`, `tex`, `prop`, `builtin` and the sort lines name an
+operator by its shape, `lean _+_ $1 + $2`, `tex _/_ \frac{$1}{$2}`, `prop _<_ 0`, `builtin -_ negate`,
+`real _+_ 0 1 2`: the token alone may be two operators (`-` is `_-_` and `-_`), and the token alone is an error that
+says the shape. A function symbol is named by its shape too, `tex f_ f($1)`, `prop even_ 0` (`tex f f($1)` is an error
+that says `f_`), and one with a shape of its arguments as it is declared, `tex g(_,_) g($1)`, `lean sum_(_,_)_ ...`
+(`g_` is an error that says `g(_,_)`); a name without arguments stays a name (`tex alpha \alpha`), a bracket pair is
+named by its left bracket. `flat`,
+`sym` and `chain` take an infix operator by its token or its shape (`flat +`, `flat _+_`), since there it can only
+mean the infix one.
+
+**Mixfix: a symbol around its arguments.** A shape with at least two fixed tokens declares a symbol that is written
+around its arguments: `notation _:_→_ 25 25` (set.kurt), `notation if_then_else_ 5`. Its term is the shape applied to
+the arguments, `f : A → B` is the term `_:_→_` of `f`, `A` and `B`. The first fixed token starts it: after a hole it
+is read like an infix operator, with the left power `L`, else like a prefix one. A hole between two fixed tokens is
+read up to the next one, as inside brackets, and a hole at the end with the right power `R`. The later fixed tokens
+are new symbols and no symbols of their own: `A → B` alone is an error that says the shape. set.kurt reads
+`f : A → B` as `f ∈ map A B` with an `inline` (§6.2), and `to` is the ASCII name of its `→` (`f : A to B`). In an
+editor (`kurt --lsp`), the hover on a fixed token says the shape, where it is declared and, with an `inline`, how it
+is read (`f ∈ (map A B)`).
+
+**The sugar.** `infix + 60 60`, `prefix - 72`, `postfix ! 82` and `brackets [ ]` are the same as `notation _+_ 60 60`,
+`notation -_ 72`, `notation _! 82` and `notation [_]`: they take the token only (`infix _-_ 90 90` is an error, the
+shape goes with `notation`). There is no `mixfix` keyword: a mixfix shape needs more than a token, `notation _:_→_ 25 25`.
+
+**Listing the notations.** `notation` alone lists every declared notation, and `infix`, `prefix`, `postfix` and
+`brackets` alone list those of one kind, `arity` alone the function symbols declared by their number of arguments (not
+`g(_,_)`), each line as it would be declared (`notation _+_ 60 60`), across all open levels; `syntax :` or `syntax →` finds a mixfix declaration by one of its fixed tokens. The other
+property keywords (`const`, `var`, `sort`, `prop`, `binder`, `nested`, `chain`, `flat`, `sym`, and
+`alias`) list the same way; `builtin` alone lists the roles and calculator bindings (without locations), and
+`default` alone the file's default sort (`; no default sort`). Every listed entry's comment gives both its scope
+level and the source location that established that exact property, for example `; level 1, natural.kurt:20`. A
+basename is shown normally; if two loaded files have the same basename, Kurt shows their paths to keep the locations
+unambiguous. Hard-coded core declarations have no source line and therefore show only their level.
+
+### 4.2 Brackets
+
+    notation L_R            ; e.g. notation ⟨_⟩, notation [_]
+
+A shape of two tokens around one hole, without powers, declares a new matching pair of bracket symbols. **Only
+Kurt's own `(` `)` pair (declared exactly this way in `minimal.kurt`, `notation (_)`) is treated as pure,
+disappearing grouping** — `(A)` really is just `A`. Any *other* bracket pair you declare yourself stays around as a
+genuine operator: `[A]` parses to a real term whose operator is an internal name combining `[` and `]` (rendered as
+`[]` if you `parse`/`format sexpr` it), not to `A`. Inside brackets, `a, b` is a list: `⟨a, b⟩` for a scalar product
+(`notation ⟨_⟩`; in the shell `\langle`, `\rangle`). Custom brackets are meant to carry their own meaning via
+`arity`/`prop`/`use` axioms about the resulting operator, not as alternative parentheses. The two delimiter symbols
+become constants. A later `prop LEFT ...` or `builtin LEFT ...` declaration applies to the combined bracket
+expression, and listings print the declaration, `notation ⟨_⟩`.
 
 ### 4.3 `arity`
 
-    arity SYMBOL N         ; e.g. arity f 2:         f a b
-    arity SYMBOL SHAPE     ; e.g. arity g (_, _):    g(a, b), one argument, a pair
-                           ;      arity sum _ (_, _) _:  sum i (0, n) f
+    arity SYMBOL N         ; e.g. arity f 2:         f a b      (the same as `notation f__`)
+    notation SYMBOL SHAPE  ; e.g. notation g(_,_):  g(a, b), one argument, a pair
+                           ;      notation sum_(_,_)_:  sum i (0, n) f
 
 Declares that `SYMBOL` is a plain (non-infix/prefix/postfix) function or
 predicate symbol taking exactly `N` arguments by space-application: `f a b`
-parses as one call `(f a b)`. The shape says more, written as the symbol is
-used: `_` for an argument, `(_, _)` for a tuple of two (also nested, `((_, _),
-_)`); Kurt checks each use, so `g(a)` or `g(a, b, c)` with `arity g (_, _)` is
-an error ("`g` takes `g (_, _)`"), and a variable may stand for a tuple
-(`g($p)`). A symbol with no declared arity is *unchecked* (its arity is 0): it takes all
+parses as one call `(f a b)` (`arity f__ 2` is an error: `arity` takes the name). The shape of the arguments says
+more; it is a `notation` (`arity g (_,_)` is an error that says `notation g(_,_)`), written as the symbol is
+used: `_` for an argument, `(_,_)` for a tuple of two (also nested, `((_,_),
+_)`); Kurt checks each use, so `g(a)` or `g(a, b, c)` with `notation g(_,_)` is
+an error ("`g` takes `g(_,_)`"), and a variable may stand for a tuple
+(`g($p)`). `notation g(_)` is an error that says `notation g_`: a tuple has at least two elements. A symbol with no declared arity is *unchecked* (its arity is 0): it takes all
 the arguments that follow it, curried, and nothing checks them (§3.1). You
-cannot set an `arity` on a symbol that's already `infix`/`prefix`/`postfix`
+cannot set an `arity` on a symbol that's already an operator (infix, prefix, postfix)
 or a bracket (their arities — 2, 1, 1 — are implicit and fixed), and you
 cannot re-set an arity once declared.
 
 **A convention of the theories** (not a rule of the language): a function of numbers takes its arguments one after the other,
-`max a b`, `Icc a b`, `lim v a T` (`arity max 2`); a structure or a relation between objects takes a tuple,
-`coprime(a, b)`, `group(G, (∘), e, inv)`, `hassize(A, n)`, `injective(f, A)` (`arity coprime (_, _)`). A theory's arity is fixed by that theory --
+`Icc a b`, `lim v a T` (`arity Icc 2`); a structure or a relation between objects takes a tuple,
+`coprime(a, b)`, `group(G, _⋆_, e, ι_)`, `hassize(A, n)`, `injective(f, A)` (`notation coprime(_,_)`). A theory's arity is fixed by that theory --
 a file that loads it can not declare another -- so a use in the other form is an error that says the right form
-(`write coprime(a, b)`, `write max a b`).
+(`write coprime(a, b)`, `write Icc a b`).
 
 Round brackets group, so `f(x)` is `f x`, `((a))` is `a`, and `f(x) = x * x`
-reads as usual. Round brackets around a list are a tuple, a term of its own
-(since 0.9): `(a, b)` is a pair, `(a, b, c)` a triple, and `(a, (b, c))` a pair
+reads as usual. Round brackets around a list are a tuple, a term of its own:
+`(a, b)` is a pair, `(a, b, c)` a triple, and `(a, (b, c))` a pair
 whose second component is a pair -- so `g(a, b)` is `g` applied to one
-argument, the pair, never `g a b` (before 0.9: `g a b` for a `g` of arity 2).
+argument, the pair, never `g a b`.
 `a, b, c` without round brackets is a list: the elements in `{a, b}` or
 `⟨a, b⟩`, or the formulas of `use A, B`; `{(a, b)}` is the set with one
 element, the pair. Binders (`sum`, `∀`, ...) take their arguments as written,
@@ -1097,29 +1206,27 @@ e.g. `sum i (0, n) f` with the pair `(0, n)`.
 tuples are free, two are equal only if their components are, so this is
 conservative (doc/kurt-soundness.md §8.14).
 
-An operator alone in round brackets is the operator itself -- as the argument of
-an operator parameter, `group(G, (∘), e, inv)`, `group(R, (+), 0, (-))`; `(- x)`
-is still `- x`. An operator is no object (§5.3): elsewhere, `(+)` or a bare `f`
-is a type error.
-
-**An operator with its holes** (new, unreleased): `_+_` (infix), `-_` (prefix) and `_!` (postfix) write the operator with
-a `_` for each argument, also `_∧_` and `_implies_`. Alone it is the operator itself, like `(+)`, but it says its
-shape: the `-` of `-_` is the prefix one, that of `_-_` the infix one, so `group(R, _+_, 0, -_)` has no `(-)` to
-confuse with `(- x)`. Applied to its arguments it is the same term as the operator between them: `_+_(a, b)` and `_+_ a b` are
+**An operator with its holes:** `_+_` (infix), `-_` (prefix, also `not_`) and `_!` (postfix) write the operator with
+a `_` for each argument, also `_∧_` and `_implies_`. Alone it is the operator itself, as the argument of an operator
+parameter, `group(G, _⋆_, e, ι_)`, `group(R, _+_, 0, -_)`, and it says its shape: the `-` of `-_` is the prefix one,
+that of `_-_` the infix one. A function symbol with one argument (`inv`, `arity inv 1`) is passed by its name or
+with its hole, `inv_`, the same (its arity must be declared before); with more arguments it is passed by its name,
+and `g_` is an error that says so. An operator is not an object (§5.3): elsewhere, `_+_` or a bare `f` is a type error. Applied to its arguments it is the same term as the operator between them: `_+_(a, b)` and `_+_ a b` are
 `a + b`, `-_(a)` and `-_ a` are `- a` (the printed line shows `a + b`). The shape must be declared: `_not_` is an error
 (`not` is prefix: write `not_`), `_+_(a)` lacks an argument, and an operator that no loaded theory declares is no operator (`_<+>_`: a ParseError that says to `load` its theory or declare it). Only the written form is new, the stored term is
-the same, and the symbol keeps its name `+`; an `_` in other places (`arity g (_, _)`) is what it was. An operator can also be a variable -- `var ∘` and
-`infix ∘ 70 70` -- then `$a ∘ $b` in a rule matches `x + y` as well as `a ∘ b`
+the same, and the symbol keeps its name `+`; an `_` in other places (`notation g(_,_)`) is what it was. An operator can also be a variable -- `var ⋆` and
+`notation _⋆_ 70 70` -- then `$a ⋆ $b` in a rule matches `x + y` as well as `a ⋆ b`
 (by the rules of the operator it stands for, e.g. `flat`, `sym`). See
 §5.4 and `group.kurt`.
 
-Both forms stay valid: `(+)` is not deprecated, and the many files that use it keep working. In new text prefer the
-hole form, because it says the shape (`(-)` does not: unary inverse or subtraction?).
+The operator alone in round brackets, `(⋆)`, `(+)`, is an error (it does not say the shape:
+`(-)`, the inverse or subtraction?); the message says the form with holes. Kurt prints an operator in its hole form,
+in the shape it was written in.
 
 A relation as a parameter works the same way: a variable with a statement as its result,
-`var R` and `prop R 0`, then `R(x, y)` -- or with `infix R 20 20` also `x R y`,
-which matches `x < y` or `x ∈ y` -- e.g. `def reflexive((R), $A) ⇔ ∀ x ∈ $A (x
-R x)`, and then `reflexive((<=), A)`. (`$R(x, y)` is a term, not a formula: a
+`var R` and `prop R 0`, then `R(x, y)` -- or with `notation _R_ 20 20` also `x R y`,
+which matches `x < y` or `x ∈ y` -- e.g. `def reflexive(_R_, $A) ⇔ ∀ x ∈ $A (x
+R x)`, and then `reflexive(_<=_, A)`. (`$R(x, y)` is a term, not a formula: a
 `$` variable stands for a term.) The symbols `~`, `∼` (`\sim`), `≈`
 (`\approx`), `≺` (`\prec`), `≼` (`\preceq`) are free for relations of your own.
 Names may end in primes, `a'`, `f''`, and a Greek letter may have digits, `λ1`.
@@ -1131,35 +1238,54 @@ matching ordinary mathematical usage of `()` for "no arguments." Directly
 after a symbol with a declared arity of 1 or more, `f()` is instead a
 clear, specific `EvalError` ("empty brackets `()` cannot supply an
 argument for `f`, which needs N argument(s)"), not a confusing parse —
-empty parens can never actually supply a real argument.
+empty parens can never actually supply a real argument. With set.kurt, `{}` alone is the empty set, `∅` (§4.7).
 
 ### 4.4 `binder`
 
-    binder SYMBOL POWER      ; e.g. binder sum 65: the binding power of the body (below), always given
-    binder SYMBOL            ; only for an infix operator (set.kurt's `|`): its power is the one of `infix`
+    binder SYMBOL            ; e.g. binder sum, after notation sum_(_,_)_ 65: the power of the body is a part of the notation
     nested SYMBOL, ...       ; e.g. nested forall, exists: the variable may be a list (below)
 
 Declares `SYMBOL` a *variable-binding operator*: its first argument is
 treated as a bound variable (or, with the sugar below, a condition, a statement
 whose free variable is the one being bound) for the rest of the
 expression. `forall`/`exists` are declared exactly this way, in
-`logic.kurt` (`arity forall 2, exists 2`, `binder forall 17, exists 17`), together
+`logic.kurt` (`notation forall__ 17, exists__ 17`, `binder forall, exists`), together
 with their roles (`builtin forall universal, ...`, §8.1) and their axioms
 (`forall-elim`, `exists-intro`).
-For a plain space-applied binder, the symbol must already have an `arity` of at least 2 (the
-bound variable plus at least one more argument). An infix operator may instead be a binder, as
+For a plain space-applied binder, the symbol must already be a function symbol of at least 2
+arguments (`notation all__ 17`: the bound variable plus at least one more argument). An infix operator may instead be a binder, as
 set-builder `|` is: its left operand contains the condition and its right operand is the body.
 A binder cannot also be prefix, `flat`, `sym`, chained, calculator-bound, variable, or already
 used in a formula. `binder` gives a fixed scope rule, so it makes the symbol a constant and
 reports `const SYMBOL ; added constant` when that role was not already explicit.
+The symbol may also be named by its shape, as declared: `binder sum_(_,_)_`, `binder all__`, `binder _|_` are
+`binder sum`, `binder all`, `binder |` (another shape is an error that says the declared one); it declares nothing new.
 
-**The body of a binder, and its power.** Every binder with a space says how far its body reaches, `binder sum 65`, as `infix`
-says its powers (`binder sum` alone is an error). The body is read with that binding power: the operators that bind tighter than
+Examples. A quantifier of two arguments, the variable and the body, whose body reaches over `∧`:
+
+    notation all__ 17
+    binder all
+    use all x x > 0 ∧ x < 5           ; read as (all x (0 < x)) ∧ (x < 5)
+
+A binder with an argument outside its scope, as `sum` in analysis.kurt: the range `(1, n)` is
+between the variable and the body, and the body takes `*` but not `+`:
+
+    notation avg_(_,_)_ 65
+    binder avg
+    use (avg i (1, n) i * 2 + 1) = 0   ; read as ((avg i (1, n) (i * 2)) + 1) = 0
+
+An infix binder, set.kurt's set builder: `notation _|_ 10 10` and `binder |` make
+`{ z ∈ Real | z > 0 }` bind `z` in both of its sides, as `∀ z ∈ Real ...` does.
+
+**The body of a binder, and its power.** The notation of a binder with a space says how far its body reaches, with one power
+for its last argument, the hole at its end: `notation sum_(_,_)_ 65`, as `notation -_ 72` says the power of its argument
+(`binder sum 65` is an error that says so). Without a power the body is one tight argument, as `f x`. A power on a function
+symbol that is no binder is an error where it is used: only a binder's body is read with it. The body is read with that binding power: the operators that bind tighter than
 it are inside the body, the others outside. `sum i (1, n) i * 2` is `sum i (1, n) (i * 2)` (`*` is 70, `+` is 60: `sum i (1, n) i + 1` is
-`(sum i (1, n) i) + 1`). A power of 90, the power of an application (`f x`), makes the body one tight argument:
-with `binder sum 90`, `sum i (1, n) i * 2` is `(sum i (1, n) i) * 2`, and `P x > 0` is `(P x) > 0`. The binders of
-minimal.kurt, lambda.kurt, sequences.kurt, continuity.kurt and set.kurt's `|` are of this kind. A body that is an application is whole, `∀ x P x ∧ Q` is `(∀ x (P x)) ∧ Q`. Parenthesized
-bodies read the same either way, and what Kurt prints is parenthesized. The power belongs to the binder and goes with
+`(sum i (1, n) i) + 1`). Without a power (`notation sum_(_,_)_`, `binder sum`), the body is one tight argument:
+`sum i (1, n) i * 2` is `(sum i (1, n) i) * 2`, and `P x > 0` is `(P x) > 0`. The binders of
+minimal.kurt, lambda.kurt, sequences.kurt, continuity.kurt and analysis.kurt's `tends` are of this kind. A body that is an application is whole, `∀ x P x ∧ Q` is `(∀ x (P x)) ∧ Q`. Parenthesized
+bodies read the same either way, and what Kurt prints is parenthesized. The power belongs to the notation and goes with
 it through `load` (two files must declare the same one). It is for a binder with a space, not for an infix one. The theories use it: logic.kurt gives `forall`, `exists`, `existsunique` the
 power 17 (comparisons, arithmetic and `not` inside the body, `and`, `or`, `implies`, `iff` outside: `∀ x x > 0 ∧ x < 5` is `(∀ x (x > 0)) ∧ x < 5`),
 and analysis.kurt and integral.kurt give `sum`, `max`, `min`, `argmax`, `argmin`, `sup`, `inf`, `lim`, `integral`, `integrable` the power 65
@@ -1192,7 +1318,7 @@ writes out: a proven fact holds for every *term* in place of its
 variables (a proof with `let c` is about terms `c`). This is decided by
 the form of the rule alone: there is no way to declare a dependence
 (`$T[$i]`, as in Isabelle) or a distinct-variable condition ("`$x` doesn't
-occur in `$T`", as in Metamath) -- a decision (2026-10-06): the form shows
+occur in `$T`", as in Metamath): the form shows
 where a dependence is meant, the kernel checks it, and no theory has needed
 more. Anywhere else, `$T` can't depend on the bound variable, and a rule
 that would need it can't be written.
@@ -1215,8 +1341,7 @@ outside). Kurt decides this when it reads the line, before anything is
 reordered (a `sym` operator sorts its arguments), and stores the variable
 with the condition: the binder binds the same variable whenever the formula
 is used later, whatever is a constant then (when a block closes, its
-constants are free again -- this used to change the reading, and Kurt
-refused such a block). A printed formula reads back the same way. A
+constants are free again). A printed formula reads back the same way. A
 condition without such a symbol is an error ("has no variable to bind").
 
 A condition is part of the formula: `∀ $x > 0 P($x)` is not the same
@@ -1249,8 +1374,8 @@ definition of `A ⊂ B`) after a `let x ∈ A` block, which gives
 follow in one step: with `a ∈ V` and `b ∈ V` known, the line `a - b = 2 * a - (a + b)` is checked with an extra step of its own, the
 instance for the first `∀`, shown before it:
 
-       ∀ (y ∈ V) ((a - y) = (2 * a - (a + y)))   ; 9a by forall-cond-elim(V2, 7)
-    9  (a - b) = (2 * a - (a + b))               ; by forall-cond-elim(9a, 8)
+       ∀ (y ∈ V) ((a - y) = ((2 * a) - (a + y))) ; 9a by forall-cond-elim(V2, 7)
+    9  (a - b) = ((2 * a) - (a + b))             ; by forall-cond-elim(9a, 8)
 
 Two or three conditioned quantifiers are handled, and a condition may mention the variable before it (`∀ x ∈ V ∀ y > x ...`). If a
 condition is not known, the line fails as before, and the message names it: "`V2` (line 4) has 2 quantifiers with conditions: it gives
@@ -1294,13 +1419,13 @@ directly, not just pairwise swaps.
 
 `flat` alone is the law of an associative operation that isn't
 commutative, the product of a group or of matrices (`flat +, times` and
-`sym +` in matrix.kurt and field.kurt). From `P((a ∘ b) ∘ c)` with only
-`flat ∘`, Kurt gets `P(a ∘ (b ∘ c))` (the same term `a ∘ b ∘ c`), but not
-`P(c ∘ b ∘ a)` or `P(b ∘ a ∘ c)`; with only `sym ∘`, it gets `P(c ∘ (b ∘
-a))` (each `∘` swapped), but not `P(a ∘ (b ∘ c))`; with both, every order
-and grouping. (A `flat` operator is a constant, see below: group.kurt's `∘`,
+`sym +` in matrix.kurt and field.kurt). From `P((a ⋆ b) ⋆ c)` with only
+`flat ⋆`, Kurt gets `P(a ⋆ (b ⋆ c))` (the same term `a ⋆ b ⋆ c`), but not
+`P(c ⋆ b ⋆ a)` or `P(b ⋆ a ⋆ c)`; with only `sym ⋆`, it gets `P(c ⋆ (b ⋆
+a))` (each `⋆` swapped), but not `P(a ⋆ (b ⋆ c))`; with both, every order
+and grouping. (A `flat` operator is a constant, see below: group.kurt's `⋆`,
 a variable for any group's operation, has its associativity in the
-definition of a group, `associative($G, (∘))`, instead.) Each of `flat`/`sym` can only be
+definition of a group, `associative($G, _⋆_)`, instead.) Each of `flat`/`sym` can only be
 declared once per operator (redeclaring raises an error), and if the
 operator already has a partial `prop` signature (§5), that signature must
 be consistent with binary use (both argument positions statement places, or
@@ -1311,9 +1436,9 @@ must come before the operator is used in any formula, and it can't be made
 for an operator that comes with one of Kurt's theories or its core (e.g.
 `sym -` or `sym implies` is an error) — see "frozen operators" in §8.2.
 It also fixes the operator's meaning, so either declaration makes it a constant. A `flat`
-operator cannot share its symbol with a prefix form (flattening would erase the distinction
-between unary and binary trees); neither property can be attached to a binding or variable
-operator.
+operator may also be prefix: `f_` and `_f_` are two operators, and flattening `_f_` keeps a
+prefix `f` around it (`f (a f b)` stays as it is). Neither property can be attached to a binding
+or variable operator.
 
 ### 4.6 `chain`
 
@@ -1322,7 +1447,7 @@ operator.
 Chains of relations, in one place: `a < b < c` on one line is read as `a < b and b < c` (below, for
 every relation between terms, `prop OP 0`, declared in a `chain` or not), and the `chain` line, by the order of its
 relations, gives the transitivity facts, so `a < c` follows from it in one step (with
-number.kurt's `chain = <= <`: "chain-trans-</<"); a chain can also go on over indented
+number.kurt: "chain-trans->/>", see below for the name); a chain can also go on over indented
 continuation lines. `chain` declares that the listed infix operators may be written one after another
 across indented continuation lines, mimicking how mathematicians chain
 (in)equalities: after a chain is declared, writing
@@ -1356,11 +1481,13 @@ above. For `chain = <= <`, that includes the familiar `$a < $b and
 $b < $c implies $a < $c`, but also every *mixed* pair like
 `$a <= $b and $b < $c implies $a < $c`. They are named "chain-trans-R/S", by the
 two relations: `<` with `<` is "chain-trans-</<", `=` with `<` is "chain-trans-=/<" (a pair that two chains
-share, like `=` with `=`, is generated once). So given `x = y` and `y < z` as
+share, like `=` with `=`, is generated once). With number.kurt, a line prints the names of its second chain,
+`chain = >= >`: `a < c` from `a < b < c` is "by chain-trans->/>", from `a = b` and `b < c` "by chain-trans->/=",
+from `a <= b` and `b < c` "by chain-trans->/>=". number.kurt reads `a > b` as `b < a`, so each rule of that chain
+states the same as one of `chain = <= <`, read from right to left, and the search finds it first. So given `x = y` and `y < z` as
 two separately-proven facts (not written as one continuation-line chain),
-`x < z` really is now a single derivation step, citing the
-auto-generated fact (the line's reason lists the facts in the order the search used them, not in the order of the chain) — you don't need to hand-write these per theory
-(`number.kurt` used to; it no longer does). This only combines *two*
+`x < z` is a single derivation step, citing the
+auto-generated fact (the line's reason lists the facts in the order the search used them, not in the order of the chain) — you don't need to hand-write these per theory. This only combines *two*
 facts in one hop, the same as every other inference rule — three or more
 links in a chain of relations still need an explicit intermediate step,
 same as any other multi-hop reasoning (§6.1's single-hop limitation still
@@ -1371,14 +1498,14 @@ b and b <= c and c < d`, reusing each middle term. This applies to any infix
 operator with a statement as its result and no statements as arguments (`prop OP 0`, e.g.
 `=`, `≠`, `<`, `<=`, `in`), whether or not it is declared in a `chain` —
 not to connectives like `and`, `iff`, `implies`. The operators of one chain
-must have the same binding power: with `infix <= 50 50, < 50 50` and `=` at
+must have the same binding power: with `notation _<=_ 50 50, _<_ 50 50` and `=` at
 `20 20`, `a = b <= c < d` is not a chain but `a = ((c < d) and (b <= c))`.
 Parentheses switch it off:
 `(a = b) = c` is still an equation between `a = b` and `c`. Since the
 auto-generated transitivity axioms take a conjunction as premise, a chain of
 two relations on one line like `a = b <= c` directly gives `a <= c` in one more step
 (`proofs/arithmetic/chains.kurt`); with three, `a = b <= c < d`, `a <= c`
-is not derivable in one step. A same-line chain can't (yet) be
+is not derivable in one step. A same-line chain can't be
 continued on indented lines below it.
 
 Continuation lines must be indented relative to the line that starts the
@@ -1411,115 +1538,78 @@ introduces a genuinely new constant that needs an inference step to
 unfold (`equal-elim` for `def c = ...`; a `def P iff ...` is used directly as
 an implication in both directions).
 
-A declaration written with an alias is about its symbol: after `alias ⊆ subset`, `tex ⊆ \subseteq`
+A declaration written with an alias is about its symbol: after `alias ⊆ subset`, `tex _⊆_ \subseteq`
 or `chain ⊆` declare `tex`/`chain` for `subset` (a declaration of the alias itself would never apply,
 since the scanner reads every `⊆` as `subset`).
 
 **The words of Kurt's theories.** In the theories that come with Kurt (`src/kurt/theories/`), the
 standard name of every symbol is ASCII, a word, and the Unicode symbol is its alias: `union` and
-`∪`, as `implies` and `⇒`, `forall` and `∀`, `<=` and `≤`, `Nat` and `ℕ` (todo 61). A
+`∪`, as `implies` and `⇒`, `forall` and `∀`, `<=` and `≤`, `Nat` and `ℕ`. A
 file may write either: `A ∪ B` and `A union B` are the same term, and a line is printed as it is
 written, with the symbols of the line (`x ∈ (A ∪ B)` or `x in (A union B)`; the brackets and the
 order of the arguments of a `sym` operator are Kurt's, and that order follows the standard names).
 A line that Kurt derives keeps the symbols of the facts it comes from (a theory's rules are written
-with `∪`); the listings and messages use the standard name: `list`, `syntax`, `theory`'s
-declarations, an error message (`` `union` ``), a sort signature (`set union 0 1 2`). `kurt --latex` writes a
+with `∪`); the listings and messages use the standard name: `syntax`, `theory`'s
+declarations, an error message (`` `union` ``), a sort signature (`set _union_ 0 1 2`). `kurt --latex` writes a
 word as its symbol (`union` is `\cup`, like `∪`), and `kurt --lean` names a symbol without a `lean`
 declaration by its word (`subset`, `divides`, `times_d2`). Other files are free to declare Unicode
-symbols as they like; but the words are symbols of the theories now, so a file that loads set.kurt
+symbols as they like; but the words are symbols of the theories, so a file that loads set.kurt
 can't declare a `union` of its own (a symbol is declared by one file only, §8.2).
 
 | theory | word | symbol | | theory | word | symbol |
 |---|---|---|---|---|---|---|
-| set.kurt | `in` | `∈` (and `:`) | | equality.kurt | `neq` | `≠` |
-| set.kurt | `subset` | `⊂` | | divisibility.kurt | `divides` | `∣` |
-| set.kurt | `superset` | `⊃` | | field.kurt, matrix.kurt | `times` | `·` |
-| set.kurt | `notin` | `∉` | | group.kurt | `compose` | `∘` |
+| set.kurt | `in` | `∈` | | equality.kurt | `neq` | `≠` |
+| set.kurt | `subset` | `⊂` (and `⊆`) | | | | |
+| set.kurt | `superset` | `⊃` (and `⊇`) | | field.kurt, matrix.kurt | `times` | `·` |
+| set.kurt | `notin` | `∉` | | group.kurt | `star`, `iota` | `⋆`, `ι` |
 | set.kurt | `union` | `∪` | | lambda.kurt | `lambda` | `λ` |
 | set.kurt | `intersect` | `∩` | | lambda.kurt | `reduces` | `↦` |
 | set.kurt | `emptyset` | `∅` (and `{}`) | | lambda.kurt | `steps` | `⇝` |
 | set.kurt | `cross` | `×` | | lambda.kurt, modal.kurt | `proves` | `⊢` |
-| set.kurt | `to` | `→` | | modal.kurt | `imp`, `equiv` | `→`, `⇔` |
+| set.kurt | `to` (in `f : A to B`) | `→` | | modal.kurt | `imp`, `equiv` | `→`, `⇔` |
+| set.kurt | `compose`, `setminus` | `∘`, `∖` | | | | |
 | propositional.kurt | `true`, `false` | `⊤`, `⊥` | | modal.kurt | `wedge`, `vee`, `neg` | `∧`, `∨`, `¬` |
 | propositional.kurt | `implies`, `invimplies`, `iff` | `⇒`, `⇐`, `⇔` (and `≡`) | | modal.kurt | `bot` | `⊥` |
 | propositional.kurt | `and`, `or`, `not` | `∧`, `∨`, `¬` | | modal.kurt | `box`, `diamond` | `□`, `◇` |
 | logic.kurt | `forall`, `exists`, `existsunique` | `∀`, `∃`, `∃!` | | number.kurt | `<=`, `>=` | `≤`, `≥` |
 | natural.kurt | `Nat` | `ℕ` | | number.kurt | `Real`, `Int`, `Rat` | `ℝ`, `ℤ`, `ℚ` |
-| complex.kurt | `Complex` | `ℂ` | | | | |
-| finite.kurt | `setminus` | `∖` | | | | |
+| complex.kurt | `Complex` | `ℂ` | | sequences.kurt | `infinity`, `neginfinity` | `∞`, `-∞` |
 
 modal.kurt's connectives are those of its formulas (terms), not the core's `implies`, `and`, ...:
 hence `imp`, `wedge`, `vee`, `neg`, `bot` (`conj` would be complex.kurt's conjugate); `∅` is
 `emptyset`, since `empty` is the empty context of lambda.kurt and modal.kurt. A Greek letter
-that is a name stays one (group.kurt's inverse `ι`, an operator variable); `λ`, a binder, has a word.
+has a word too: group.kurt's inverse `ι` is `iota`, as lambda.kurt's `λ` is `lambda`.
 
 ### 4.8 Inspecting the grammar
 
 `syntax` (with no argument) prints every declared piece of syntax at every
-open level; `syntax SYMBOL` prints just what's known about one symbol. For
-the facts that mention a symbol too, not just its declarations, see `info`
-(§4.9).
+open level; `syntax SYMBOL` prints just what's known about one symbol: `syntax -` every shape of the token (`_-_` and
+`-_`), `syntax _-_` the infix one, each with its powers, `flat`, `sym`, `chain`, `prop`, sorts, `tex` and `lean`;
+for a name without notation, `syntax c` says that it is an object (applied by the space, curried). `theory SYMBOL`
+prints every fact in which the symbol appears, like grep (`theory -`: those with `_-_` or `-_`). For both at once,
+see `info` (§4.9). `help KEYWORD` explains a keyword with examples, each with a comment on what it does.
 `parse EXPR` parses `EXPR` without checking it and prints both its
 s-expression form -- in the normal form Kurt stores and matches (`flat`
 operators flattened, the arguments of `sym` ones sorted: `parse c + 1 + c`
 gives `(+ 1 c c)`; the exception is `=` and `iff`, which are `sym` for the search but keep their written order: `parse b = a` gives `(= b a)`) -- and the same per-symbol syntax info as `syntax`.
 `tokenize EXPR` shows the raw token stream before parsing. Each of
-`infix`/`prefix`/`postfix`/`brackets`/`arity`/`binder`/`nested`/`flat`/`sym`/
+`notation`/`infix`/`prefix`/`postfix`/`brackets`/`arity`/`binder`/`nested`/`flat`/`sym`/
 `chain`/`sort`/`prop`/`var`/`const`/`alias`, called with no
 arguments, also prints its own currently-declared table.
 
 ### 4.9 Inspecting loaded theories
 
-`list` shows which theory files are loaded. `list files` is the explicit spelling of the same
-command. Give it a loaded theory's stem or filename to see all declarations and formulas retained
-from that source:
+`load` alone shows which files are loaded, with their levels. A declaring keyword alone lists its
+table across all open levels, each line as it would be declared, with its level and the file and line it
+comes from (`const`, `notation`, `binder`, `sort`, `prop`, a sort name such as `real` for its signatures,
+...). `syntax X`, `theory X` and `info X` ask about one symbol (§4.8). There is no listing by file (the
+earlier `list natural`, `list const natural`): the line of each entry says where it comes from.
 
-    list
-    list files
-    list natural
-    list natural.kurt
-
-A category before the optional source narrows the result:
-
-    list const                 ; every known constant
-    list const natural         ; constants originating in natural.kurt
-    list infix natural.kurt    ; infix declarations originating there
-    list theory natural        ; all retained formulas originating there
-    list use natural           ; retained axioms originating there
-    list def natural           ; retained definitions originating there
-    list syntax natural        ; every retained declaration originating there
-
-The declaration categories are `prefix`, `infix`, `postfix`, `brackets`, `arity`, `binder`,
-`nested`, `flat`, `sym`, `sort`, `prop`, `chain`, `var`, `const`, and `alias`. A declared sort name is also
-a category, so `list term lambda` shows the retained `term` signatures. After `list`, `symbols` and
-`declarations` are synonyms for `syntax` (`list symbols natural`). Locations in a source-filtered result refer to the original file and line.
-
-A source without `.kurt` matches the stem of a loaded file; a name ending in `.kurt` matches its
-basename; and a path selects that file. If two loaded files have the same stem or basename, Kurt
-asks for a path. Category names are reserved after `list`, so a theory called `const.kurt` is
-selected with `list const.kurt`.
-
-Loading retains a theory's exported declarations and labelled, non-`local` facts. Therefore
-`list natural` describes the part of `natural.kurt` present in the current knowledge base, rather
-than reproducing the source file. It cannot show local declarations, unlabelled facts, comments,
-or intermediate proof lines that were discarded during loading.
-
-`list`'s SOURCE is always a *file*. To ask about one *symbol* instead -- its declarations
-(`syntax SYMBOL`), its `def` if it has one, and every retained fact that mentions it, wherever it
-came from -- use `info SYMBOL`:
-
-    load number
-    calc on
-    def four = 2 + 2
-    four = 4
-    info four
-    ; const four                                ; ...
-    ; def four = (2 + 2)                        ; ...
-    ; four = 4                                  ; ...
-
-`info` never resolves its argument as a file (unlike `list`), so a symbol and a loaded file
-happening to share a name never conflict: `info four` always means the symbol, even with a loaded
-`four.kurt` in scope -- `list four` still means that file.
+    load                     ; the loaded files
+    const                    ; every constant, with where it was declared
+    notation                 ; every notation
+    syntax -                 ; how `-` is read: `_-_` and `-_`
+    theory -_                ; the facts with the prefix `-`
 
 ## 5. Statements, terms and sorts
 
@@ -1532,15 +1622,16 @@ Kurt has two categories of expressions: **statements**, what is proved, assumed 
 
     prop P, Q              ; P and Q are statements (propositional constants)
     prop even 0            ; `even n` is a statement: the result place 0
-    prop ∧ 0 1 2           ; `∧` takes two statements and is one
-    prop = 0               ; `a = b` is a statement; its places 1 and 2 are terms
+    prop _∧_ 0 1 2         ; `∧` takes two statements and is one (an operator by its shape)
+    prop _=_ 0             ; `a = b` is a statement; its places 1 and 2 are terms
 
-Position `0` is the result, `1`, `2`, ... the arguments; `prop P` is short for `prop P 0`. Every
+Position `0` is the result, `1`, `2`, ... the arguments; `prop P` is short for `prop P 0`. The line says
+what it declared, one line per symbol (`prop P ; statement places declared`). Every
 place is a statement place or a term place: **a place `prop` doesn't name is a term place.**
 
-**A statement is no object** (decided 2026-10-20): a statement at a term place is a type error --
-`c = (A ∧ B)`, `A ∈ M`, `f(A ∨ B)` -- and so is a term at a statement place. Statements are compared
-with `⇔`, not `=`. This is what the search and the kernel always did (no step puts a statement in
+**A statement is not an object:** a statement at a term place is a type error --
+`c = (A ∧ B)`, `A ∈ M`, `f(A ∨ B)` for an `f` whose argument is a term -- and so is a term at a statement place. Statements are compared
+with `⇔`, not `=`. The search and the kernel agree (no step puts a statement in
 for a term variable), and what the Lean export says (statements are `Prop`, terms `Obj`).
 Truth values as objects (a function into {true, false}, a Boolean algebra) are terms of a sort of
 their own (`sort truth`), never statements.
@@ -1553,14 +1644,14 @@ in propositional logic, the propositional variable; in a rule of first-order log
 the rule's term variables (`∀ $x %A` with `sub $x $t %A`). `var p` with `prop p` is the same with a
 plain name (§3.2). A statement variable is **schematic**: free in a `use` or a `show`, it says "for
 every statement" -- `use false implies %A`, `show %A ∨ ¬%A` -- and the search puts any statement in
-for it. **Binders range over terms** (decided 2026-10-20): `∀ p (p ∨ ¬p)` with a statement `p`, and
+for it. **Binders range over terms:** `∀ p (p ∨ ¬p)` with a statement `p`, and
 `∀ %A ...`, are type errors -- nothing is lost, the schema says the same, and no file needed a
 statement bound inside a formula (proofs/soundness/binders-range-over-terms.kurt). So `let`, the
 introduction of `∀`, fixes a term only: a proof about `%A` needs no `let` -- the claim's `%A` is one
 statement throughout the proof, an `assume` holds it fixed (proofs/soundness/let-fixes-a-term.kurt).
 
 **First use.** A new operator applied to statements gets those places at its first use, and that is
-final, like the first sorted use of §5.2 (`infix xor 20 20`, then `A xor B` with statements `A`, `B`: `xor` takes two
+final, like the first sorted use of §5.2 (`notation _xor_ 20 20`, then `A xor B` with statements `A`, `B`: `xor` takes two
 statements, `c xor d` with terms is then a type error); a new constant used as a statement becomes
 one. Kurt prints the declaration it inferred, for example `prop P 0 ; added statement places`,
 next to `const P ; added constant`. Use explicit `prop` declarations where stable vocabulary and
@@ -1583,9 +1674,9 @@ Declare any additional categories a theory needs:
 
 Each new sort name becomes a declaration keyword with the same positional notation as `prop`:
 
-    nat + 0 1 2            ; result and both arguments are natural numbers
-    prop < 0               ; the result is a statement
-    nat < 1 2              ; both arguments are natural numbers
+    nat _+_ 0 1 2          ; result and both arguments are natural numbers
+    prop _<_ 0             ; the result is a statement
+    nat _<_ 1 2            ; both arguments are natural numbers
     vec · 0 2              ; vector result and second argument
     nat · 1                ; natural-number first argument
 
@@ -1601,7 +1692,12 @@ gets a warning at its end ("the sort `vec` ... has no constant in this file"), s
 A sort that a theory of Kurt declares (`real` of set.kurt, `typing` of lambda.kurt) is not warned about: the file does not declare it.
 
 Position `0` is the result; positions `1`, `2`, ... are arguments. A symbol without positions is
-short for result position 0, so `nat a` means `nat a 0`. Unmentioned positions remain
+short for result position 0, so `nat a` means `nat a 0` -- for a symbol that is not an operator:
+`nat a` declares an *object* of sort `nat`. So an object stays one: after `set f`,
+`arity f 1` (or `prefix`, `infix`, `postfix`) is an error, and after `arity f 1` the sort of `f`'s
+values is written with its place, `set f 0` (`set f` alone is an error). A function symbol whose
+values are sets is `arity f 1` followed by `set f 0`; `f` itself is not an object then (`f = g` is a
+type error), unlike a mapping of set.kurt, `set f` with `f : A → B`. Unmentioned positions remain
 unconstrained. Different sorts may describe different positions of one operator, but one position
 cannot have two sorts. A sorted variable remains constrained when Kurt instantiates it as part of
 a rule, including after the rule crosses a `load`; proof search and the certificate kernel both
@@ -1629,7 +1725,7 @@ all objects: a variable, a bound variable and a block's constant, inside a formu
 (`∀ x (x ∈ A ⇔ x ∈ B)` is about all objects wherever it is written, so it meets "extensionality"),
 and a constant until a use gives it a sort. `set` and `real` (set.kurt) are restrictions below `any`, `real ⊂ set`: a binder over the
 sets is one over fewer objects, like one over the numbers. set.kurt declares the places that are
-sets (`set ∈ 2`, `set ⊂ 1 2`, `set ∪ 0 1 2`, ...) and has no `default`: an element (the left of
+sets (`set _∈_ 2`, `set _⊂_ 1 2`, `set _∪_ 0 1 2`, ...) and has no `default`: an element (the left of
 `∈`, an element of `{a, b}`, the variable of a set-builder, a component of a pair) is any object.
 
 A fact gives no sort: `x ∈ Nat` says nothing about the sort of `x` (sorts are syntax, facts are
@@ -1648,16 +1744,17 @@ occurs only in its binder, in `sub`s and as a side of `=`.
 #### Inference and `default`
 
 A symbol without a declared sort takes the sort of its first sorted use, in every file: with
-`real + 0 1 2`, `const x` and then `x + 0 = x` make `x` a number; `x ∈ A` makes `A` a set. The line that
-gives a symbol its sort says so, like an inferred `prop` signature:
+`real _+_ 0 1 2`, `const x` and then `x + 0 = x` make `x` a number; `x ∈ A` makes `A` a set. The line that
+gives a symbol its sort says so, like an inferred `prop` signature, before the line (where the
+declaration would be written in the file):
 
-    7  x + 0 = x                     ; by add-identity
        real x                         ; sort inferred
+    7  x + 0 = x                     ; by add-identity
 
 `info x` shows the sort and how it came (`real x 0 ; level 1, f.kurt:7 (inferred)`), and so does the
 hover of the line in an editor. `=` is polymorphic: it gives no sort.
 
-Where a use also takes smaller sorts -- the left of `∈` takes any set, and a number fits -- the
+Where a use also takes smaller sorts -- the left of `∈` takes any object, and a number fits -- the
 `default` of the file decides, if it fits; without one, the position's own sort (`x ⊂ A`: a set).
 The default decides only at an element (the left of `∈`, an element of `{a, b}`), not at a set:
 in `$a ∈ $A`, `$A` stays a set. Before its first sorted use (`x = y`: `=` gives no sort) a symbol
@@ -1676,12 +1773,15 @@ such a fact is known. A declared sort, the sort of a defined symbol (`def c = R`
 the sort of a witness (`pick w with ...`: the sort of the existential's variable) and that of a
 symbol of a loaded file are final as well.
 
-`default SORT` (only after `sort SORT`; not `prop`; at the top of a file, not inside a block):
+`default SORT` (only after `sort SORT`; not `prop`; at the top level of a file, not inside a block):
 from this line on, every `$` variable, operator position, bound variable and new constant of this
 file without a declared or inferred sort gets SORT -- an operator's positions at its first use
 after the line, except a statement place, and a binder's variable with the binder (`sum i (0, n) i`:
-`i` a number). The last `default` counts, from its line on. It doesn't cross `load`, but the sorts
-it gave to the file's symbols do, as sorts do. `default` alone names the one in force (`default any` when there is none). `default any`
+`i` a number). A file says `default` once, at the top level; a second one is an error (inside a
+`sandbox` or `expect`, whose content is discarded, once more). Otherwise a reader would have to find the
+last `default` above a line to know the sort of a new name in it -- the reason why `calc on`, too, is said
+once (§10). It doesn't cross `load`, but the sorts
+it gave to the file's symbols do, as sorts do. `default` alone names the one in force (`; no default sort` when there is none). `default any`
 is the same as none: a symbol without a sort is any object anyway, and a constant gets its sort at
 its first sorted use. number.kurt,
 natural.kurt, divisibility.kurt, interval.kurt and the analysis theories have `default real`; set.kurt,
@@ -1730,7 +1830,7 @@ that sound -- every variable has a sort, substitution respects it, binders are t
 the same sort, one sort per use of a polymorphic rule, `$$x` only where the sort doesn't matter,
 non-empty sorts, a meet for every two uses of a symbol -- and where each is enforced (by the search
 and again by the kernel) and tested (`proofs/soundness/`, Lean) is in doc/kurt-soundness.md §10.
-Restriction (`∀ x:set P` to `∀ y:real P`) and widening (`∃ x:real P` to `∃ x:set P`) are no rules:
+Restriction (from a `∀ x P` over `set` to one over `real`) and widening (from an `∃ x P` over `real` to one over `set`) are no rules:
 `let` with "forall-elim" and `pick` with "exists-intro" do them (proofs/restriction-and-widening.kurt).
 
 Every top-level `sort` declaration crosses `load` as part of the theory's public vocabulary, even
@@ -1741,15 +1841,14 @@ one file only (set.kurt declares `set` and `real`, and number.kurt loads set.kur
 
     sort                     ; `any` plus every user sort, and the subsorts
     nat                      ; every nat signature
-    list sort lambda         ; sorts retained from lambda.kurt
-    list term lambda         ; term signatures retained from lambda.kurt
+    term                     ; the signatures of the sort `term` (lambda.kurt)
 
-Generic equality deliberately remains polymorphic: `prop = 0` constrains its result but leaves its
+Generic equality deliberately remains polymorphic: `prop _=_ 0` constrains its result but leaves its
 two operands unsorted. A theory may add more specific operators when it wants stronger checking.
 
 **Overloading.** An operator may have a second signature on the same places for a sort that fits the
 first one (`real ⊂ complex`): `+ - * / ^` of number.kurt have one on `real` and, after `load complex`, one
-on `complex` (complex.kurt). A signature is of one sort at all its places (`complex ^ 0 1 2`: the
+on `complex` (complex.kurt). A signature is of one sort at all its places (`complex _^_ 0 1 2`: the
 exponent of `z ^ 2` is a complex number too), so `abs : complex -> real` can't be one -- complex.kurt
 has `cabs`. A term gets its *least sort* from its syntax: `1 + 2` and `x + y` for
 reals are `real`, `z + 1` with a complex `z` is `complex`, so `(1 + 2) < 3` is well-sorted and `z < 3` a type
@@ -1757,104 +1856,114 @@ error (`<` is on `real`). A law of the reals is not used for a complex value (`z
 its `real` variable); complex.kurt has the same laws for `complex`. A new constant at a place of an
 overloaded operator is inferred to be the smallest sort (`x + 1`: a `real`); a complex one is declared
 (`complex z`). Only a theory of Kurt can add a signature to an operator of another file; a signature
-for unrelated sorts (`real`, `vec`) is not possible yet (decision 19 of dev/todo-sorts.md, stage 2);
+for unrelated sorts (`real`, `vec`) is not possible;
 doc/kurt-kernel.md §8.5 has the soundness argument.
 
-**One table of sorts per symbol, whatever its fixity.** The places in a sort line are the argument
-positions of the symbol: `0` for the result, `1, 2, ...` for the arguments. A symbol that is both
-prefix and infix, like `-`, has one table: `real - 0 1 2` (inferred in `number.kurt`) covers the
-prefix use `- x` (places 0 and 1) and the infix use `a - b` (places 0, 1 and 2). So unary and binary
-minus can't have different sorts for their first argument; an overload along a chain of sorts
-(`complex - 0 1 2`, doc/kurt-spec.md §2.3a) covers both. A sort line for a symbol of a theory of
+**Widening a place.** A second signature at some argument places, not the result, of a sort above the
+one they have, widens them: sequences.kurt has `real converges 1 2 3` and then `ereal converges 2`, so the
+limit of `converges n L T` may be ∞ or -∞ (sort `ereal`, `real ⊂ ereal`). It is one signature, the larger
+sort at those places: a value of `ereal` fits there, and a rule with a `$L` that also stands at a `real`
+place (`abs(... - $L)`) is about numbers only. The smaller sort is what a new constant there is inferred
+to be (`let L`, then `converges n L n`: `L` is a number, as before the widening), and also a `$` variable
+that has no other place (`(converges $n $L $T) ⇒ (lim $n ∈ Nat ∞ $T) = $L` is about a real `$L`); a variable for
+every value is declared (`ereal $u`). The result is unchanged, so every term keeps its sort
+(proofs/debug/widening-a-place.kurt, proofs/soundness/infinity-is-no-number.kurt).
+
+**A table of sorts per operator.** The places in a sort line are the argument positions of the
+symbol: `0` for the result, `1, 2, ...` for the arguments. An operator is named by its shape, and the
+token `-` is two operators with a table each: `complex _-_ 0 1 2, -_ 0 1` (complex.kurt) gives the
+infix `a - b` (places 0, 1 and 2) and the prefix `- x` (places 0 and 1) their overload along a chain
+of sorts (doc/kurt-spec.md §2.3a). A sort line for a symbol of a theory of
 Kurt is refused ("it would change the meaning of `-`"), as are `brackets` and `chain` for it.
 
-### 5.3 Operators are no objects; functions as values are mappings
+### 5.3 Operators are not objects; functions as values are mappings
 
-An operator -- a function symbol (`arity f 1`), `+`, `∪`, a predicate -- is no object: it is
+An operator -- a function symbol (`arity f 1`), `+`, `∪`, a predicate -- is not an object: it is
 applied, never compared, quantified over, or passed where a term is required. `f = g` for two
 function symbols, `P(f)`, a `∀ x` instantiated with `f`: each is a type error ("`f` is an operator
-without its arguments -- an operator is no object; a function as a value is a mapping"). The one
+without its arguments -- an operator is not an object; a function as a value is a mapping"). The one
 exception is an *operator parameter*, a place where a defined predicate takes an operator: group.kurt
-defines `group($G, (∘), $e, (ι))` with the operator variables `∘` and `ι`, so `group(R, (+), 0, (-))`
+defines `group($G, _⋆_, $e, ι_)` with the operator variables `⋆` and `ι`, so `group(R, _+_, 0, -_)`
 passes `+` and `-` there -- a schema, which the definition unfolds into first-order formulas about `+`
 and `-`.
 
-A function that is a value is a *mapping* of set.kurt: a set of pairs, `f ∈ A → B`, applied by
+A function that is a value is a *mapping* of set.kurt: a set of pairs, `f : A → B`, applied by
 `f(a)` (`f a` is the same term). Mappings are objects: they are compared (two mappings from `A` that agree on
 `A` are equal, "function-extensionality"), they are elements of sets, a quantifier ranges over them.
-Like every fact, `f ∈ A → B` gives `f` no sort; declare `set f`
+`f : A → B` is the mixfix `_:_→_` (§4.3), read as `f ∈ map A B`: `map A B` is the set of all mappings
+from `A` to `B` (in LaTeX `B^A`), and `:` and `→` are no symbols of their own (`x : A` and `A → B` alone
+are errors). Like every fact, `f : A → B` gives `f` no sort; declare `set f`
 (proofs/set-theory/function-extensionality.kurt):
 
     set f, g
-    use f ∈ (A → B)
-    use g ∈ (A → B)
+    use f : A → B
+    use g : A → B
     use ∀ a ∈ A (f(a) = g(a))
-    f ∈ (A → B) ∧ g ∈ (A → B) ∧ ∀ a ∈ A (f(a) = g(a))
+    f : A → B ∧ g : A → B ∧ ∀ a ∈ A (f(a) = g(a))
     f = g                                 ; by "function-extensionality"
 
-*Why* (decided 2026-10-20). Until then an operator was also a value: `f = g` was accepted and
-rewrote `f c` to `g c`, `P(f)` was a formula, and `∀ k` included the operators. That has no
+*Why.* If an operator were also a value, `f = g` would rewrite `f c` to `g c`, `P(f)` would be a
+formula, and `∀ k` would include the operators. That has no
 first-order meaning: the soundness argument (doc/kurt-kernel.md §8) models an operator as a total
 function, not as an object, and in the model of the Lean export -- ZF sets -- `∪` or a field's `+`
-as an object would be the graph of an operation on all sets, a proper class. A bare operator also had
-the sort of its result, so with `real f 0 1` the function `f` counted as a number (`f + 0 = f` was
+as an object would be the graph of an operation on all sets, a proper class. A bare operator would also
+have the sort of its result, so with `real f 0 1` the function `f` would count as a number (`f + 0 = f`
 well-sorted, and a fact about all numbers applied to `f`). Making operators first-class objects
-would have meant an applicative semantics, a sort of its own for operator values and a Lean model
+would mean an applicative semantics, a sort of its own for operator values and a Lean model
 with objects that are no sets -- higher-order logic through the back door. Kurt stays first-order:
 operators are applied, mappings are the functions one can talk about, and the operator parameters of
 structures are schemas. The search (`bare_operator_for`), the kernel (`k_has_kind`) and the type
 check (`bare_operator_as_value`, `operator_parameters`) agree on it.
 
-### 5.4 Operator variables: `var ∘` with `infix ∘ 70 70`
+### 5.4 Operator variables: `var ⋆` with `notation _⋆_ 70 70`
 
-An operator is no object (§5.3), so a definition or theorem that holds for *every* operation --
+An operator is not an object (§5.3), so a definition or theorem that holds for *every* operation --
 a group, a field, "associative", "reflexive" -- can't take the operation as an argument. Kurt
 uses an **operator variable** instead: a symbol that stands for an operator, declared in two lines,
 
-    infix ∘ 70 70      ; its shape: an infix operator, as `+` is (a relation: `prop R 0`, then `var R`)
-    var ∘              ; ... and a variable: it may stand for any operator of that shape
+    notation _⋆_ 70 70      ; its shape: an infix operator, as `+` is (a relation: `prop R 0`, then `var R`)
+    var ⋆              ; ... and a variable: it may stand for any operator of that shape
 
-(`group.kurt` writes `infix compose 70 70`, `alias ∘ compose`, `var compose`; the word is the
-standard name, the symbol its alias.) Its rules:
+(`group.kurt` writes `notation _star_ 70 70`, `alias ⋆ star`, `var star` for its operation, and `arity iota 1`,
+`alias ι iota`, `var iota` for the inverse; the word is the standard name, the symbol its alias.) Its rules:
 
-1. **In a rule, an operator variable matches an operator by itself.** `$a ∘ $b` matches `x + y`
-   and `x mix y` and `a ∘ b`, through the unifier (`∘ := +`), not as a hole at a term (§8.1).
+1. **In a rule, an operator variable matches an operator by itself.** `$a ⋆ $b` matches `x + y`
+   and `x mix y` and `a ⋆ b`, through the unifier (`⋆ := +`), not as a hole at a term (§8.1).
    The properties of the operator it stands for (`flat`, `sym`) apply as usual.
 2. **An operator parameter is a place where a defined predicate takes an operator.** In the
-   definition it is written in round brackets, `def selfinverse($A, (∘), $e) ⇔ ...`, and at a
-   use, `selfinverse(R, (mix), e)`, `group(R, (+), 0, (-))`, or with its holes (§4.3),
-   `selfinverse(R, _mix_, e)`, `group(R, _+_, 0, -_)`. This is the only place where a bare
-   operator is allowed. `(- x)` is still `- x`.
-3. **A definition with an operator parameter is a schema.** `use selfinverse(R, (mix), e)` unfolds
+   definition it is written with its holes (§4.3), `def selfinverse($A, _⋆_, $e) ⇔ ...`, and so at
+   a use, `selfinverse(R, _mix_, e)`, `group(R, _+_, 0, -_)` (`(mix)`, `(+)` is an error). This is the only place where a bare operator is allowed.
+3. **A definition with an operator parameter is a schema.** `use selfinverse(R, _mix_, e)` unfolds
    into the first-order formula `e ∈ R ∧ ∀ a ∈ R (a mix a = e)` about the actual `mix`: no
    operator is ever a value, so the soundness argument stays first-order.
 4. **Everything else with an operator is refused.** An infix operator without brackets at an
-   argument is a parse error (`token + cannot start an expression`); a prefix function with an
+   argument is a parse error (``token `+` cannot start an expression``); a prefix function with an
    arity (`inv`) is a symbol with a meaning of its own, so it is accepted bare at an operator
-   parameter, `group(R, (+), 0, inv)`. `(mix) = (mix)` is a type error (an operator is no
-   object), and so is quantifying over it (`∀ ∘ (x ∘ x = x)`).
-5. **The `var` stays in its file.** Only the `infix ∘` is exported by `load`, not the `var`: a
-   file that loads `group.kurt` can use `∘` as an operation of its own (tutorial 24).
+   parameter, `group(R, _+_, 0, inv)` (or `inv_` with one argument; with more arguments, `g_` is an error that says
+to pass it by its name, `g`). `_mix_ = _mix_` is a type error (an operator is no
+   object), and so is quantifying over it (`∀ ⋆ (x ⋆ x = x)`).
+5. **The `var` stays in its file.** Only the `notation _⋆_` is exported by `load`, not the `var`: a
+   file that loads `group.kurt` can use `⋆` as an operation of its own (tutorial 24).
 6. **It replaces namespaces** (§11.2): "which `+`" is something you pass in, not something you look up.
 
 Example (`proofs/debug/operator-variable.kurt`):
 
     load propositional, equality, logic, set
-    infix ∘ 70 70
-    var ∘
-    arity selfinverse (_, _, _)
-    def selfinverse($A, (∘), $e) ⇔ $e ∈ $A ∧ ∀ $a ∈ $A ($a ∘ $a = $e)   "selfinverse"
+    notation _⋆_ 70 70
+    var ⋆
+    notation selfinverse(_,_,_)
+    def selfinverse($A, _⋆_, $e) ⇔ $e ∈ $A ∧ ∀ $a ∈ $A ($a ⋆ $a = $e)   "selfinverse"
 
-    infix mix 60 60                       ; a word as the operation of this file
+    notation _mix_ 60 60                       ; a word as the operation of this file
     const R, e, x
-    use selfinverse(R, (mix), e)
+    use selfinverse(R, _mix_, e)
     use x ∈ R
-    e ∈ R ∧ ∀ a ∈ R (a mix a = e)        ; "selfinverse" unfolded, with `∘ := mix`
+    e ∈ R ∧ ∀ a ∈ R (a mix a = e)        ; "selfinverse" unfolded, with `⋆ := mix`
     ∀ a ∈ R (a mix a = e)
     x mix x = e
 
 A **relation** is a parameter in the same way: `prop R 0`, `var R`, then `R(x, y)` (or `x R y`
-with `infix R 20 20`), e.g. `def reflexive((R), $A) ⇔ ∀ x ∈ $A (x R x)` and `reflexive((<=), A)`.
+with `notation _R_ 20 20`), e.g. `def reflexive(_R_, $A) ⇔ ∀ x ∈ $A (x R x)` and `reflexive(_<=_, A)`.
 
 ## 6. The theory: making and using claims
 
@@ -1913,19 +2022,23 @@ size of the theory their premises are searched in: a theory with many rules for 
 conclusion (or rules whose conclusion is a mere schema, like "equal-elim") makes every line
 that reaches them slower. The lessons and most proofs of this repository check in a second or
 two, the larger theories (natural.kurt, field.kurt) in several seconds; `scripts/bench.py`
-measures a set of representative files (before and after a change to the search;
-dev/dev-notes.md, "speed", has the history). A `.kurtc` file (§1) makes a file that is checked
+measures a set of representative files (before and after a change to the search). A `.kurtc` file (§1) makes a file that is checked
 again much faster, since each step first tries its stored certificate.
 
 One exception, for rewriting: a rewriting step (a chain `X = A` / `= B`, or a
 claim that changes one place of a recent fact) may use a rule with
 conditions, e.g. `$a ∈ K ⇒ 1 · $a = $a`, if the conditions are facts. Kurt
-then derives the instance (`1 · b = b`, with the fact `b ∈ K`) as a step of
-its own, shown as line `17a` before line 17, and rewrites with it. Both steps
-have their certificates, which the kernel checks.
+then derives the instance (`1 · b = b`, with the fact `b ∈ K` of line 12) as
+a step of its own (`17a`, not printed) and rewrites with it; the reason names
+the rule with the lines of its conditions, `by equal-elim(K7(12), 16)`. Both
+steps have their certificates, which the kernel checks (`cert 17` and the
+editors' hover show both). With `calc on`, an equation without conditions is
+used the same way where the line has the instance computed: `A(0, A(0, 1))` to
+`A(0, 2)` with `A(0, $n) = $n + 1` "A-zero" (the instance `A(0, 1) = 2`), `by
+equal-elim(A-zero, 16)`; a condition the calculator gives (`1 > 0`) isn't named.
 
 The first line of a chain, `L = R`, is rewritten like the later ones, as if
-`L = L` (equal-intro) were the line before it: `a ∘ e = a ∘ (inv(a) ∘ a)`
+`L = L` (equal-intro) were the line before it: `a ⋆ e = a ⋆ (inv(a) ⋆ a)`
 follows by "left-inverse" inside the term. And a line that changes up to four
 places at once, `x + y = 0 + 0` from `x = 0` and `y = 0`, is checked place by
 place: Kurt adds the lines in between as steps of their own (`17a`, `17b`,
@@ -1958,6 +2071,17 @@ comment of its own, the comment stays on the line, and the reason goes on the ne
 
        4  B                                         ; modus ponens
                                                     ; by 2(3)
+
+(A comment that ends with the line's reason, as `kurt --annotate` writes it, §1, shows the reason
+once.) With `kurt --all-lines`, an empty line and a line with only a comment are printed too, as
+written, with their numbers, so that the output reads like the file (by default they are not):
+
+       1  ; modus ponens
+       2
+       3  use A implies B                           ; without proof
+
+A file that is loaded prints nothing, and the events of `--json` and the editors are only the
+lines that are checked.
 
 Labelling (§6.2) isn't specific to `use`/`def` — it's the same mechanism
 for *every* statement, keyworded or not, since they're all parsed through
@@ -2011,7 +2135,31 @@ The same applies when characterizing an existing object or notation, or when the
 has conditions. `use` is the honest spelling: Kurt accepts the formula without proving existence,
 uniqueness, termination, consistency, or conservativity. Such defining axioms can add genuine
 mathematical strength and can make a theory inconsistent if they are wrong. Their necessary domain
-conditions therefore belong in the formula.
+conditions therefore belong in the formula. Kurt checks steps, not axioms: `use 2 = 3` is accepted
+also with `calc on`, the calculator then gives `¬(2 = 3)`, and `false` follows by "bottom-intro":
+
+    load number
+    calc on
+    use 2 = 3            ; without proof
+    ¬(2 = 3)             ; by calc
+    false                ; by bottom-intro(4, 3)
+
+`load propositional` and `use false` is as short. `kurt --foundation` names the `use` that a result rests
+on, and `--strict` rejects every `use` outside the theories.
+
+**An axiom to opt into.** A theory can name an axiom without assuming it: a `def` of a statement
+without parameters names it, and a file that wants it says `use` with that name. `set.kurt` does
+this for the axiom of choice:
+
+    def AC  ⇔  ∀ $F ((∀ $A ∈ $F ∃ $x ($x ∈ $A))  ⇒  ∃ $B ∃ $h ($h : $F → $B ∧ ∀ $A ∈ $F ($h($A) ∈ $A)))   "axiom-of-choice"
+
+A file that loads `set` gets the name `AC`, not the axiom. `use AC` assumes it, and a line that
+needs it unfolds the definition (`by axiom-of-choice(2)`, with `use AC` on line 2). Every result
+that rests on it lists `use AC` in its foundation (`kurt --foundation`), so a proof that uses choice
+says so, and `--strict` rejects `use AC` like every other `use`. The `def` itself is conservative: it
+adds a name, not a fact about sets. Write the bound variables of such a statement with names the
+theory gives no sort (`$h`, not `set.kurt`'s `$f`, which `set $f` makes a set): a binder ranges over
+the sort of its variable (§5), and a file that restates the axiom would otherwise get a different one.
 
 `use` adds `EXPR` to the theory as an **axiom** — accepted without proof.
 It is only allowed at the top level of a file, or inside a `sandbox` or
@@ -2033,16 +2181,16 @@ is shown on the `use` output line and on later references and error messages ins
 line number. When the axiom contains declared named variables, normal output also shows the
 stored schematic form in a `; schema:` comment. For example:
 
-    var x, y, ∘
-    infix ∘ 70 70
-    use x ∘ y = y ∘ x "comm"
+    var x, y, ⋆
+    notation _⋆_ 70 70
+    use x ⋆ y = y ⋆ x "comm"
     ; schema: $x $op $y = $y $op $x
 
 Statement variables use `%` names, term and function variables use `$` names, and a symbolic
 operator variable gets a readable name such as `$op`. These generated names are stable display
 names; they are not declarations and are not written into saved Kurt source. `format source`
 continues to show the input line exactly, without the generated annotation. Formula listings
-(`use` with no arguments, `theory`, and `list theory FILE`) repeat the annotation. The label also
+(`use` with no arguments and `theory`) repeat the annotation. The label also
 controls whether
 `EXPR` is *exported* when this file is `load`ed elsewhere — see §8.2 —
 unless it's marked `local`, in which case the label is still used for
@@ -2051,8 +2199,8 @@ and `def` follow the exact same rule: `def`'s label controls whether the
 symbol it introduces is (indirectly) exportable, and a proved theorem's
 `show` label carries forward to the final proved formula.
 
-**Names of rules in the theories** (a convention, kept by new rules; older ones keep theirs, since a rename touches every proof that cites them):
-`OPERATOR-PROPERTY` for a law of an operator (`add-identity`, `mul-commutative`), `-refl`, `-sym`, `-trans` for a relation,
+**Names of rules in the theories** (a convention; some rules keep other names, since a rename touches every proof that cites them):
+`OPERATOR-PROPERTY` for a law of an operator (`add-identity`, `times-commutative`), `-refl`, `-sym`, `-trans` for a relation,
 `-intro` and `-elim` for the rules of a connective, quantifier or structure (`and-intro`, `exists-elim`, `group-inverse-in`); words
 joined by hyphens, in lower case, the theory's own prefix only where two theories have the same law (`complex-`).
 
@@ -2101,7 +2249,7 @@ mathematical assumption. Both `use` and `def`, called with no
 arguments, print everything `use`d/`def`ined so far.
 
 **`def` inside a block.** A `def` may also be written inside a `proof`, `assume`, `case`, `let` or
-`pick` (since 2026-10-27; also with `--strict`, it is conservative by its form). There it is local
+`pick` (also with `--strict`, it is conservative by its form). There it is local
 to the block: the new symbol is a constant of the block, and the symbol and its defining fact are
 gone when the block closes. The right side may mention the block's own constants -- a name for a
 term about the `let` constant or the `pick` witness (with `calc on`, proofs/debug/def-in-a-block.kurt):
@@ -2140,7 +2288,7 @@ Each use of the symbol is read as the right side, with the arguments for the
 variables, so it is in no stored term: `x > 0` *is* `0 < x`, a rule written
 with `<` applies to a line written with `>`, and nothing is to be switched.
 Kurt prints the stored term (`0 < x`). The checks are those of `def`: the left
-side is a new symbol (used nowhere yet; its syntax, `infix >`, may be declared
+side is a new symbol (used nowhere yet; its syntax, `notation _>_`, may be declared
 before), alone or applied to distinct variables; the right side has only these
 variables, not the symbol itself, and no binder (an argument could be captured
 by it -- use `def` there). `=` for a term, `iff` for a formula. A parameter may
@@ -2151,14 +2299,14 @@ the inline definitions; they are exported with `load`.
 **Why not every `def` is an `inline`.** `inline` is for notation: the same
 thing written differently -- a converse relation (`>`, `⊃`, `child`), a negation
 (`≠`, `∉`), a short abbreviation of a term. A `def` gives a concept a name that
-one reasons with: `subspace(U)`, `even n`, `group(G, (∘), e, inv)`, `orthogonal(x, y)`.
+one reasons with: `subspace(U)`, `even n`, `group(G, _⋆_, e, ι_)`, `orthogonal(x, y)`.
 Inlined, such a name would disappear from every line and from Kurt's output
 (which prints the stored term), the formulas would grow, the search would get
 slower (more places where rules fit), and the step "by definition", which a
 reader of a proof wants to see, would be gone. Most definitions also contain a
 binder (`even n ⇔ ∃ k ...`), which `inline` refuses. So: `def` for what has a
 name of its own in mathematics and theorems about it, `inline` for another way
-to write the same thing (keywords/47-inline.kurt).
+to write the same thing (keywords/48-inline.kurt).
 
 ### 6.3 `todo`
 
@@ -2311,7 +2459,7 @@ could remove):
 
 **Where the hole of `sub` may be.** A rule like "equal-elim", `($a = $b) ∧ (sub $x $a %A) ⇒
 (sub $x $b %A)`, rewrites a formula by cutting a hole `$x` into it. The hole is a part of the
-formula that is a term or a statement, never an operator on its own. An operator is no object
+formula that is a term or a statement, never an operator on its own. An operator is not an object
 (§5.3), so no equation names one: `use f = g` for two function symbols (`arity f 1, g 1`) is a type
 error, and an equation of their values rewrites `f a`, the hole being the term `f a`:
 
@@ -2337,8 +2485,8 @@ required is a type error -- also an equivalence of two predicates:
                                 ; an operator without its arguments -- apply it to its 1 argument, e.g. `P a`
 
 State it for the arguments instead: `use ∀ x (P x ⇔ Q x)` (with `load logic`), and `P a` gives `Q a`.
-A binder (`∀`, `∃`) is no hole either. An operator variable (`var ∘` with `infix ∘`) is a
-different thing: it matches an operator by itself, through the unifier (`∘ := +`), not as a hole.
+A binder (`∀`, `∃`) is no hole either. An operator variable (`var ⋆` with `notation _⋆_`) is a
+different thing: it matches an operator by itself, through the unifier (`⋆ := +`), not as a hole.
 
 The quantifiers are declared in `logic.kurt`, which gives them their roles
 (`builtin forall universal, exists existential`, §10): the engine strips,
@@ -2378,7 +2526,8 @@ Kurt's own `propositional.kurt`, and a file `propositional.kurt` found earlier o
 path is an error (rename it) — `def`, and the checks built on the packaged
 theories, rely on their exact content. (A name with a directory, `load
 ./propositional` or `load lib/propositional`, is your own file, as written — not trusted, so
-under `--strict` it may not `use` anything.)
+under `--strict` it may not `use` anything.) A text checked through the library (`check_text`, the
+playground's editor) that is a theory of Kurt word for word is trusted as that theory, under any name.
 
 The symbols declared by a *trusted* theory file — one that comes with Kurt,
 or one found via `-p DIR` — are **frozen**: no other file can declare them
@@ -2417,14 +2566,30 @@ both sides -- a `def` is only conservative for a new symbol, so
 A fact that two loaded files both pass on (from a file both of them load)
 is added once.
 
+**A `load` can make the file's own axioms contradict.** A loaded theory adds facts about symbols the
+file may already use, and they hold for the file's earlier lines too: after `use false` and then
+`load propositional`, the file's `false` is propositional.kurt's, so its "bottom-elim" proves any
+statement from line 1. This is the same as loading first. The checks above only make sure that a
+symbol means the same on both sides, not that the file's axioms and the theory's agree: the axioms
+of a file are its own responsibility (`kurt --foundation` lists them).
+
 **A symbol is declared by one file only.** The declarations of a symbol --
-`infix`, `prefix`, `postfix`, `arity`, `brackets`, `binder`, `flat`, `sym` --
+`notation`, `arity`, `binder`, `flat`, `sym` --
 come from the one file that declares it; Kurt remembers which (it travels
 with the exports). If two different files declare the same symbol, they
-can't be loaded together, in either order, directly or through other files:
+can't be loaded together, in either order, directly or through other files.
+An operator is declared by its shape (§4.3): a file declares `_-_` or `-_`,
+`_:_` or `_:_→_`, not the token `-` or `:`. So two files may share a token by
+different shapes: lambda.kurt's `M : A` (`_:_`) and set.kurt's `f : A → B`
+(`_:_→_`) are loaded together. After `:`, the argument is read with the power
+of `_:_`; if `→` follows, the term is `f : A → B`, else `M : A`. Shapes that
+can't be read in one way are refused when they meet: a different power before
+the same first token, a shape that ends where another one goes on with an
+argument (`_!` and `_!_`), a fixed token inside one shape that is an operator
+of its own in another.
 
     EvalError: `+` is declared in `number.kurt` and in `field.kurt` -- a symbol
-    is declared by one file only, so these two can't be loaded together
+    is declared by one file only, so these two can't be loaded together (see doc/kurt-ref.md `load`)
 
 The reason: a theory's laws hold for everything written with its operators.
 number.kurt says `$a * $b = $b * $a` for every `$a`, `$b`; a theory of
@@ -2435,7 +2600,7 @@ matrices that declares its own `·` or `+` must not get those laws. So:
 - linear algebra: a structure that declares its own operators, like
   `field.kurt`, `vectorspace.kurt` (and `proofs/mafi1/matrices.kurt`) -- not
   together with number.kurt;
-- `group.kurt` takes its operation as an argument (`group(G, (∘), e, inv)`),
+- `group.kurt` takes its operation as an argument (`group(G, _⋆_, e, ι_)`),
   so it goes with either.
 
 **A theory loads what it uses.** A file gets the symbols of the files that
@@ -2453,7 +2618,7 @@ it). For a proof, this isn't noted -- `load number` and then `=` is fine --
 but `kurt --deps` lists such symbols for any file (§1).
 
 The same file reached twice (two files both load number.kurt) is one
-declaration, not two. (number.kurt used to be called `arith.kurt`.) In one run of Kurt, a file is checked once and its exports
+declaration, not two. In one run of Kurt, a file is checked once and its exports
 are reused, as long as neither it nor a file it loads changed; only the
 file you check itself is always checked again (it prints its steps).
 
@@ -2465,21 +2630,21 @@ declaring their own prerequisites via their own `load` lines:
 | `propositional.kurt` | `or`, `not`, `iff`, `invimplies`, `false`; aliases `⊤`, `⇒`, `∧`, `∨`, `¬`; and-elim, or-intro/elim, iff-intro, iff-elim-forward/backward, not-intro/elim, bottom-intro/elim | (none — builds on the hard-coded core) |
 | `equality.kurt` | `=`, `≠` (`a ≠ b` is read as `¬(a = b)`, `inline`); equal-intro/elim | `propositional` |
 | `logic.kurt` | aliases `∀`/`∃`; forall-elim, exists-intro, the rules for quantifiers with a condition (§4.4), and rewriting under a quantifier ("forall-iff", "exists-iff": from `∀ x (A ⇔ B)`, `(∀ x A) ⇔ (∀ x B)`); the quantifiers `forall`/`exists` themselves, with their roles (§8.1); unique existence `∃! x P(x)` (`existsunique`, below) | `propositional`, `equality` |
-| `set.kurt` | the sorts of the objects (§5.2): `sort set real` (every number is a set; an object of no sort is any object); Zermelo-Fraenkel-style (the words of its symbols: §4.7): `in`/`∈`, `⊂` (`A ⊃ B` read as `B ⊂ A`, `x ∉ A` as `¬(x ∈ A)`: `inline`), `∪`, `∩`, separation `{ x ∈ A \| ... }` (no unrestricted `{ x \| ... }`, which would allow Russell's paradox; "separation-in": an element of a part of `A` is in `A`), sets by their elements `{a, b}` ("singleton", and generated rules, §10), `∅` (also `{}`), `Pow`, ordered pairs and tuples (`(a, b)`, "pair-eq", `fst`, `snd`), Cartesian products `A × B`, mappings as sets of pairs (`f ∈ (A → B)`: `f ⊂ A × B` with one pair `(a, f a)` for each `a ∈ A`), "apply", "apply-in", "function-extensionality" | `propositional`, `equality`, `logic` |
+| `set.kurt` | the sorts of the objects (§5.2): `sort set real` (every number is a set; an object of no sort is any object); Zermelo-Fraenkel-style (the words of its symbols: §4.7): `in`/`∈`, `⊂` (`A ⊃ B` read as `B ⊂ A`, `x ∉ A` as `¬(x ∈ A)`: `inline`), `∪`, `∩`, the difference `A ∖ B` ("in-setminus"), separation `{ x ∈ A \| ... }` (no rule for an unrestricted `{ x \| ... }`, which would allow Russell's paradox; "separation-in": an element of a part of `A` is in `A`), sets by their elements `{a, b}` ("singleton", and generated rules, §10), `∅` (also `{}`), `Pow`, ordered pairs and tuples (`(a, b)`, "pair-eq", `fst`, `snd`), Cartesian products `A × B`, mappings as sets of pairs (`f : A → B`, read as `f ∈ map A B`: `f ⊂ A × B` with one pair `(a, f a)` for each `a ∈ A`; `:` and `→` only in this shape, §4.3), "apply", "apply-in", "function-extensionality", the composition `g ∘ f` of any two sets of pairs (`compose`, "in-compose", "compose-pairs": axioms, theorems in Lean; "compose-mapping", "compose-apply") | `propositional`, `equality`, `logic` |
 | `number.kurt` | arithmetic (`^`: "pow-two" `$a ^ 2 = $a * $a` for every base, the other exponent laws for a positive one); the order (`<`, `<=`; `>`, `>=` are read as them, `inline`); its symbols are numbers (`default real`); theorems proved from its rules: "squares-non-negative" (`x * x >= 0`), the binomial formulas "binomial-plus" (`(a + b) ^ 2 = a ^ 2 + 2 * a * b + b ^ 2`), "binomial-minus", "binomial-product" (`(a + b) * (a - b) = a ^ 2 - b ^ 2`), and "two-times" (`2 * x = x + x`); the sets of numbers `Real` (`ℝ`, with "ext-real": two sets of numbers with the same numbers are equal), `Int` (`ℤ`) and `Rat` (`ℚ`), closed under the operations | `equality`, `logic`, `set` |
 | `natural.kurt` | natural numbers (`set Nat`, `ℕ`), induction (for a variable that is a number: `default real`); `0 <= n`, the predecessor, no number between n and n + 1, the well-ordering principle (proven from induction); `Nat ⊂ Real`, an integer is a natural number or the negative of one, a positive integer is a natural number, the rational numbers as fractions m / n ("rat-def", "rat-pos", "frac-cancel") | `set`, `number`, `logic` |
-| `divisibility.kurt` | `even` and `odd` (every natural number is one of them, none both), the divisibility `∣` (`\mid`), `coprime`; "lowest-terms": a positive rational is m / n with coprime natural numbers m, n (proven from the well-ordering) | `natural` |
+| `divisibility.kurt` | `even` and `odd` (every natural number is one of them, none both), the divisibility `a divides b`, `coprime`; "lowest-terms": a positive rational is m / n with coprime natural numbers m, n (proven from the well-ordering) | `natural` |
 | `interval.kurt` | the numbers between two numbers, `Icc a b` (`a ≤ x ≤ b`), `Ico a b`, `Ioc a b`, `Ioo a b` (Mathlib's names; each a subset of `Real`), and the progressions `{a, ..., c}`, `{a, b, ...}` ("range", "progression", ...) | `natural` |
 | `complex.kurt` | complex numbers: the sort `complex` (`real ⊂ complex ⊂ set`), `+ - * / ^` overloaded on `real` and `complex` (§5.2: the least sort of a term; `<` stays on `real`; `^` with the laws for a natural-number exponent, "complex-pow-succ"), the unit `i` (`builtin i imaginary`: `calc on` computes exactly with Gaussian rationals, `i * i` is `-1`, `(1 + i) ^ 2` is `2 * i`), the set `Complex` (`ℂ`, `\C`), the laws of a field for every complex number ("complex-distrib-add", ...), `re`, `im`, `conj`, the modulus `cabs` (not `abs`: a result of another sort than the argument is stage 2 of overloading) with their laws; `kurt --lean` with Mathlib's `ℂ`, every rule proved there | `number`, `natural` |
-| `group.kurt` | groups: `group(G, (∘), e, inv)` defined by `closed`, `associative`, `identity`, `inverse`; rules for single steps ("group-associative", "group-right-inverse", ...); theorems: the identity and the inverse are unique, `inv (inv a) = a`. Also `abelian(G, (∘))` and `abeliangroup(G, (∘), e, inv)` (`group` and `abelian` together), with "abeliangroup-commute". `∘` is an operator variable, so it all holds for any group, e.g. `group(R, (+), 0, (-))` | `set` |
-| `finite.kurt` | finite sets: `injective`, `surjective`, `bijection(f, A, B)` (set.kurt's mappings), their composition `comp(g, f, A, C)`, the difference `A ∖ B`, the numbers below n `below(n)` = {0, ..., n - 1}, `hassize(A, n)` (A has n elements: a bijection from `below(n)` onto A) and `finite(A)`; theorems: ∅ has 0 elements, `{a}` 1, adding a new element adds one, removing one removes one, the number is unique, a bijection keeps it, disjoint unions add up (and differences), a subset has at most as many, subsets, unions and bijective images of finite sets are finite. No `card` (a `def` needs a term, and Kurt has no description operator); one axiom, "nat-number" (an element of `Nat` is a number) | `set`, `natural`, `interval` |
+| `group.kurt` | groups: `group(G, _⋆_, e, ι_)` defined by `closed`, `associative`, `identity`, `inverse`; rules for single steps ("group-associative", "group-right-inverse", ...); theorems: the identity and the inverse are unique, `ι (ι a) = a`. Also `abelian(G, _⋆_)` and `abeliangroup(G, _⋆_, e, ι_)` (`group` and `abelian` together), with "abeliangroup-commute". `⋆` (`star`) and `ι` (`iota`) are operator variables, so it all holds for any group, e.g. `group(R, _+_, 0, -_)` | `set` |
+| `finite.kurt` | finite sets: `injective`, `surjective`, `bijection(f, A, B)` (set.kurt's mappings), their composition set.kurt's `g ∘ f`, the numbers below n `below(n)` = {0, ..., n - 1}, `hassize(A, n)` (A has n elements: a bijection from `below(n)` onto A) and `finite(A)`; theorems: ∅ has 0 elements, `{a}` 1, adding a new element adds one, removing one removes one, the number is unique, a bijection keeps it, disjoint unions add up (and differences), a subset has at most as many, subsets, unions and bijective images of finite sets are finite. No `card` (a `def` needs a term, and Kurt has no description operator); one axiom, "nat-number" (an element of `Nat` is a number) | `set`, `natural`, `interval` |
 | `field.kurt` | a field `K` with `+`, `·`, `-`, `inv`, `0`, `1` (`+` flat and sym, `·` flat): every axiom for the elements of `K` (`$a ∈ K`), the (K1)-(K9) of the mafi1 lecture with English names ("plus-commutative", "distributive", ...); theorems: the identities and inverses are unique, `0 · λ = 0`, no zero divisors, `x² = 1` only for `±1`; subtraction `λ - μ` with "minus-def", "minus-minus", "minus-of-plus", "minus-of-minus"; "zero-plus", "times-one", "minus-distributive" (`λa − μa = (λ − μ)a`), "difference-nonzero" (`a ≠ b ⇒ a − b ≠ 0`), "product-one-nonzero" (`a · b = 1 ⇒ a ≠ 0`). Its own `+`: not together with number.kurt | `set` |
 | `vectorspace.kurt` | vector spaces over `K`: `vectorspace($V)`, the (V1)-(V8) for the elements of `$V`; `+`, `·`, `-`, `0` shared with the scalars; theorems: the zero vector and the inverse are unique, `0 · x = 0`, `(-1) · x = - x` | `field` |
 | `matrix.kurt` | vectors and matrices as literals (`[1, 2]`, `[[1, 2], [3, 4]]`, one row per line), computed exactly with `calc on`: `+`, `-`, `·`, `transpose`, `det`, `=`, `≠` (and `/` of numbers). Its own `+`: not together with number.kurt | `equality` |
 | `analysis.kurt` | subtraction for ε/2 arguments ("sub-def": `a - b = a + (-b)`, "sub-split", "sub-add", "sub-mul", "sub-zero", "double", "halves", "le-mul-nonneg"), `abs`, finite sums `sum i (a, b) T`, `max`/`min` and `sup`/`inf` of `T` over the `v` with a condition, `argmax`/`argmin` over a set (*some* place of the maximum, `argmax $v ∈ A T`), limits `lim v a T` (also with a condition, `lim $v > 0 0 T`) by ε and δ; only introduction rules, since these functions give a value also where the maximum, supremum, or limit doesn't exist; `tends v a L T` ("T tends to L for v → a": the limit exists), "tends-def", "tends-lim", "tends-unique" and the limit laws ("tends-add", "tends-mul", ...) | `natural` |
 | `continuity.kurt` | only the definitions of `cont x a T`, `diff x a T`, `deriv x a T` by ε and δ ("cont-def", "diff-def", "deriv-intro"), which derivative.kurt loads -- without the rules, a proof goes through ε and δ; "cont-tends": continuity by `tends` | `analysis` |
-| `sequences.kurt` | sequences and series: `converges n L T` (by ε and N), its value `seqlim n T`, "converges-unique", the limit laws, "archimedes"; `series i a T` (the limit of the partial sums, "series-def", "series-intro"), the geometric series ("geometric") | `analysis` |
-| `derivative.kurt` | continuity `cont x a T`, differentiability `diff x a T` and the derivative `deriv x a T` (of `T` in `x` at `a`), defined by ε and δ ("cont-def", "diff-def", "deriv-intro"); the rules of differentiation (constant, `x`, sum, difference, constant factor, product, quotient, natural powers, chain rule), each with the differentiability it needs; differentiable implies continuous; Fermat ("deriv-max", "deriv-min"), the mean value theorem | `continuity` |
+| `sequences.kurt` | sequences and series: `converges n L T` (by ε and N), its value `lim n ∈ Nat ∞ T` (analysis.kurt's `lim`, its point widened to `ereal`; "converges-lim"), "converges-unique", the limit laws, "archimedes"; `series i a T` (the limit of the partial sums, "series-def", "series-intro"), the geometric series ("geometric"); the limits ∞ and -∞ (sort `ereal`, the set `EReal`, ℝ̄): `converges n ∞ T` ("converges-infinity", "converges-minus-infinity"), "infinity-no-limit", ∞ and -∞ are no numbers ("infinity-not-real") | `analysis` |
+| `derivative.kurt` | continuity `cont x a T`, differentiability `diff x a T` and the derivative `deriv x a T` (of `T` in `x` at `a`), defined by ε and δ in continuity.kurt ("cont-def", "diff-def", "deriv-intro"); the rules of differentiation (constant, `x`, sum, difference, constant factor, product, quotient, natural powers, chain rule), each with the differentiability it needs; differentiable implies continuous; Fermat ("deriv-max", "deriv-min"), the mean value theorem | `continuity` |
 | `integral.kurt` | the Riemann integral `integral x (a, b) T` and `integrable x (a, b) T`: its value as the limit of Riemann sums (for an integrable `T`), continuous functions are integrable; linearity, constants, splitting the interval, `(b, a)`, monotonicity; the fundamental theorem of calculus, both parts ("ftc-diff", "ftc-deriv", "ftc") | `derivative` |
 | `modal.kurt` | classical normal modal logic T: formulas are terms built with `→`, `⇔`, `∧`, `∨`, `¬`, `□`, `◇`, `⊥`; `⊢ A` says that A is a theorem, `empty ⊢ A` the same with an empty list of assumptions; the propositional rules for theorems, K, T, duality, distribution, modus ponens, and necessitation | (none) |
 | `lambda.kurt` | simply typed lambda calculus: complete syntax-directed typing for a de Bruijn representation, readable named binders `λ`, compatible beta reduction `↦`, and call-by-value evaluation `⇝` | (none) |
@@ -2492,7 +2657,8 @@ ordinary Kurt schema `(⊢ $A) implies (⊢ □$A)`, while object modus ponens h
 `⊢ $A` and `⊢ ($A → $B)`. The turnstile is declared both prefix and infix: prefix `⊢ A` means
 theoremhood, binary `G ⊢ A` means derivability from a represented context, and two explicit rules
 identify prefix theoremhood with `empty ⊢ A`. `proofs/logic-encodings/` contains a small sequent
-calculus and an ordered-resource experiment without exchange, weakening, or contraction.
+calculus, an ordered-resource experiment without exchange, weakening, or contraction, simple type
+theory (`hol.kurt`) and second-order logic (`second-order-leibniz.kurt`).
 
 `modal.kurt` declares the optional sort `formula` for the formulas of modal logic, so a modal
 formula can't be written as a claim by itself (`use □P → P` is an error) -- a claim is `⊢ A`,
@@ -2501,17 +2667,15 @@ cannot be loaded together with `propositional.kurt` ("`¬` is declared in `modal
 `propositional.kurt`") or any theory that loads it, nor with `lambda.kurt` (both declare `⊢`),
 without future namespaces.
 
-The former shallow theory with the same filename could not express sound necessitation because
-its formulas were Kurt statements: `%A implies □%A` also applied below an assumption. It was
-replaced. Moving the pretty aliases out of the minimal core lets the current `modal.kurt` own the
-paper symbols `∧`, `∨`, and `¬` as formula constructors without changing their role in
-`propositional.kurt`.
+Necessitation is sound because a modal formula is a term: as a schema over statements,
+`%A implies □%A` would also apply below an assumption. The core declares no aliases (§8.1), so
+`modal.kurt` can own the symbols `∧`, `∨`, and `¬` as formula constructors.
 
 `lambda.kurt` is another deep embedding. Its `type`, `term`, `index`, `ctx`, and `typing` sorts reject
 malformed typing judgments before proof search. De Bruijn terms `at zero`, `at (succ zero)`, and
 `abs A M` give complete variable, weakening, abstraction, and application rules using explicit
-contexts. Those judgments have the conventional surface `Γ ⊢ M : A`; the older prefix form
-`has Γ M A` remains available for compatibility. The theory also provides readable named terms:
+contexts. Those judgments have the conventional surface `Γ ⊢ M : A`; the prefix form
+`has Γ M A` has the same rules. The theory also provides readable named terms:
 `λ` is a real Kurt binder, so
 alpha-equivalent terms match, and its `beta` rule uses `sub` for capture-avoiding substitution.
 Compatible application rules give weak beta reduction `↦`; `⇝` is a deterministic left-to-right
@@ -2522,6 +2686,8 @@ the current first-order theory does not supply automatically.
 Pure Kurt currently expresses several sound named typing conveniences rather than the full named
 hypothetical-context abstraction rule; the de Bruijn representation supplies the general rule
 without extending the language. See `tutorial/27-type-and-reduce-lambda-terms.kurt`.
+lambda.kurt is loaded together with set.kurt: its `M : A` is the shape `_:_`, set.kurt's `f : A → B`
+the shape `_:_→_` (above). It is not loaded with modal.kurt: both declare `⊢`.
 
 `load` with no arguments lists every file loaded so far, level by level.
 
@@ -2533,7 +2699,7 @@ Not everything a loaded file declares becomes visible to whoever loads it. In sh
 |---|---|
 | its facts (`use`, `def`, proved theorems) that carry a label not marked `local` | a fact without a label, or labelled `local` |
 | the symbols those facts mention, with everything known about each: fixity, arity and shape, `prop` places, sorts, `binder`, `flat`, `sym`, `alias`, `tex`, `lean` | a symbol that only local facts mention and the file doesn't declare at its top level (its name is free again for the loader) |
-| the symbols the file declares at its top level without `local` (`const`, `prop`, `infix`, `prefix`, `postfix`, `brackets`, `arity`, `binder`, `flat`, `sym`, `alias`, `chain`, a sort's signature): its vocabulary | a declaration with `local` at its end (`const helper local`), a declaration inside a block |
+| the symbols the file declares at its top level without `local` (`const`, `prop`, `notation`, `arity`, `binder`, `flat`, `sym`, `alias`, `chain`, a sort's signature): its vocabulary | a declaration with `local` at its end (`const helper local`), a declaration inside a block |
 | the symbols bound to the calculator (`builtin`), `inline`, `tex` and `lean` symbols | `var` (a loaded `var n` never makes the loader's `n` a variable; the exported schemas arrive with internal variables) |
 | its sorts, subsorts and the sorts of the elements of its sets; its chains whose relations are all exported; its open `todo`s | the constants Kurt added at a first use (`; added constant`), `calc on`, `default` |
 | | a `def` written inside a block (§6.2): it is local to the block |
@@ -2560,7 +2726,7 @@ and isn't declared at the top level (or only with `local`) is invisible
 from outside, freeing up its name for something else entirely unrelated in
 whatever file loads this one; a symbol that an exported fact needs but that
 is declared `local` is an error (drop the `local`, or mark the fact `local`
-too). (Before 0.9, a declaration alone exported nothing.) A symbol bound to the calculator (`builtin + add`, §10) is exported too, even
+too). (Before 0.9, a declaration alone exported nothing.) A symbol bound to the calculator (`builtin _+_ add`, §10) is exported too, even
 without a fact that mentions it: the binding is an axiom about it (`1 + 1 =
 2`, ...) -- e.g. matrix.kurt's literals `[ ]`, `det`, `transpose`. An
 alias (`alias`) travels automatically with whatever symbol it names, since
@@ -2581,7 +2747,7 @@ the loading file. Therefore a labelled exported formula remains schematic:
 `var p, q` followed by `use p and q "pq"` can match `A and B` after `load`, even if the loading
 file uses the printed names `p` and `q` as constants. This also applies to variables in function,
 infix, prefix and postfix operator position. Parser-facing declarations such as `arity f 1` and
-`infix ∘ 70 70` still travel so the notation remains writable, but the variable role does not.
+`notation _⋆_ 70 70` still travel so the notation remains writable, but the variable role does not.
 The original expression is retained for source and normal display; generated internal names
 never become part of Kurt source. Normal output makes this conversion visible beside the
 original `use` as `; schema: ...` (§6.2), using stable `$`/`%` names instead of the internal fresh
@@ -2627,8 +2793,8 @@ new **level** onto the knowledge base. `summary` prints where the proof is:
 the open blocks with what opened them (`; open: case A`), the claims of open
 `show`s still to prove, the latest facts, and what could come next -- the same
 view that `breakpoint` and `kurt -i` show after stopping (§10), and that the
-playground and the editors use. `list` has a different job: it inspects declarations and facts
-retained from loaded theories. A
+playground and the editors use. `syntax` and `theory` have a different job: they inspect declarations and facts
+(§4.8, §4.9). A
 block's own `const`/`var` declarations and any axioms `use`d inside it
 disappear again once the block closes; only the formula the block's
 closing produces survives, on the *parent* level.
@@ -2687,8 +2853,7 @@ derivable/`use`d, and every branch must have the same goal. Forgetting a branch,
 fact, or the final explicit claim is the most common way a `case` proof silently doesn't finish — it fails with an
 ordinary "can not derive" on that final line, not a `case`-specific error.
 
-The running time of `case` (measured with `scripts/bench_case.py`, 2026-10-09, see
-dev/lab-notes.md): the final `case-elim` step itself is cheap and grows about
+The running time of `case` (measured with `scripts/bench_case.py`): the final `case-elim` step itself is cheap and grows about
 quadratically with the number n of alternatives -- about 50 ms for n = 128 -- and it is always
 `case-elim`, never a combination the general search finds. The blocks are ordinary lines,
 though: if every block derives the goal with one of n rules that all have the goal as their
@@ -2729,7 +2894,8 @@ Requires some already-known formula `exists $x P` in the theory such that
 substituting the new `SYMBOL` for `$x` in `P` gives exactly `FACT` -- or one
 that follows in one step, which Kurt then shows as a derived line `13a` before
 the `pick` (e.g. from `P(c)` and a rule `P($x) ⇒ ∃ y (Q y)`, `pick b with Q(b)`
-derives `∃ b (Q b)` first). If found, it opens a block with `SYMBOL` as a new constant and `FACT` as a local
+derives `∃ b (Q b)` first). The reason of the `pick` line names the fact it picks from
+(``... new constant `b`, by 13a``), and the closing line cites it (`exists-elim(13a)`). If found, it opens a block with `SYMBOL` as a new constant and `FACT` as a local
 axiom. Closing the block derives "exists-elim": the last formula proven
 inside must not mention `SYMBOL` (checked, and also not mention any other
 constant introduced on the block's own level) — with that check passed, it
@@ -2823,7 +2989,7 @@ in `kurt.py`.) If something inside the block
 raises exactly that kind, the whole block (including anything it did) is
 discarded and checking simply continues with the next statement, the same
 way `break` discards a `sandbox`. If the block closes normally with nothing
-having raised, *that itself* is now the failure
+having raised, *that itself* is the failure
 (`` ExpectationError: this `expect "KIND"` block finished without raising a `KIND` ``); if something
 raises but of the *wrong* kind, that's also a failure, reported with both
 kinds shown.
@@ -2831,8 +2997,7 @@ kinds shown.
 This exists so a proof file (or a lesson, see `keywords/16-expect.kurt`) can
 demonstrate a mistake and have Kurt itself confirm it still fails the
 expected way, rather than relying on a comment nobody re-checks, or on a
-separate test harness matching exact (and therefore fragile — see
-`dev/todo-claude.md`, in git history) error text.
+separate test harness matching exact (and therefore fragile) error text.
 
 The expected error may come from anywhere inside the block: from a
 statement directly inside it, from inside a nested block (`assume`,
@@ -2853,7 +3018,8 @@ without a proof, `break` at its top level, ...) is checked by `expect` around a 
 
     format sexpr | normal | source     ; stored tree, readable normal form, or source spelling
     hint on | off                  ; in the shell: before each prompt, what could come next
-    calc on | off       ; a step may follow by computing with numbers (the symbols bound with `builtin`)
+    calc on             ; from here to the end of the file, a step may follow by computing with numbers
+                        ; (the symbols bound with `builtin`) -- once, at the top level, see below
 
 Each, called with no argument, reports its current setting instead of
 changing it (`format` also names the other options).
@@ -2866,19 +3032,20 @@ should use structured API/LSP data when they need positions rather than parsing 
 
 **What `calc` computes** is said by the theories: they bind their symbols to
 Kurt's built-in calculator, whose operations are `add`, `subtract`, `negate`,
-`multiply`, `divide`, `power` and the comparisons `eq`, `ne`, `lt`, `le`, `gt`,
+`multiply`, `divide`, `power` (and `transpose`, `determinant` for matrices, below) and the comparisons `eq`, `ne`, `lt`, `le`, `gt`,
 `ge`. number.kurt does
 
-    builtin + add, - subtract, - negate, * multiply, / divide, ^ power
-    builtin = eq, < lt, <= le
+    builtin _+_ add, _-_ subtract, -_ negate, _*_ multiply, _/_ divide, _^_ power
+    builtin _=_ eq, _<_ lt, _<=_ le
 
 (`>`, `>=` and `≠` are read as `<`, `<=` and `¬(… = …)`, `inline` §6.2; the
 negation of a computed comparison holds by calc, `¬(2 = 3)`)
 
-and a symbol that isn't bound is never computed. Sets of numbers, too: the
+and a symbol that isn't bound is never computed. The calculator checks steps, not axioms: it
+does not refuse `use 2 = 3`, it contradicts it (§6.2). Sets of numbers, too: the
 calculator knows `naturals`, `integers` and `rationals`, natural.kurt does
 `builtin Nat naturals` (number.kurt likewise for `Int` and
-`Rat`), and set.kurt `builtin in element`; then `calc on` proves `3 ∈ Nat` and
+`Rat`), and set.kurt `builtin _in_ element`; then `calc on` proves `3 ∈ Nat` and
 `-3 ∈ Int`, but not `-3 ∈ Nat`. complex.kurt binds `i` to `imaginary`: an expression of numbers, `i` and the operations is
 computed exactly with rational real and imaginary parts, `calc on` proves `(1 + 2 * i) * (3 - i) = 5 + 5 * i`, `i * i = -1`, `(1 + i) ^ 2 = 2 * i` (a power with a natural-number exponent up to 64) and `i ≠ 0`.
 
@@ -2889,21 +3056,21 @@ theories assign:
 
 | role | in | what the engine does with it |
 |---|---|---|
-| `equivalence` | propositional.kurt: `builtin iff equivalence` | a fact `A iff B` is used as `A implies B` and as `B implies A`; `def` may define with it |
-| `disjunction` | propositional.kurt: `builtin or disjunction` | `case` blocks for the alternatives of a fact `A or B or ...` close by "case-elim" (with propositional's "or-elim") |
-| `negation`, `falsum` | propositional.kurt: `builtin not negation, false falsum` | an `assume A` block whose last line is `false` also gives `not A` ("not-intro") |
-| `equality` | equality.kurt: `builtin = equality` | `def` may define with it |
+| `equivalence` | propositional.kurt: `builtin _iff_ equivalence` | a fact `A iff B` is used as `A implies B` and as `B implies A`; `def` may define with it |
+| `disjunction` | propositional.kurt: `builtin _or_ disjunction` | `case` blocks for the alternatives of a fact `A or B or ...` close by "case-elim" (with propositional's "or-elim") |
+| `negation`, `falsum` | propositional.kurt: `builtin not_ negation, false falsum` | an `assume A` block whose last line is `false` also gives `not A` ("not-intro") |
+| `equality` | equality.kurt: `builtin _=_ equality` | `def` may define with it |
 | `universal`, `existential` | logic.kurt: `builtin forall universal, exists existential` | the outer `∀`s of a fact are stripped (its variables stand for anything), `let` closes with the universal ("forall-intro"), `pick` opens from the existential ("exists-elim"); they need a binder with two arguments |
-| `setbrackets`, `setbuilder`, `emptyset` | set.kurt: `builtin { } setbrackets, \| setbuilder`, `builtin emptyset emptyset` (`∅`) | sets by their elements and by a property: see below |
+| `setbrackets`, `setbuilder`, `emptyset` | set.kurt: `builtin { } setbrackets, _\|_ setbuilder`, `builtin emptyset emptyset` (`∅`) | sets by their elements and by a property: see below |
 
-A role needs the matching `prop` signature (`prop iff 0 1 2`), a role has
+A role needs the matching `prop` signature (`prop _iff_ 0 1 2`), a role has
 one symbol, and only a trusted theory -- one that comes with Kurt, or one
 from a `-p` directory -- can assign a role, since it changes what the engine
 derives (a calculator operation, like an axiom, also in other files, but not
 with `--strict`). So a file's own `iff` or `or`, without propositional.kurt, is just a
 relation.
 
-**Sets** (set.kurt, since 0.9): with the roles of sets, braces make three
+**Sets** (set.kurt): with the roles of sets, braces make three
 kinds of terms -- `{a, b, c}` by its elements (`({} a b c)`), `{x ∈ A | P}`
 by a property (the set-builder, the `|` term itself; `|` outside braces is an
 error), and `{}`, which is `∅`. So a rule about `{$y}`, like set.kurt's
@@ -2918,7 +3085,7 @@ which `case` splits -- for a set of constants of the file this rule is of the
 set itself, otherwise of its length ("enumeration-n"). The order of the elements
 counts for the terms, `{a, b} = {b, a}` follows from "extensionality". About
 15 elements take a second or two; a disjunction of twenty or more is slow to
-find (dev/todo.md, speed).
+find.
 
 With interval.kurt, `...` lists numbers: `{a, ..., c}` in steps of one
 ("range"), `{a, b, ..., c}` and `{a, b, ...}` in steps of `b - a`, for `a < b`
@@ -2934,12 +3101,13 @@ of syntax, the braces and the binder `|` (it has no operators of three pieces), 
 term: the braces are dropped (`set_terms`), and the `|` node remains with two arguments, the binding
 condition `x ∈ A` (the variable and its set together, as in `∀ x ∈ A F`) and the body `F`. So the
 variable is bound like by any binder (§4.4), the body is a statement (§5.1), and `x` ranges over
-the elements of `A`. Without a set, `{x | F}` is refused: unrestricted comprehension would allow
-Russell's paradox (set.kurt's "separation" only carves a part out of a given set).
+the elements of `A`. Without a set, `{x | F}` can be written, but set.kurt has no rule for it: unrestricted comprehension
+would allow Russell's paradox (set.kurt's "separation" only carves a part out of a given set;
+proofs/paradoxes/russell.kurt assumes it as an axiom of its own and derives `false`).
 
 **Vectors and matrices** (matrix.kurt, `load matrix`): a bracket pair bound
 to `matrixbrackets` (`builtin [ ] matrixbrackets`, both brackets of a pair declared with
-`brackets [ ]`; a bracket pair takes no other role) makes literals of numbers -- `[1, 2, 3]` a row,
+`notation [_]`; a bracket pair takes no other role) makes literals of numbers -- `[1, 2, 3]` a row,
 `[[1, 2, 3], [4, 5, 6]]` a 2x3 matrix row by row, `[[1], [3], [5]]` a column (a row
 `[1, 2, 3]` and the one-row matrix `[[1, 2, 3]]` are the same value)
 -- and the operations `add`, `subtract`, `negate`, `multiply` (a number times
@@ -2972,7 +3140,7 @@ per line.
 
 A binding is like an axiom
 (`1 + 1 = 2`, `2 + 1 = 3`, ...), so `--strict` rejects it outside the trusted
-theories, and the symbols of a trusted theory can't be bound anew. Numbers
+theories, and the symbols of a trusted theory can't be bound anew. Symbols
 bound to calculator operations are constants: the binding supplies fixed semantics and reports
 `const SYMBOL ; added constant` if that role was not already known. A variable or binding
 operator cannot also be calculator-bound. Numbers are exact: integers, decimals (`0.1` is
@@ -2999,7 +3167,11 @@ substitutions (`sub`, as in `induction` or `equal-elim`) are computed too:
 substituting `k + 1` into `$x + 1` gives `k + 2`, not `k + 1 + 1`. While
 matching a rule, a part of it is computed as soon as its variables have
 values: with `$n := 3`, the `($n - 1)!` of "factorial-step" matches `2!`, and
-after `def f($x) = $x * $x`, `f(3) = 9` follows in one step. But `calc` doesn't
+after `def f($x) = $x * $x`, `f(3) = 9` follows in one step. And a condition
+of a rule whose variables the claim fixed is computed if no fact gives it:
+with `$m > 0 ⇒ A($m, 0) = A($m - 1, 1)`, `A(1, 0) = A(0, 1)` follows "by
+A-succ-zero(calc)", without a line `1 > 0` (a condition with a variable the
+claim leaves open is not computed). But `calc` doesn't
 *solve*: the `$b / $c` of "gt-div-pos" doesn't match `0` while `$b` is still
 unknown -- state such steps as their own lines, or use a rule that fits
 (like "div-pos"). Nor does it combine a rewrite with a calculation: `x = 6`
@@ -3007,9 +3179,33 @@ doesn't follow in one step from `x = 2 * y` and `y = 3` -- write `x = 2 * 3`
 in between, then `x = 6` follows by calc. **Not implemented on purpose:** solving for an
 unknown while matching, or several steps at once, doesn't fit the idea that
 each line is one step a reader can check (§6.1); the line in between is the
-step. `calc on` holds for its block and the blocks in it, and ends with it
-(and with its file): after the `qed` of a proof that switched it on, it is off
-again (before 0.9 it stayed on). With `hint on`, the shell prints before each
+step.
+
+**`calc on` is like a `use`.** A step by calc rests on more than the axioms of the
+theories: number.kurt alone does not derive `123 * 456 = 56088`. So `calc on` acts as a `use` of
+every true equation and comparison of numerals (and of the memberships the calculator decides,
+`3 ∈ Nat`), and it is written like a declaration of the file, as `load` is: at the top level, once,
+holding from its line to the end of the file, in the blocks too. It is not exported: a file that
+loads one with `calc on` gets its theorems, not the calculator. There is no `calc off`: it would
+take back axioms that earlier lines may have used. A file that should not compute -- an
+exercise that asks for the steps -- does not say `calc on`.
+
+*Why this is sound*, also for the files that load one with `calc on`. Every fact the calculator
+gives is true in the numbers the theories describe (it computes exactly, with integers and
+fractions), and so are the axioms of the theories (`kurt --lean` proves them in Mathlib). So
+there is one model in which every axiom, every calc fact and every theorem holds, and no file
+can derive a contradiction from them -- unless it adds false axioms of its own. In particular, a
+file F that loads a theory T whose theorem `A` was proved by calc can not derive `not A`: F's
+facts are T's axioms and theorems (and its own `use`s), so `not A` would follow in T as well, and
+T, with `A` by calc, would be inconsistent already. What this rests on: the trusted theories bind
+the symbols to the calculator (`builtin` is refused in a file that isn't trusted), and the
+calculator agrees with their axioms -- it once did not: `0 ^ 0 = 1` (harmless, number.kurt leaves
+it open) and the exponent laws for a negative base (together with calc, `1 = -1`; both fixed,
+doc/kurt-soundness.md §8.16). The calc steps a result rests on are listed by `kurt --foundation`,
+and `kurt --lean` proves them with `norm_num` and other tactics in turn (a step none of them proves
+is a `sorry`, which Lean reports).
+
+With `hint on`, the shell prints before each
 prompt what could come next (`; hint: next, e.g. proof`): `proof` after a
 `show`, in a proof its goal and then `qed`, in a chain its relation, in a
 `case` block the other alternatives -- Tab on an empty line writes it.
@@ -3021,7 +3217,7 @@ the one that works into the file (Ctrl-D ends the shell). Without a terminal
 (the playground, Kurt from Python), it shows that state and checking goes on.
 In a file that another one loads, it is skipped. After an error, `kurt -i
 FILE` likewise continues in the shell at the failing line, with the state
-there (`keywords/43-breakpoint.kurt`).
+there (`keywords/45-breakpoint.kurt`).
 
 **Tab in the shell** (at a terminal) completes: on an empty line the next step (as `hint`); after `=` with `calc
 on` the value (`17*42=` and Tab gives `17*42=714`); a LaTeX shortcut its
@@ -3076,58 +3272,58 @@ Features that were considered and left out, at least until after 1.0 -- some on 
   value of e.g. `fact(3)` by repeatedly applying a function's own axioms
   ("factorial-base", "factorial-step" in number.kurt) until none apply, instead of
   only folding the small set of built-in arithmetic operations `calc on`
-  already folds. On purpose, for now: those built-ins are hand-coded,
+  already folds. On purpose: those built-ins are hand-coded,
   trusted, and provably terminating; a user's recursive axioms carry no
   termination or confluence check, so an automatic "reduce until done" loop
   over them is a different, riskier kind of automation -- it could loop
   forever on a badly-stated recursion, and printing a trusted answer instead
   of a checked proof would break the rule that every claim gets a reason the
-  kernel can check (doc/kurt-soundness.md). Until constructors and
-  structural recursion (above) make `def fact` a real definition, write the
+  kernel can check (doc/kurt-soundness.md). Write the
   unfolding as an explicit one-step-at-a-time chain instead.
 
-- **Sort parameters** (deferred, 2026-10-20): a structure over a carrier of a sort of its own, e.g.
-  the integers as a group, `group(Int, (+), 0, (-))`. group.kurt's rules are over all objects
+- **Sort parameters** (not there): a structure over a carrier of a sort of its own, e.g.
+  the integers as a group, `group(Int, _+_, 0, -_)`. group.kurt's rules are over all objects
   (`$a ∈ $G`), and `+` takes numbers, so the instance doesn't fit the sorts. The operator could bring
   the sort along (polymorphic elements `$$a`, the sort of the use fixed by `+`), but group.kurt is full
   of `$a ∈ $G`, which a polymorphic variable may not be in (extensionality over the numbers alone
   would give `∅ = {∅}`), and its definitions would have to be families, one per sort: real sort
-  parameters for `def`s and rules, with a soundness argument of their own. Until a course needs it: a
-  file about the integers as a group states the group facts it needs for `+` itself (dev/todo.md 46).
-- **Two substitutions in one formula** (not wanted, 2026-10-20): `sub $x $T (sub $y $N M)` is refused,
+  parameters for `def`s and rules, with a soundness argument of their own. A
+  file about the integers as a group states the group facts it needs for `+` itself.
+- **Two substitutions in one formula** (not wanted): `sub $x $T (sub $y $N M)` is refused,
   and so is a `sub` in a goal. The search finds the value and the hole of a `sub` from the goal
   (`sub_solutions`), for one hole; two would make the matching higher-order unification. Only "the
   substitutions commute" needs it, for an older proof strategy -- preservation and Church-Rosser by
   parallel reduction need one `sub` per step (doc/kurt-current-limits.md §2.3).
-- **A rule with a hypothetical premise for Kurt's own binder** (not wanted, 2026-10-20): the typing
+- **A rule with a hypothetical premise for Kurt's own binder** (not wanted): the typing
   rule of a *named* `λ`, `has (extendx Γ x A) M B ⇒ has Γ (λ x M) (fun A B)`, is accepted but can't be
   used -- `x` is the binder of `λ x M` and an ordinary argument in the premise, and when the binder
   matches the goal's name, the other occurrence keeps the rule's own. Making it work would let the
   goal's bound name leave its binder, free in the premise -- the area of capture and eigen variables
   where the worst soundness bugs were -- and it would need a freshness condition Kurt can't state.
   The de Bruijn presentation of lambda.kurt has the general rule without the problem.
-- **A second quantifier symbol for `let`** (not wanted, 2026-10-20): `let` closes a block with the one
+- **A second quantifier symbol for `let`** (not wanted): `let` closes a block with the one
   universal quantifier, `pick` opens one from the one existential. The sort of a binder distinguishes
   the ranges already (`∀ X` over sets, `∀ n` over numbers; second order as `let X ∈ ℘(Obj)`); a second
   symbol would be a second spelling, and its dispatch by sort would enter the kernel's block rules. A
   different display is notation (`tex`, `inline`).
 
-### 11.2 Why no namespaces (yet)
+### 11.2 Why no namespaces
 
 Two theories loading symbols with the same name can't collide the way `import` does in most
 languages: "a symbol is declared by one file only" (§8.2) -- `load number, field` simply can't
 both declare `+`. Where you would expect to need a namespace -- a group's operation, `+` in one
 group and `·` in another -- `group.kurt` uses an **operator variable** instead: its theorems are
-stated over a schematic `$op` (`var ∘`, `infix ∘`), instantiated at a concrete operator as an
-argument (`group(R, (+), 0, (-))`, `tutorial/24`), not as a qualified name. (`field.kurt` and
+stated over an operator variable `⋆` (`var star`, `notation _star_`, alias `⋆`), instantiated at a concrete operator as an
+argument (`group(R, _+_, 0, -_)`, `tutorial/24`), not as a qualified name. (`field.kurt` and
 `vectorspace.kurt` still declare their own `+`, so they are not loaded together with number.kurt.) "Which
 `+`" is something you pass in, not something you look up.
 
 Besides the theories that declare their own `+` (number.kurt, field.kurt, matrix.kurt, §8.2) and
-`modal.kurt`, whose formula constructors `∧`, `∨`, `¬` collide with propositional.kurt's (§8.2), a
+`modal.kurt`, whose formula constructors `∧`, `∨`, `¬` collide with propositional.kurt's (§8.2), the
 collision in the bundled theories is `⊢`: `modal.kurt`'s "A is a theorem" and
-`lambda.kurt`'s typing judgment `Γ ⊢ M : A` are genuinely unrelated notations that happen to share
-a glyph, and only matter if one file loads both. A general lexically-scoped namespace ("open a
+`lambda.kurt`'s typing judgment `Γ ⊢ M : A` are unrelated notations that happen to share
+the glyph `⊢` (both the shape `_⊢_`). It only matters if one file loads both. (A token shared by
+different shapes is no collision: lambda.kurt's `_:_` and set.kurt's `_:_→_`, §8.2.) A general lexically-scoped namespace ("open a
 block, use a theory's notation inside it, close it, the notation is gone") sounds like the fix,
 and the *infrastructure* for it already exists: `KnowledgeBase` is a stack of levels, and a
 declaration (`infix`, `binder`, `arity`, ...) is visible only from the level that made it and its
@@ -3143,20 +3339,14 @@ formula" (parent-chain aware, like the lookups above) and permanently refuses to
 differently anywhere reachable from that point on (`EvalError: symbol \`...\` has been already
 used in a formula, declaring it now would change what that formula means`) -- on purpose, since
 silently changing what an existing fact means would be unsound. So "open a namespace, use
-conflicting notation, close it, reuse the symbol differently later" does not actually work today
+conflicting notation, close it, reuse the symbol differently later" does not work
 if anything inside the block survives it: the two meanings would need to be two different symbols
 internally, not two lexical scopes of the same one.
 
-The smaller fix that's actually in scope is not a general namespace system, but a `load`-site
-rename for the rare real collision, so the common case stays exactly as readable as it is now and
-only the colliding pair needs one explicit line -- see `dev/todo.md` #21.
-
-Since a grammar declaration inside `assume`/`case`/`let`/`pick`/`proof` was never actually scoped
-to the block for the reason above, it is now rejected there outright (§4.1, §6.2), the same way
-`use`/`load`/`chain`/`inline` already were (a `def` is allowed in a block since 2026-10-27: its
+A grammar declaration inside `assume`/`case`/`let`/`pick`/`proof` would not be scoped
+to the block, for the reason above, so it is rejected there (§4.1, §6.2), as
+`use`/`load`/`chain`/`inline` are (a `def` is allowed in a block: its
 symbol is a constant of the block, gone when it closes, and no result may mention it -- so nothing
 of it escapes, §6.2): `infix`, `prefix`, `postfix`, `brackets`,
-`arity`, `binder`, `flat`, `sym`, `alias` and `sort` must be declared at the top level, or inside a
-`sandbox`/`expect` whose content is discarded anyway. This closes the one case that used to look
-like it worked (nothing escaped the block in the test files that tried it) but was never actually
-safe in general.
+`arity`, `binder`, `nested`, `flat`, `sym`, `alias`, `sort` and `default` must be declared at the top level, or inside a
+`sandbox`/`expect` whose content is discarded anyway.

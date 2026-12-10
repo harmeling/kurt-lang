@@ -35,16 +35,16 @@ use y = y
 ;    constant or variable. Semantic declarations (`binder`, `flat`, `sym`, `chain`, and a
 ;    calculator binding) do choose a fixed operator and therefore imply `const`.
 
-infix ∘ 50 50
+notation _⋆_ 50 50
 const c
-use c ∘ c = c                   ; `∘` is a constant now
+use c ⋆ c = c                   ; `⋆` is a constant now
 
-infix · 50 50
+notation _·_ 50 50
 var ·
 use b · b = b · b               ; schema names the symbolic operator `$op`
                                   ; `·` is a variable: this holds for every operator `·`
 
-infix plus 50 50
+notation _plus_ 50 50
 flat plus                         ; prints `const plus`: associativity belongs to this operator
 
 ; 5. Declare before the first use: afterwards, the formulas were already read with what was known
@@ -92,4 +92,4 @@ expect "ProofError"
 
 ; With `kurt --strict` (for grading), the same rules hold, but the first use of a symbol that
 ; wasn't declared at all is an error instead of a new constant: `use P a` above would be refused
-; (`use` too, with `--strict`). Declarations like `prop Q` or `infix ∘ 50 50` count.
+; (`use` too, with `--strict`). Declarations like `prop Q` or `notation _⋆_ 50 50` count.

@@ -1,6 +1,6 @@
 ; sub-prop.kurt
-infix  iff     10 10     ; logical if-and-only-if
-prop   iff     0 1 2     ; `and` and its inputs have type prop
+notation _iff_ 10 10     ; logical if-and-only-if
+prop _iff_ 0 1 2         ; `and` and its inputs have type prop
 use %A iff %A                                                       "iff-reflexive"
 use (sub %x %a %A) and (%a iff %b)  implies  (sub %x %b %A)         "iff-subst"
 

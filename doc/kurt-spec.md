@@ -21,8 +21,8 @@ decimal) or a string; a node is an operator applied to one or more terms, `[op, 
 There is no separate syntax for formulas: a formula is a term whose result is a statement (§2).
 
 **1.2 Declared syntax.** How text is read into trees is declared in Kurt source, not fixed in the
-implementation: `infix OP lbp rbp`, `prefix OP rbp`, `postfix OP lbp`, `brackets L R`, `arity OP
-N` or `arity OP SHAPE`, `binder OP`, `alias NEW OLD`. The core (`minimal.kurt`) declares `( )`
+implementation: `notation SHAPE POWERS` (a power for each hole at an end: `_+_ 60 60` infix, `-_ 72` prefix, `_! 82`
+postfix, `(_)` brackets, `_:_→_ 25 25` mixfix), `arity OP N` (the same as `notation OP__`) or `arity OP SHAPE`, `binder OP`, `alias NEW OLD`. The core (`minimal.kurt`) declares `( )`
 (grouping only), `,` (lists and tuples), space (application), `true`, `implies`, `and` and `sub`.
 Application `f a b` is one node `(f a b)`; with `arity f 2` it takes exactly two arguments.
 `(a, b)` is a tuple, a term of its own, and `(a, (b, c))`, `((a, b), c)` and `(a, b, c)` are three
@@ -37,8 +37,8 @@ are *the same* when their normal forms are equal up to the names of bound variab
 (α-equivalence); the arguments of a `sym` operator -- `=` and `iff` included -- are compared as a
 multiset. `flat` and `sym` are therefore claims -- associativity and commutativity -- and are
 declared before the operator is used in any formula, never for a symbol of a trusted theory (§9),
-not for a binder, not for an operator that is also prefix (`flat`), and not for a variable
-operator. Declaring either makes the operator a constant.
+not for a binder and not for a variable operator. A `flat` operator may also be prefix, like
+`-`: `-_` and `_-_` are two heads, and flattening one leaves the other. Declaring either makes the operator a constant.
 
 **1.4 `inline`.** `inline L = R` and `inline L iff R` define a notation: every later occurrence of
 the symbol of `L`, applied to arguments for its variables, is *read as* `R`, so the symbol occurs
@@ -52,7 +52,7 @@ its variables have values. In the variable slot of a binder, `sub $x $v %C` stan
 condition on the bound variable `$v` (§3.6); such a `%C` is used only as `sub $x ... %C`. Where a
 step matches a term against `sub $x $a %A` with `%A` unknown, the hole `$x` ranges over the
 subterms -- statements and terms --, at one, several or all of their occurrences. An operator is
-no object (§3.1), so the hole is never an operator position: not a function symbol, not an
+not an object (§3.1), so the hole is never an operator position: not a function symbol, not an
 operator with a statement as its result (`=`, `∧`, a `prop P` of arity 1 or more), not a binder, not a compound operator: in
 `c = c` the hole is a `c`, both `c`s or the whole, not the `=` (an operator variable, §3.1,
 matches an operator by itself, not as a hole).
@@ -61,15 +61,17 @@ matches an operator by itself, not as a hole).
 
 **2.1 Statements and terms.** Every expression is a statement (what is proved) or a term (an
 object). A symbol has statement places: a list of positions, `0` for its result and `1, 2, ...` for
-arguments that are statements (`prop implies 0 1 2`), declared with `prop` or inferred from the
+arguments that are statements (`prop _implies_ 0 1 2`), declared with `prop` or inferred from the
 first use of a new symbol, and then final. **Every other place is a term place.** A statement at a
-term place, or a term at a statement place, is a type error (a statement is no object, 2026-10-20).
+term place, or a term at a statement place, is a type error (a statement is not an object, 2026-10-20).
 A claim, an assumption, an axiom and a `show` are statements. `%A` is a statement variable by its
 name, `$x` a term variable; a statement variable is schematic only -- binders range over terms.
 `prop` is no sort: it can't be declared with `sort`, has no subsorts and is below nothing.
 
 **2.2 Sorts.** `sort s` declares a sort; `s OP POS...` declares that a result or argument of `OP`
-has it. `any` is a core sort of every file (todo
+has it. Without positions, `s c` declares an object `c` of sort `s` (place 0): it can't become an
+operator afterwards (`arity`, `prefix`, `infix`, `postfix`), and for an operator the place of its
+value is written, `s OP 0`. `any` is a core sort of every file (todo
 35), the supersort of every sort: every value fits where `any` is required, and a value of sort
 `any` fits no other sorted position. It can't be declared again. Every symbol without a sort is
 over all objects, `any`: a variable, a bound variable and a block's constant (one reading, inside a
@@ -96,14 +98,18 @@ elements of the sort matter), it is bound inside the rule (not by an outer `∀`
 of its own. All sorts are inhabited.
 
 **2.3a Overloading (stage 1).** An operator may have several signatures on the same places, when
-their sorts are in one chain (`real + 0 1 2`, `complex + 0 1 2`, `real ⊂ complex`); a theory of Kurt
+their sorts are in one chain (`real _+_ 0 1 2`, `complex _+_ 0 1 2`, `real ⊂ complex`); a theory of Kurt
 adds one to a symbol of another file, and after the symbol occurs in a fact only a signature above
 all it has. The sort of an application is its *least sort*: the smallest signature whose sort every
 argument at a sorted place fits (the greatest if none does), from the syntax alone. A place takes
 every value that fits the greatest signature; a new constant at a place gets the smallest (so a file
 reads as before the overload). A signature is a claim about the model (the carrier of its sort is
 closed under the operator), not a fact (doc/kurt-kernel.md §8.5). Decision 19 of dev/todo-sorts.md;
-unrelated sorts (ad hoc overloading) are not part of it.
+unrelated sorts (ad hoc overloading) are not part of it. A *widening* is a second signature at some
+argument places only, not the result, of a sort above the one they have (`real converges 1 2 3`, then
+`ereal converges 2`, sequences.kurt): the operator has the larger sort at those places, nothing else
+changes (the result keeps its sort, so every term its least sort); as for an overload, a new constant
+(and a `$` variable with no other sorted place) there gets the smaller.
 
 **2.4 Inference: the first sorted use is final.** A symbol without a declared sort gets one when a
 line is read: a constant (also one a file loaded without a sort, and the number literals) the sort
@@ -128,7 +134,7 @@ on, every `$` variable, operator position (at the operator's first use, except a
 binder's variable slot too), bound variable and new constant of the file without a declared or
 inferred sort gets `s` -- a new constant at its first appearance, like a declaration. `default any`
 is the same as no default (a symbol without a sort is any object anyway: a constant then gets its
-sort at its first sorted use). The last `default` counts; it does not cross `load` (§8.2), the sorts
+sort at its first sorted use). A file has at most one `default` (at the top level; once more inside a `sandbox` or `expect`); it does not cross `load` (§8.2), the sorts
 it gave do.
 
 ## 3. Symbols: schematic, fixed, bound
@@ -140,14 +146,14 @@ Every symbol occurrence in a formula is one of three things: a **schematic varia
 by its name; a plain name declared `var x` is a variable too, a term or a formula by its first use.
 A fact's free variables are schematic: the fact holds for every instance, where a `$`-variable and
 a `var` used as a term take a term, a `%`-variable and a `var` used as a formula take a formula, and
-a sorted variable takes a term of its sort. A variable operator (`var ∘` with `infix ∘ 70 70`)
+a sorted variable takes a term of its sort. A variable operator (`var ∘` with `notation _∘_ 70 70`)
 takes an operator. A bare operator (`=`, `∧`, a `prop P` with `arity P 2`) is no formula, although
 its signature gives a statement as its result -- that is the result of its application --, so a
-`%`-variable never takes one; and an operator is no object (decided 2026-10-20), so a bare
+`%`-variable never takes one; and an operator is not an object (decided 2026-10-20), so a bare
 operator with a term as its result is no term either: a `$`-variable doesn't take it, and in a
 formula it is a type error, except as the argument of an operator parameter, the place of an
-operator variable in the left side of a definition (`(+)` in `group(R, (+), 0, (-))`, by group.kurt's
-`def group($G, (∘), $e, (ι)) ⇔ ...`). A function that is a value is a mapping (set.kurt). Each use of a fact renames its variables fresh, so a variable name is never
+operator variable in the left side of a definition (`_+_` in `group(R, _+_, 0, -_)`, by group.kurt's
+`def group($G, _∘_, $e, ι) ⇔ ...`). A function that is a value is a mapping (set.kurt). Each use of a fact renames its variables fresh, so a variable name is never
 shared between a fact and a goal. Where a statement is required -- an argument of a connective, a quantifier's body, a
 line -- a bare operator (also one with a statement as its result) is a type error (`¬ P` with `arity P 2`, `A ∧ (=)`, `P ⇔ Q`), also
 inside an operator that is itself an expression (`(¬ (=)) a b`).
@@ -249,7 +255,8 @@ for all values of its variables.
 fact, or a group of conjuncts is an instance of one fact that is a conjunction, or the conjunct
 is `∀ y B` and `B` is an instance of a fact with a fresh eigenvariable for `y` -- one that gets no
 value, that no `$`-variable of the rule depends on, and that occurs in neither `G` nor a cited
-fact. Values are filled in as they are, with the capture rule of §3.7, and `sub` is then
+fact -- or, with `calc on` and every variable of `P` given its value by `C` = `G` alone, the conjunct
+holds when computed (§5.6: `1 > 0` of `$m > 0` with `$m := 1`; nothing is guessed). Values are filled in as they are, with the capture rule of §3.7, and `sub` is then
 evaluated. One rule, one hop: `C` from `A`, `A ⇒ B`, `B ⇒ C` takes two lines.
 
 **5.4 Conjunction.** `G` is `A ∧ B ∧ ...` and each conjunct is accepted on its own ("and-intro").
@@ -258,7 +265,9 @@ evaluated. One rule, one hop: `C` from `A`, `A ⇒ B`, `B ⇒ C` takes two lines
 binary rule `(%A ∨ %B) ∧ (%A ⇒ %C) ∧ (%B ⇒ %C) ⇒ %C` ("or-elim", with the role `disjunction`), a
 fact `A1 ∨ ... ∨ An`, and for every `Ai` a fact `Ai ⇒ G`.
 
-**5.6 Calculation.** `calc on` is in force (for its level and the levels inside it), and `G` is a
+**5.6 Calculation.** `calc on` is in force (from its line, at the top level of the file, to the end of the file: a
+declaration of the file like `load`, once, not exported, with no `calc off` -- it acts as a `use` of the true
+equations and comparisons of numerals), and `G` is a
 comparison of numbers by a relation bound to the calculator that holds when computed (`3 <= 4`,
 `¬(2 = 3)`, `3 ∈ Nat`), or a fact computes to the same normal form as `G` (`x = 5` from
 `x = 2 + 3`). The calculator computes exactly (integers, decimals, fractions, the matrices of
@@ -270,7 +279,8 @@ on` it is first searched in computed form against computed facts, then as writte
 lines of its own before `G` (`17a`, `17b`, ...), each accepted by this relation: the instance
 `s = t` of a rule with conditions whose conditions are facts (conditional rewriting), one rewrite
 per place for a line that changes up to four places, and `L = L` ("equal-intro") as the fact
-before the first line of a chain. A rewrite may replace a group of arguments of a `flat` operator
+before the first line of a chain. (An instance is not printed: the reason of `G` names its rule,
+`by equal-elim(K7(12), 16)`; it is a derived line like the others.) A rewrite may replace a group of arguments of a `flat` operator
 (any subset if also `sym`, otherwise consecutive ones).
 
 **5.8 Admission.** The line before `G` is a bare `todo`: `G` is admitted (its certificate says
@@ -321,7 +331,7 @@ closing it without the error is itself an error. `break` closes the innermost bl
 discards it; it cannot close the file's own level.
 
 **6.6 What a block may not contain.** `use`, `inline`, `chain`, `load` and the declarations of
-syntax and sorts (`infix`, `prefix`, `postfix`, `brackets`, `arity`, `binder`, `flat`, `sym`,
+syntax and sorts (`notation`, `arity`, `binder`, `flat`, `sym`,
 `alias`, `sort`, `default`) are not allowed inside `proof`, `assume`, `case`, `let` or `pick`: `use`
 and `chain` postulate facts, so the result would look proven although it rests on them; `load` and
 the declarations change what the file contains and how it is read, beyond the block; `inline` stays
@@ -436,7 +446,9 @@ conservative only for a new symbol); it is a constant on one side and a variable
 nowhere; it is a sort on one side and a term symbol on the other nowhere; it is a statement
 (`prop`) on one side and a term on the other nowhere; it is an alias on one side and a symbol of
 its own on the other nowhere (unless the same alias); and it is declared (`infix`, `prefix`,
-`postfix`, `arity`, `brackets`, `binder`, `flat`, `sym`, `alias`) by one file only. A sort is
+`postfix`, `arity`, `brackets`, `binder`, `flat`, `sym`, `alias`) by one file only -- an operator by
+its shape (`_-_`, `-_`, `_:_→_`): two files may share a token by different shapes, if the shapes of
+both together are read in one way. A sort is
 declared by one file only, a position of a symbol has one sort on both sides, the subsorts of both
 sides together have no cycle, both name the same sort of all objects (or one none), and a set's
 elements have one sort. A fact already present (same file, line, label) is added once.

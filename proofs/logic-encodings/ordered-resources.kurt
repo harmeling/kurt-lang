@@ -4,11 +4,11 @@
 ; context between its two premises and preserves their order. The three expected failures below
 ; demonstrate that the omitted structural rules are not silently supplied by Kurt.
 
-infix * 50 50
-infix ⊢ 10 10
+notation _*_ 50 50
+notation _⊢_ 10 10
 
 const *, ⊢
-prop ⊢ 0
+prop _⊢_ 0
 
 var A, B, Γ, Δ
 

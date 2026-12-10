@@ -39,13 +39,14 @@
 ; This file is the scene of the exercises: they load it with `load theory/limits`. Don't
 ; change it.
 load analysis
+calc on
 
 const converges
-arity converges (_, _)
-prop converges 0
+notation converges(_,_)
+prop converges(_,_) 0
 
 ; the limit of a sequence -- the sequence is an operator (`arity a 1`, `a(n)`), so its place is an
-; operator variable `σ` (an operator is no object, doc/kurt-ref.md §5.3)
+; operator variable `σ` (an operator is not an object, doc/kurt-ref.md §5.3)
 var σ
 arity σ 1
 use converges((σ), $L) ⇔ ∀ $e > 0 ∃ $N ∀ $n ∈ Nat ($n > $N ⇒ abs(σ($n) - $L) < $e)   "converges-def"
@@ -56,9 +57,7 @@ use ∃ $n ∈ Nat ($n > $x)                                "archimedes"
 show $e > 0  ⇒  $e / 2 > 0                              "half-pos"
 proof
     assume $e > 0
-        calc on
         2 > 0
-        calc off
         $e / 2 > 0
 qed
 

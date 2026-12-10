@@ -1,36 +1,59 @@
 ; sequences and series
 ;
 ; covers: the limit of a sequence, `converges n L T` ("T, a term in the natural number n, tends to
-; L for n going to ∞": from some N on, |T(n) - L| < ε, for every ε > 0), its value `seqlim n T`,
+; L for n going to ∞": from some N on, |T(n) - L| < ε, for every ε > 0), its value
+; `lim n ∈ Nat ∞ T` (analysis.kurt's `lim`, for n going to ∞ over the natural numbers),
 ; the limit laws, the Archimedean property, and series: `series i a T` is the value of
 ; T(a) + T(a+1) + ..., the limit of the partial sums `sum i (a, n) T`; the geometric series.
+; Also the limits ∞ and -∞: `converges n ∞ T` (T → ∞: from some N on, T(n) is beyond every bound B).
 ;
-; As with `lim` and `tends` (analysis.kurt), `seqlim` and `series` have a value for every argument,
+; As with `lim` and `tends` (analysis.kurt), `lim n ∈ Nat ∞ T` and `series` have a value for every argument,
 ; also where there is no limit: only `converges` says that it exists. The limit laws and the
 ; geometric series are theorems of analysis, stated here as axioms (their proofs by ε and N are
 ; long); proofs/analysis/sequences-and-series.kurt proves 1/n → 0 from the definition. For Lean
 ; they are proved, from Mathlib (`lean "label" ...` at the end of this file).
+;
+; ∞ and -∞ are the two values of the extended reals, the sort `ereal` (`real ⊂ ereal ⊂ set`) and the
+; set `EReal` (written ℝ̄): they are no numbers, `ereal` has no arithmetic and no order, so `∞ - ∞`,
+; `∞ + 1 > ∞` and `abs(x - ∞)` are sort errors, and every rule about a limit `$L` (converges-def, the
+; limit laws, converges-lim, ...) is for a real `$L` only. Where a value of `ereal` goes: the limit
+; of `converges`, `=` and `∈` ("converges-infinity", "converges-minus-infinity"); "converges-unique" is for
+; every limit, so a sequence that tends to ∞ has no finite limit ("infinity-no-limit"). `-∞` is one
+; symbol, not `-` applied to `∞` (`-` is on numbers); their ASCII names are `infinity` and `neginfinity`.
 load propositional, equality, logic, set, number, natural, analysis
 default real              ; every symbol of this file is a number, except where said otherwise
 
-const converges, seqlim, series
-arity converges 3, seqlim 2, series 3
-binder converges 90, seqlim 90, series 90 ; the variable, then (outside) the limit or the start, then the body
+const converges, series
+arity converges 3, series 3
+binder converges, series       ; the variable, then (outside) the limit or the start, then the body
 prop converges 0
+sort set ereal real       ; the extended reals: real ⊂ ereal ⊂ set
+ereal infinity, neginfinity, $u, $v   ; the two values beyond the numbers; `$u`, `$v` for every limit, `$L` for a real one
+alias ∞ infinity
+alias -∞ neginfinity
+real $L
+real converges 1 2 3
+ereal converges 2         ; a widening: the limit may be ∞ or -∞, a new constant there is a number (doc/kurt-ref.md §5.2)
+ereal lim 2               ; the point of analysis.kurt's `lim` may be ∞ or -∞: `lim n ∈ Nat ∞ T` is the limit of a sequence
+tex infinity \infty
+tex neginfinity -\infty
 tex converges $3 \underset{$1 \to \infty}{\longrightarrow} $2
-tex seqlim \lim_{$1 \to \infty} $2
 tex series \sum_{$1=$2}^{\infty} $3
 ; in Lean with Mathlib (`kurt --lean`): the sequence of the values at the natural numbers `0, 1,
-; 2, ...` and its limit (Mathlib's `Tendsto` and `limUnder` along `atTop`); `series` is the limit of
-; the partial sums `sum i (a, n) T` (analysis.kurt's `lean sum`), as "series-def" says
-lean converges (Filter.Tendsto (fun k_ : ℕ => $2 (k_ : ℝ)) Filter.atTop (nhds $1))
-lean seqlim (Filter.limUnder Filter.atTop (fun k_ : ℕ => $1 (k_ : ℝ)))
-lean series (Filter.limUnder Filter.atTop (fun k_ : ℕ => (if $1 ≤ (k_ : ℝ) then ∑ n_ ∈ Finset.range (⌊(k_ : ℝ) - $1⌋₊ + 1), $2 ((k_ : ℝ) - (n_ : ℝ)) else 0)))
+; 2, ...` and its limit (Mathlib's `Tendsto` and `limUnder` along `atTop`), the limit of `converges`
+; in Mathlib's extended reals `EReal` (a real limit `L` is `(L : EReal)`, ∞ is `⊤`, -∞ is `⊥`);
+; `series` is the limit of the partial sums `sum i (a, n) T` (analysis.kurt's `lean sum`), as
+; "series-def" says
+lean converges (Filter.Tendsto (fun k_ : ℕ => (($2 (k_ : ℝ) : ℝ) : EReal)) Filter.atTop (nhds $1))
+lean series (Filter.limUnder (Filter.comap (fun x_ : ℝ => (x_ : EReal)) (nhdsWithin (⊤ : EReal) {(⊤ : EReal)}ᶜ) ⊓ Filter.principal {x_ | k_emb x_ ∈ Nat}) (fun k_ : ℝ => (if $1 ≤ k_ then ∑ n_ ∈ Finset.range (⌊k_ - $1⌋₊ + 1), $2 (k_ - (n_ : ℝ)) else 0)))
+lean ereal EReal
+lean infinity (⊤ : EReal)
+lean neginfinity (⊥ : EReal)
 
 ;; the limit of a sequence, by ε and N
 use (converges $n $L $T)  ⇔  ∀ $e > 0 ∃ $N ∀ $m ∈ Nat ($m > $N  ⇒  abs((sub $n $m $T) - $L) < $e)   "converges-def"
-use (converges $n $L $T)  ⇒  (seqlim $n $T) = $L                                    "converges-seqlim"
-use (converges $n $L $T) ∧ (converges $n $M $T)  ⇒  $L = $M                         "converges-unique"
+use (converges $n $L $T)  ⇒  (lim $n ∈ Nat ∞ $T) = $L                              "converges-lim"
+use (converges $n $u $T) ∧ (converges $n $v $T)  ⇒  $u = $v                         "converges-unique"
 use $c = $c  ⇒  converges $n $c $c                                                  "converges-const"   ; (`$c` doesn't depend on `$n`)
 use (converges $n $L $S) ∧ (converges $n $M $T)  ⇒  converges $n ($L + $M) ($S + $T)   "converges-add"
 use (converges $n $L $S) ∧ (converges $n $M $T)  ⇒  converges $n ($L - $M) ($S - $T)   "converges-sub"
@@ -38,12 +61,29 @@ use (converges $n $L $T)  ⇒  converges $n ($c * $L) ($c * $T)                 
 use (converges $n $L $S) ∧ (converges $n $M $T)  ⇒  converges $n ($L * $M) ($S * $T)   "converges-mul"
 use (converges $n $L $S) ∧ (converges $n $M $T) ∧ $M ≠ 0  ⇒  converges $n ($L / $M) ($S / $T)   "converges-div"
 
+;; the limits ∞ and -∞: from some N on, beyond every bound B
+use (converges $n ∞ $T)  ⇔  ∀ $B ∃ $N ∀ $m ∈ Nat ($m > $N  ⇒  (sub $n $m $T) > $B)    "converges-infinity"
+use (converges $n -∞ $T)  ⇔  ∀ $B ∃ $N ∀ $m ∈ Nat ($m > $N  ⇒  (sub $n $m $T) < $B)   "converges-minus-infinity"
+; the extended reals as a set, ℝ̄: the numbers and ∞ and -∞, which are no numbers
+set EReal
+const EReal
+tex EReal \overline{\mathbb{R}}
+lean EReal (ZFSet.range k_embE)
+use $u ∈ EReal                                "ereal-all"
+use Real ⊂ EReal                              "real-sub-ereal"
+use $u ∈ Real ∨ $u = ∞ ∨ $u = -∞              "ereal-cases"
+use ¬ (∞ ∈ Real)                              "infinity-not-real"
+use ¬ (-∞ ∈ Real)                             "minus-infinity-not-real"
+; a sequence that tends to ∞ has no limit among the numbers ("converges-unique", and ∞ is no number;
+; stated, not proved, as "series-intro": in a proved theorem `$T` couldn't depend on `$n`)
+use (converges $n ∞ $T)  ⇒  ¬ converges $n $L $T                      "infinity-no-limit"
+
 ;; the Archimedean property: the natural numbers are unbounded
 use ∃ $n ∈ Nat ($n > $x)                                                          "archimedes"
 
 ;; series: the value of T(a) + T(a+1) + ..., the limit of the partial sums
-use (series $i $a $T) = seqlim $n (sum $i ($a, $n) $T)                              "series-def"
-; (from "series-def" and "converges-seqlim" -- stated, not proved: in a proved theorem `$T` couldn't
+use (series $i $a $T) = lim $n ∈ Nat ∞ (sum $i ($a, $n) $T)                        "series-def"
+; (from "series-def" and "converges-lim" -- stated, not proved: in a proved theorem `$T` couldn't
 ; depend on the variable `$i` of the sum, doc/kurt-soundness.md §8.31)
 use (converges $n $L (sum $i ($a, $n) $T))  ⇒  (series $i $a $T) = $L               "series-intro"
 ; the geometric series, for |q| < 1
@@ -51,9 +91,9 @@ use (converges $n $L (sum $i ($a, $n) $T))  ⇒  (series $i $a $T) = $L         
 use (abs($q) < 1 ∧ $q ≠ 0)  ⇒  converges $n (1 / (1 - $q)) (sum $i (0, $n) ($q ^ $i))   "geometric"
 
 ;; the rules as theorems of Mathlib (see number.kurt): `lean "label" TACTIC` is a proof in Lean
-lean "converges-def" have key : ∀ (f : ℝ → ℝ) (L : ℝ), Filter.Tendsto (fun k_ : ℕ => f (k_ : ℝ)) Filter.atTop (nhds L) ↔ ∀ e, 0 < e → ∃ N : ℝ, ∀ m, k_emb m ∈ Nat → N < m → |f m - L| < e := by
+lean "converges-def" have key : ∀ (f : ℝ → ℝ) (L : ℝ), Filter.Tendsto (fun k_ : ℕ => ((f (k_ : ℝ) : ℝ) : EReal)) Filter.atTop (nhds ((L : ℝ) : EReal)) ↔ ∀ e, 0 < e → ∃ N : ℝ, ∀ m, k_emb m ∈ Nat → N < m → |f m - L| < e := by
 lean "converges-def"   intro f L
-lean "converges-def"   rw [Metric.tendsto_atTop]
+lean "converges-def"   rw [EReal.tendsto_coe, Metric.tendsto_atTop]
 lean "converges-def"   simp only [Real.dist_eq, gt_iff_lt]
 lean "converges-def"   constructor
 lean "converges-def"   · intro h e he; obtain ⟨N, H⟩ := h e he
@@ -66,18 +106,86 @@ lean "converges-def"     obtain ⟨K, hK⟩ := exists_nat_gt N
 lean "converges-def"     exact ⟨K, fun k hk => H k ((k_mem_Nat _).mpr ⟨k, rfl⟩) (lt_of_lt_of_le hK (by exact_mod_cast hk))⟩
 lean "converges-def" intros; beta_reduce
 lean "converges-def" first | exact key _ _ | (rw [key]; simp only [and_comm, and_left_comm, and_assoc])
-lean "converges-seqlim" intros; exact Filter.Tendsto.limUnder_eq ‹_›
+lean "converges-lim" have k_top : Filter.comap (fun x_ : ℝ => (x_ : EReal)) (nhdsWithin (⊤ : EReal) {(⊤ : EReal)}ᶜ) = Filter.atTop := by
+lean "converges-lim"   rw [nhdsWithin, Filter.comap_inf, Filter.comap_principal]
+lean "converges-lim"   have h1 : (fun x_ : ℝ => (x_ : EReal)) ⁻¹' {(⊤ : EReal)}ᶜ = Set.univ := by ext x; simp
+lean "converges-lim"   rw [h1, Filter.principal_univ, inf_top_eq]
+lean "converges-lim"   refine (EReal.nhds_top_basis.comap _).eq_of_same_basis ?_
+lean "converges-lim"   convert (Filter.atTop_basis_Ioi : (Filter.atTop : Filter ℝ).HasBasis (fun _ => True) Set.Ioi) using 2
+lean "converges-lim"   ext x; simp
+lean "converges-lim" have k_nat : ∀ (T : ℝ → ℝ) (L : ℝ), Filter.Tendsto (fun k_ : ℕ => ((T (k_ : ℝ) : ℝ) : EReal)) Filter.atTop (nhds ((L : ℝ) : EReal)) → Filter.limUnder (Filter.comap (fun x_ : ℝ => (x_ : EReal)) (nhdsWithin (⊤ : EReal) {(⊤ : EReal)}ᶜ) ⊓ Filter.principal {x_ | k_emb x_ ∈ Nat}) T = L := by
+lean "converges-lim"   intro T L h
+lean "converges-lim"   have hs : {x_ : ℝ | k_emb x_ ∈ Nat} = Set.range (fun n : ℕ => (n : ℝ)) := by ext x; exact k_mem_Nat x
+lean "converges-lim"   rw [hs, k_top, ← Filter.map_comap, Nat.comap_cast_atTop]
+lean "converges-lim"   have : (Filter.map (fun n : ℕ => (n : ℝ)) Filter.atTop).NeBot := Filter.map_neBot
+lean "converges-lim"   apply Filter.Tendsto.limUnder_eq
+lean "converges-lim"   rw [Filter.tendsto_map'_iff]
+lean "converges-lim"   exact EReal.tendsto_coe.mp h
+lean "converges-lim" intros; beta_reduce at *; exact k_nat _ _ ‹_›
 lean "converges-unique" intros; casesm* _ ∧ _; exact tendsto_nhds_unique ‹_› ‹_›
 lean "converges-const" intros; exact tendsto_const_nhds
-lean "converges-add" intros; casesm* _ ∧ _; exact Filter.Tendsto.add ‹_› ‹_›
-lean "converges-sub" intros; casesm* _ ∧ _; exact Filter.Tendsto.sub ‹_› ‹_›
-lean "converges-scale" intros; exact Filter.Tendsto.mul_const _ ‹_›
-lean "converges-mul" intros; casesm* _ ∧ _; exact Filter.Tendsto.mul ‹_› ‹_›
-lean "converges-div" intros; casesm* _ ∧ _; exact Filter.Tendsto.div ‹_› ‹_› ‹_›
+lean "converges-add" intros; casesm* _ ∧ _; simp only [EReal.tendsto_coe] at *; exact Filter.Tendsto.add ‹_› ‹_›
+lean "converges-sub" intros; casesm* _ ∧ _; simp only [EReal.tendsto_coe] at *; exact Filter.Tendsto.sub ‹_› ‹_›
+lean "converges-scale" intros; simp only [EReal.tendsto_coe] at *; exact Filter.Tendsto.mul_const _ ‹_›
+lean "converges-mul" intros; casesm* _ ∧ _; simp only [EReal.tendsto_coe] at *; exact Filter.Tendsto.mul ‹_› ‹_›
+lean "converges-div" intros; casesm* _ ∧ _; simp only [EReal.tendsto_coe] at *; exact Filter.Tendsto.div ‹_› ‹_› ‹_›
+lean "converges-infinity" have key : ∀ (f : ℝ → ℝ), Filter.Tendsto (fun k_ : ℕ => ((f (k_ : ℝ) : ℝ) : EReal)) Filter.atTop (nhds (⊤ : EReal)) ↔ ∀ B : ℝ, ∃ N : ℝ, ∀ m, k_emb m ∈ Nat → N < m → B < f m := by
+lean "converges-infinity"   intro f
+lean "converges-infinity"   rw [EReal.tendsto_nhds_top_iff_real]
+lean "converges-infinity"   simp only [EReal.coe_lt_coe_iff, Filter.eventually_atTop]
+lean "converges-infinity"   constructor
+lean "converges-infinity"   · intro h B; obtain ⟨N, H⟩ := h B
+lean "converges-infinity"     refine ⟨(N : ℝ) - 1, fun m hm hNm => ?_⟩
+lean "converges-infinity"     obtain ⟨k, rfl⟩ := (k_mem_Nat m).mp hm
+lean "converges-infinity"     have : N < k + 1 := by exact_mod_cast (show (N : ℝ) < k + 1 by simp only [] at hNm; linarith)
+lean "converges-infinity"     exact H k (by omega)
+lean "converges-infinity"   · intro h B; obtain ⟨N, H⟩ := h B
+lean "converges-infinity"     obtain ⟨K, hK⟩ := exists_nat_gt N
+lean "converges-infinity"     exact ⟨K, fun k hk => H k ((k_mem_Nat _).mpr ⟨k, rfl⟩) (lt_of_lt_of_le hK (by exact_mod_cast hk))⟩
+lean "converges-infinity" intros; beta_reduce
+lean "converges-infinity" first | exact key _ | (rw [key]; simp only [and_comm, and_left_comm, and_assoc])
+lean "converges-minus-infinity" have key : ∀ (f : ℝ → ℝ), Filter.Tendsto (fun k_ : ℕ => ((f (k_ : ℝ) : ℝ) : EReal)) Filter.atTop (nhds (⊥ : EReal)) ↔ ∀ B : ℝ, ∃ N : ℝ, ∀ m, k_emb m ∈ Nat → N < m → f m < B := by
+lean "converges-minus-infinity"   intro f
+lean "converges-minus-infinity"   rw [EReal.tendsto_nhds_bot_iff_real]
+lean "converges-minus-infinity"   simp only [EReal.coe_lt_coe_iff, Filter.eventually_atTop]
+lean "converges-minus-infinity"   constructor
+lean "converges-minus-infinity"   · intro h B; obtain ⟨N, H⟩ := h B
+lean "converges-minus-infinity"     refine ⟨(N : ℝ) - 1, fun m hm hNm => ?_⟩
+lean "converges-minus-infinity"     obtain ⟨k, rfl⟩ := (k_mem_Nat m).mp hm
+lean "converges-minus-infinity"     have : N < k + 1 := by exact_mod_cast (show (N : ℝ) < k + 1 by simp only [] at hNm; linarith)
+lean "converges-minus-infinity"     exact H k (by omega)
+lean "converges-minus-infinity"   · intro h B; obtain ⟨N, H⟩ := h B
+lean "converges-minus-infinity"     obtain ⟨K, hK⟩ := exists_nat_gt N
+lean "converges-minus-infinity"     exact ⟨K, fun k hk => H k ((k_mem_Nat _).mpr ⟨k, rfl⟩) (lt_of_lt_of_le hK (by exact_mod_cast hk))⟩
+lean "converges-minus-infinity" intros; beta_reduce
+lean "converges-minus-infinity" first | exact key _ | (rw [key]; simp only [and_comm, and_left_comm, and_assoc])
+lean "ereal-all" intro z; exact ZFSet.mem_range.mpr ⟨z, rfl⟩
+lean "real-sub-ereal" simp only [subset]; intro z hz; obtain ⟨x, rfl, _⟩ := k_numset_elem _ z hz; exact ZFSet.mem_range.mpr ⟨(x : EReal), k_embE_coe x⟩
+lean "ereal-cases" intro z; induction z using EReal.rec <;> simp [k_mem_Real]
+lean "infinity-not-real" intro h; obtain ⟨x, hx, _⟩ := k_numset_elem _ _ h
+lean "infinity-not-real" rw [← k_embE_coe, k_embE_inj] at hx; exact EReal.coe_ne_top x hx.symm
+lean "minus-infinity-not-real" intro h; obtain ⟨x, hx, _⟩ := k_numset_elem _ _ h
+lean "minus-infinity-not-real" rw [← k_embE_coe, k_embE_inj] at hx; exact EReal.coe_ne_bot x hx.symm
+lean "infinity-no-limit" intro T L h h2; exact EReal.coe_ne_top L (tendsto_nhds_unique h h2).symm
 lean "archimedes" intro x; obtain ⟨n, hn⟩ := exists_nat_gt x
 lean "archimedes" exact ⟨n, (k_mem_Nat _).mpr ⟨n, rfl⟩, hn⟩
 lean "series-def" intros; rfl
-lean "series-intro" intros; exact Filter.Tendsto.limUnder_eq ‹_›
+lean "series-intro" have k_top : Filter.comap (fun x_ : ℝ => (x_ : EReal)) (nhdsWithin (⊤ : EReal) {(⊤ : EReal)}ᶜ) = Filter.atTop := by
+lean "series-intro"   rw [nhdsWithin, Filter.comap_inf, Filter.comap_principal]
+lean "series-intro"   have h1 : (fun x_ : ℝ => (x_ : EReal)) ⁻¹' {(⊤ : EReal)}ᶜ = Set.univ := by ext x; simp
+lean "series-intro"   rw [h1, Filter.principal_univ, inf_top_eq]
+lean "series-intro"   refine (EReal.nhds_top_basis.comap _).eq_of_same_basis ?_
+lean "series-intro"   convert (Filter.atTop_basis_Ioi : (Filter.atTop : Filter ℝ).HasBasis (fun _ => True) Set.Ioi) using 2
+lean "series-intro"   ext x; simp
+lean "series-intro" have k_nat : ∀ (T : ℝ → ℝ) (L : ℝ), Filter.Tendsto (fun k_ : ℕ => ((T (k_ : ℝ) : ℝ) : EReal)) Filter.atTop (nhds ((L : ℝ) : EReal)) → Filter.limUnder (Filter.comap (fun x_ : ℝ => (x_ : EReal)) (nhdsWithin (⊤ : EReal) {(⊤ : EReal)}ᶜ) ⊓ Filter.principal {x_ | k_emb x_ ∈ Nat}) T = L := by
+lean "series-intro"   intro T L h
+lean "series-intro"   have hs : {x_ : ℝ | k_emb x_ ∈ Nat} = Set.range (fun n : ℕ => (n : ℝ)) := by ext x; exact k_mem_Nat x
+lean "series-intro"   rw [hs, k_top, ← Filter.map_comap, Nat.comap_cast_atTop]
+lean "series-intro"   have : (Filter.map (fun n : ℕ => (n : ℝ)) Filter.atTop).NeBot := Filter.map_neBot
+lean "series-intro"   apply Filter.Tendsto.limUnder_eq
+lean "series-intro"   rw [Filter.tendsto_map'_iff]
+lean "series-intro"   exact EReal.tendsto_coe.mp h
+lean "series-intro" intros; beta_reduce at *; exact k_nat _ _ ‹_›
 lean "geometric" intro q h
 lean "geometric" have h1 : |q| < 1 := by first | exact h.1 | exact h.2
 lean "geometric" beta_reduce
@@ -88,6 +196,6 @@ lean "geometric"   apply Finset.sum_congr rfl
 lean "geometric"   intro i hi
 lean "geometric"   rw [Finset.mem_range] at hi
 lean "geometric"   rw [show n + 1 - 1 - i = n - i by omega, Nat.cast_sub (by omega : i ≤ n), sub_sub_cancel, Real.rpow_natCast]
-lean "geometric" simp only [e]
+lean "geometric" simp only [e, EReal.tendsto_coe]
 lean "geometric" have h := ((hasSum_geometric_of_abs_lt_one h1).tendsto_sum_nat).comp (Filter.tendsto_add_atTop_nat 1)
 lean "geometric" rw [one_div]; exact h

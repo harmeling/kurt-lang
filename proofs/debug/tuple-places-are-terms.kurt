@@ -12,7 +12,7 @@ def reflexive((R), $A) ⇔ ∀ x ∈ $A (R(x, x))
 use ∀ x ∈ A (lt(x, x))
 reflexive(lt, A)
 
-; a statement in a tuple is no object
+; a statement in a tuple is not an object
 prop P, Q
 expect "TypeError" "is a statement where a term is required"
     use (P, Q) = (Q, P)

@@ -1,8 +1,8 @@
 ; or-commutative
 
 ;; syntax
-infix  or      14 14  ; logical or
-prop   or      0 1 2  ; and and its inputs have type prop
+notation _or_ 14 14   ; logical or
+prop _or_ 0 1 2       ; and and its inputs have type prop
 alias  ∨ or
 
 ;; axioms

@@ -6,7 +6,7 @@
 ; `equality`/`number` for definitions with `=`.
 
 load number
-calc on                          ; exact arithmetic for the steps below (lesson 10)
+calc on
 
 def four = 2 + 2       ; `four` is the term `2 + 2`
 four = 4               ; saying `2 + 2 = 4` is a derivable fact

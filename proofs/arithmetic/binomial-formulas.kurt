@@ -1,6 +1,7 @@
 ; the three binomial formulas of number.kurt ("binomial-plus", "binomial-minus",
 ; "binomial-product", proved there from "pow-two" and the rules), each used in one step
 load number
+calc on
 real a, b, x, y
 
 ; the formulas themselves, for constants: one step each
@@ -25,7 +26,6 @@ qed
 show (2 + 3) ^ 2 = 25
 proof
     (2 + 3) ^ 2 = 2 ^ 2 + 2 * 2 * 3 + 3 ^ 2      ; "binomial-plus"
-    calc on
     2 ^ 2 + 2 * 2 * 3 + 3 ^ 2 = 25
     (2 + 3) ^ 2 = 25
 qed

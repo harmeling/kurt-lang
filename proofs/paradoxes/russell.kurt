@@ -8,14 +8,14 @@ load set
 ; naive comprehension: every property has a set of exactly the objects that have it
 use $a ∈ { $$z | %F }  ≡  sub $$z $a %F                          "naive-comprehension"
 
-def R = { $x | not ($x ∈ $x) }                                    ; the set of all sets that are not members of themselves
-R ∈ { $x | not ($x ∈ $x) }  ≡  not (R ∈ R)                        ; comprehension, for the object R
-R = { $x | not ($x ∈ $x) }
-R ∈ R  ≡  not (R ∈ R)                                              ; is R a member of itself? iff it is not
+; R, the set of all sets that are not members of themselves
+def R = { $x | not ($x ∈ $x) }
+; comprehension, for the object R
+R ∈ { $x | not ($x ∈ $x) }  ≡  not (R ∈ R)
+; is R a member of itself? iff it is not
+R ∈ R  ≡  not (R ∈ R)
 
-assume R ∈ R
-    not (R ∈ R)
-    false
-not (R ∈ R)
-R ∈ R                                                              ; and now it is a member after all
-false                                                              ; the contradiction: naive comprehension is inconsistent
+; that is Russell's argument, as in his letter to Frege of 16 June 1902 (J. van Heijenoort, From Frege
+; to Gödel, 1967, pp. 124-125); a statement equivalent to its own negation gives the contradiction
+; (propositional.kurt's "iff-not-self"): naive comprehension is inconsistent
+false

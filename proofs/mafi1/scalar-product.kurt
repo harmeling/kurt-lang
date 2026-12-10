@@ -4,9 +4,9 @@
 ; ⟨x, y⟩ ∈ K, given by (S1)-(S3).  For (S3) the scalars need an order: only `$a > 0 ⇒ $a ≠ 0` is
 ; used here.  The norm is left out (it needs the square root); Pythagoras is about ⟨x, x⟩.
 load 06-subspaces
-brackets ⟨ ⟩
-infix > 20 20
-prop > 0
+notation ⟨_⟩
+notation _>_ 20 20
+prop _>_ 0
 use $a > 0  ⇒  $a ≠ 0                                                "greater-zero"
 
 ; lecture 23, Definition: an inner product is a map V × V → ℝ, (x, y) ↦ ⟨x, y⟩, with (S1)-(S3)
@@ -57,7 +57,7 @@ proof
 qed
 
 ; lecture 24, Definition: x ⊥ y :⇔ ⟨x, y⟩ = 0
-arity orthogonal (_, _)
+notation orthogonal(_,_)
 def orthogonal($x, $y)  ⇔  ⟨$x, $y⟩ = 0                              "orthogonal"
 
 ; lecture 24, Satz des Pythagoras 1.: x ⊥ y ⇒ ‖x + y‖² = ‖x‖² + ‖y‖²

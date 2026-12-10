@@ -39,6 +39,7 @@ def record_certificate(cert: Certificate, kb: KnowledgeBase) -> Certificate:
     if problem is not None:
         raise KernelError(f'KernelError: the kernel rejects the step to `{expr_str(cert.goal, kb)}`: {problem} -- '
                           f'the search accepted it, so this is a bug in Kurt; please report it, with this file')
+    cert.computed = run_state.calc_view
     if run_state.current_line[0] is not None:
         run_state.certificates_by_line.setdefault(run_state.current_line[0], []).append((cert, problem))
     return cert
@@ -48,7 +49,9 @@ Three things to notice. The kernel is called *every* time, not only in a test or
 A crash of the kernel counts as a rejection (`except Exception`): a bug in the kernel can make Kurt
 refuse a proof, never accept one. And a rejection is a `KernelError`, whose text says what it is:
 a disagreement between the search and the kernel, a bug in one of them. (The two lines with `began` only time the
-kernel, for `kurt --profile`: its seconds on the line; they change no verdict.)
+kernel, for `kurt --profile`: its seconds on the line; they change no verdict. The line with
+`cert.computed` notes in which view of `calc on` the step was found, so that its hint in the `.kurtc`
+is replayed only in that view.)
 
 <!-- cite: class KernelError -->
 ```python
@@ -84,6 +87,7 @@ class Certificate:
     values: dict[str, Expr] = field(default_factory=dict)   # the values of the variables (of the rule and of the facts)
     facts: list[Formula] = field(default_factory=list)      # the facts that match the parts of the premise
     fact_fresh: list[tuple[str, ...]] = field(default_factory=list)  # fresh names for `∀` parts of the premise, matched without their `∀`s
+    calc: list[Expr] = field(default_factory=list)          # the parts of the premise computed by the calculator (`calc on`), not facts (`calc_premise`)
     block: Optional[KnowledgeBase] = None   # for closing a block ('impl-intro', 'not-intro', 'forall-intro', 'exists-elim'): its level
 ```
 
@@ -106,10 +110,14 @@ The fields, by the kinds of steps:
   of parts of the premise that were matched without their `∀`s. The kernel strips the same `∀`s
   with the same names (`k_strip`) and then checks that those names are really fresh (§4.5).
 - `values` are the values of the variables, of the rule and of the facts, as a map from the name
-  to an expression; `facts` the facts that match the parts of the premise.
+  to an expression; `facts` the facts that match the parts of the premise; `calc` the parts of
+  the premise that the calculator computed instead (`calc on`: `1 > 0` of `$m > 0` with `$m := 1`,
+  §4.7).
 
 The method `step` only renders a certificate as a reason (`equal-elim` with `11`, `10`; `2` with
-`3`; `forall-intro` with `13-14`); it decides nothing:
+`3`; `forall-intro` with `13-14`; an instance that a rewriting step derived, not printed, by its
+rule, `equal-elim` with `K7(12)`, `16`, see `cite`; a part of the premise computed, `calc`); it
+decides nothing:
 
 <!-- cite: Certificate :: def step ... return self.kind, ([] if own_lines else [lines]), not own_lines -->
 ```python
@@ -119,13 +127,13 @@ def step(self, filename: str, own_lines: bool = False) -> tuple[str, list[str], 
     # `13-14` (the lines of the block; without them if the step is numbered by them,
     # `own_lines`) -- and whether they are written in brackets (`Reason` renders it, `cert`
     # shows the long form)
-    ref = lambda f: line_ref(f, filename)
+    ref = lambda f: cite(f, filename)
     match self.kind:
         case 'rule':
             assert self.rule is not None
             if self.form == 'fact':
                 return ref(self.rule), [], False
-            return ref(self.rule), [ref(f) for f in self.facts], True
+            return ref(self.rule), [ref(f) for f in self.facts] + (['calc'] if self.calc else []), True
         case 'top':
             return 'top-intro', [], False
         case 'calc':
@@ -206,6 +214,7 @@ class KbReader(Protocol):
     def role_symbol(self, role: str) -> Optional[str]: ...
     def calculate(self, e: Expr) -> Expr: ...
     def is_operator(self, s: str) -> bool: ...
+    def is_shape(self, s: str) -> bool: ...
     def is_infix(self, s: str) -> bool: ...
     def is_prefix(self, s: str) -> bool: ...
     def is_postfix(self, s: str) -> bool: ...
@@ -345,6 +354,8 @@ class KernelEnv:
         return self._call('calculate', self._kb.calculate, e)
     def is_operator(self, s: str) -> bool:
         return self._call('is_operator', self._kb.is_operator, s)
+    def is_shape(self, s: str) -> bool:
+        return self._call('is_shape', self._kb.is_shape, s)
     def is_infix(self, s: str) -> bool:
         return self._call('is_infix', self._kb.is_infix, s)
     def is_prefix(self, s: str) -> bool:
@@ -485,7 +496,7 @@ case 'case-elim':
         return 'the binary case-elimination rule is not in the theory'
     if not k_is_binary_or_elim_rule(cert.rule.simplified_expr, kb):
         return 'the supplied rule is not general binary disjunction elimination'
-    if cert.expr is not None or cert.form or cert.values or cert.premise_fresh or cert.conclusion_fresh or cert.fact_fresh:
+    if cert.expr is not None or cert.form or cert.values or cert.premise_fresh or cert.conclusion_fresh or cert.fact_fresh or cert.calc:
         return 'an n-ary case certificate has unexpected rule-instantiation data'
     if any(not k_known(f, kb) for f in cert.facts):
         return 'a case fact is not in the theory'
@@ -569,7 +580,7 @@ mixed = k_poly_sorts(cert.expr, cert.values, kb, k_stripped_names(cert, kb))
 if len(mixed) > 1:
     return f'the polymorphic binders of the rule range over different sorts {sorted(sorted(m) for m in mixed)}: one sort per use'
 if cert.form == 'fact':
-    if cert.premise_fresh or cert.conclusion_fresh or cert.facts:
+    if cert.premise_fresh or cert.conclusion_fresh or cert.facts or cert.calc:
         return 'a fact has no premise'
     instance = k_instance(cert.expr, cert.values, deps, kb, relativizable)
     return None if k_equal(instance, goal, kb) else f'the instance `{expr_str(instance, kb)}` is not the goal'
@@ -665,14 +676,32 @@ fact `p ∧ q` covers two of the three conjuncts at once. The guard `not any(r i
 remaining)` makes sure such a fact consumed the first part, so the recursion makes progress.
 Each strip of fresh names is used at most once (`strips[:i] + strips[i+1:]`).
 
+A part may also be covered by the calculator: with `calc on`, the search answers a part of the
+premise whose variables all got their values from the conclusion by computing it (`calc_premise`),
+and records it in `cert.calc` instead of a fact. The kernel computes each recorded part again, as
+for a step `'calc'` (`numeric_comparison_holds`, on the part and on its computed form: a
+comparison of numbers, false for anything with a variable), and a part of the premise's instance
+is covered by it only if it holds itself and computes to the same expression. So a `cert.calc`
+entry adds nothing the kernel doesn't check: it is a step `'calc'` inside the premise.
+
 <!-- cite: kernel_verify :: facts = [k_instance(f.simplified_expr ... return str(e) -->
 ```python
     facts = [k_instance(f.simplified_expr, cert.values, k_rule_dependencies(f.simplified_expr, f, kb), kb,
                         k_parametric_binders(f.simplified_expr, kb)) for f in cert.facts]
+    # a part of the premise computed by the calculator (`calc on`): a comparison of numbers that
+    # holds, as a step 'calc' -- a part with a variable doesn't compute (`numeric_comparison_holds`)
+    def computes(c: Expr) -> bool:
+        return numeric_comparison_holds(c, kb) or numeric_comparison_holds(calculate_normalized(c, kb), kb)
+    if not all(computes(c) for c in cert.calc):
+        return 'a part of the premise computed by the calculator does not hold'
+    computed = [calculate_normalized(c, kb) for c in cert.calc]
     def covered(part: Expr, strips: list[tuple[str, ...]]) -> bool:
         # `part` of the premise is an instance of a fact, or a `∀` whose body is (with one of
-        # the recorded fresh variables), or a conjunction of such parts
+        # the recorded fresh variables), or a conjunction of such parts -- or one that the
+        # calculator computed (`cert.calc`)
         if any(k_equal(part, fact, kb) for fact in facts):
+            return True
+        if computed and computes(part) and any(k_equal(calculate_normalized(part, kb), c, kb) for c in computed):
             return True
         if is_forall(part, kb) and isinstance(part, list) and isinstance(part[1], Token):
             for i, names in enumerate(strips):
@@ -1117,7 +1146,7 @@ def k_parametric_binders(rule: Expr, kb: KbReader) -> set[str]:
             case Token(label='SYMBOL', value=v) if isinstance(v, str):
                 if v not in where_ok:
                     bad.add(v)
-            case [Token(label='SYMBOL', value='='), a, b]:
+            case [Token(label='SYMBOL', value=v), a, b] if v == EQUAL_SYMBOL:
                 for side in (a, b):
                     if not isinstance(side, Token):
                         walk(side, where_ok)      # (a variable as a side of `=`: the identity, the same in every sort)
@@ -1414,12 +1443,12 @@ def k_takes_arguments(v: str, kb: KbReader) -> bool:
 <!-- cite: def k_is_operator_variable -->
 ```python
 def k_is_operator_variable(v: str, kb: KbReader) -> bool:
-    # a variable declared as an operator (`var ∘` with `infix ∘`), also by its fresh internal name
+    # a variable declared as an operator (`var ∘` with `notation _∘_`), also by its fresh internal name
     # (`$$07`, whose origin is `∘`)
     return k_takes_arguments(v, kb) or k_takes_arguments(run_state.origin_names.get(v, v), kb)
 ```
 
-An operator variable (`var ∘` with `infix ∘ 70 70`) is declared as an operator; in a stored formula
+An operator variable (`var ∘` with `notation _∘_ 70 70`) is declared as an operator; in a stored formula
 it has a fresh internal name (`$$07`), whose origin (`origin_names`, recorded when the name is
 made) is the declared one.
 
@@ -1434,13 +1463,13 @@ def k_has_kind(v: str, value: Expr, kb: KbReader) -> bool:
     if kb.is_bool(v):
         return k_is_statement(value, kb)
     if isinstance(value, Token) and value.label == 'SYMBOL' and isinstance(value.value, str) and k_is_operator_variable(value.value, kb):
-        return False            # (an operator is no object, so no term: only an operator variable takes one)
+        return False            # (an operator is not an object, so no term: only an operator variable takes one)
     return not k_is_statement(value, kb, as_operator=True)
 ```
 
 The kind check of a value: a `%`-variable takes a formula (`k_is_statement`, so never a bare
-operator); a `$`-variable a term -- what is no formula, also read as an operator: `(+)`, the
-operation of `group(R, (+), 0, (-))`, is a term, a bare `=` is neither a term nor a formula; an
+operator); a `$`-variable a term -- what is no formula, also read as an operator: `_+_`, the
+operation of `group(R, _+_, 0, -_)`, is a term, a bare `=` is neither a term nor a formula; an
 operator variable takes an operator, or an expression in its place, whose result has the
 variable's kind (`∘ := +`, `rel := sim` with a statement as its result).
 
@@ -1734,7 +1763,8 @@ else:
     assert matched_formulas is not None     # (the loop above only ends with a premise through `success`)
     cert = record_certificate(Certificate('rule', expr, expr_free_vars, proven_formula, 'impl', formula_expr,
                                    premise_fresh_vars, conclusion_fresh_vars, resolved_values(s_final),
-                                   list(matched_formulas), strips), kb)
+                                   [f for f in matched_formulas if f.keyword != CALC_PREMISE], strips,
+                                   calc=[f.expr for f in matched_formulas if f.keyword == CALC_PREMISE]), kb)
 
 return cert, s_final    # bingo!  found an implication (and a substitution)
 ```
@@ -1824,7 +1854,8 @@ def rebuild_certificate(h: dict, names: dict[str, str], goal: Expr, fixed: froze
     return Certificate('rule', goal, fixed, rule, h['form'], rule.simplified_expr,
                        tuple(fresh_name(c, names) for c in h['premise_fresh']), tuple(fresh_name(c, names) for c in h['conclusion_fresh']),
                        {fresh_name(c, names): canonical_to_fresh(expr_from_json(v), names) for c, v in h['values']},
-                       facts, [tuple(fresh_name(c, names) for c in fresh) for fresh in h['fact_fresh']])
+                       facts, [tuple(fresh_name(c, names) for c in fresh) for fresh in h['fact_fresh']],
+                       calc=[canonical_to_fresh(expr_from_json(c), names) for c in h.get('calc', [])])
 ```
 
 <!-- cite: def replay_step -->
@@ -1847,7 +1878,7 @@ def replay_step(j: dict, kb: KnowledgeBase, steps: ReplaySteps) -> bool:
         return False                        # (its number is taken, see `next_sub_line`)
     wanted = canonical_json(j['expr'])
     for h in steps.hints:
-        if any(h is u for u in steps.used) or canonical_json(h['goal']) != wanted:
+        if any(h is u for u in steps.used) or canonical_json(h['goal']) != wanted or bool(h.get('computed')) != run_state.calc_view:
             continue
         steps.used.append(h)                # (also while it is rebuilt: a step is no fact of its own)
         before, added_before = len(kb.theory), len(steps.added)
@@ -1857,9 +1888,11 @@ def replay_step(j: dict, kb: KnowledgeBase, steps: ReplaySteps) -> bool:
         if cert is None or kernel_verify(cert, kb) is not None:
             del kb.theory[before:], steps.added[added_before:]      # (steps it needed, and it isn't one)
             continue
+        cert.computed = run_state.calc_view
         line_str = str(j['line'])
         reason = step_reason([cert], key[0], line_str)
         step = Formula(kb, goal, expr_str(goal, kb), line_str, key[0], '', reason, keyword='')
+        step.instance_step = bool(j.get('instance'))
         kb.theory_append(step)
         steps.added.append((step, cert))
         return True
@@ -1879,6 +1912,8 @@ def replay_certificate(goal: Expr, fixed: frozenset[str], kb: KnowledgeBase) -> 
     if not hints:
         return None, False
     for h in list(hints):
+        if bool(h.get('computed')) != run_state.calc_view:
+            continue                # (found in the other view of `calc on`, see `certificate_to_json`)
         before = len(kb.theory)
         steps = ReplaySteps(hints)
         try:
@@ -1889,13 +1924,15 @@ def replay_certificate(goal: Expr, fixed: frozenset[str], kb: KnowledgeBase) -> 
             if cert is None or kernel_verify(cert, kb) is not None:
                 del kb.theory[before:]      # (the steps replayed for it)
                 continue
+            cert.computed = run_state.calc_view
         except Exception:       # a damaged `.kurtc`: only a hint that doesn't work
             del kb.theory[before:]
             continue
         hints[:] = [g for g in hints if g is not h and not any(g is u for u in steps.used)]
         for step, step_cert in steps.added:
             run_state.certificates_by_line.setdefault(key, []).append((step_cert, None))
-            log(kb, step.formula_str(kb), step.reason, kb.level)      # (as the search shows a step it derived)
+            if not step.instance_step:
+                log(kb, step.formula_str(kb), step.reason, kb.level)      # (as the search shows a step it derived)
         run_state.replayed += 1 + len(steps.added)
         run_state.certificates_by_line.setdefault(key, []).append((cert, None))
         return cert, True

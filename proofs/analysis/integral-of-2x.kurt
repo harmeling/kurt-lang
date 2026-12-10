@@ -1,6 +1,6 @@
 load integral
-; the integral of 2x from 0 to 1 is 1: x^2 is an antiderivative of 2x
 calc on
+; the integral of 2x from 0 to 1 is 1: x^2 is an antiderivative of 2x
 0 <= 1
 2 ∈ Nat
 0 < 2
@@ -17,7 +17,5 @@ let y
         diff x y (2 * x)
         cont x y (2 * x)
 integrable x (0, 1) (2 * x)
-calc off
 (integral x (0, 1) (2 * x)) = 1 ^ 2 - 0 ^ 2          ; by ftc
-calc on
 (integral x (0, 1) (2 * x)) = 1

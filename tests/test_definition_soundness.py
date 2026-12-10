@@ -39,7 +39,7 @@ false
 ''',
     'diagonal_argument': '''load propositional
 const rel
-infix rel 50 50
+notation _rel_ 50 50
 def c rel $x iff not ($x rel $x)
 assume c rel c
     not (c rel c)
@@ -50,8 +50,8 @@ false
 ''',
     'calculator_argument': '''load number
 const plus
-infix plus 60 60
-builtin plus add
+notation _plus_ 60 60
+builtin _plus_ add
 def c plus $x = 0
 c plus 0 = 0
 c plus 1 = 0
@@ -69,8 +69,8 @@ not (0 = 1)
 false
 ''',
     'calculator_head': '''load number
-infix plus 60 60
-builtin plus add
+notation _plus_ 60 60
+builtin _plus_ add
 def $x plus $y = 0
 1 plus 0 = 0
 calc on
@@ -135,10 +135,10 @@ class TestDefinitionSoundness(unittest.TestCase):
 
     def test_conservative_definitions_still_work(self):
         sources = [
-            'load group\ndef $a ∘ $b = $a\n',
+            'load group\nnotation _⊙_ 70 70\ndef $a ⊙ $b = $a\n',
             'load propositional\ndef p iff true, q iff p\np\nq\n',
             'load number\ndef square($x) = $x * $x\ncalc on\nsquare(3) = 9\n',
-            'load equality\nbrackets ⟨ ⟩\nconst b\ndef q = ⟨b, b⟩\nq = ⟨b, b⟩\n',
+            'load equality\nnotation ⟨_⟩\nconst b\ndef q = ⟨b, b⟩\nq = ⟨b, b⟩\n',
             'load propositional\ndef negate(%A) iff not %A\nnegate(true) iff not true\n',
         ]
         for strict in (False, True):

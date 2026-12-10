@@ -26,8 +26,9 @@
 load logic, equality
 
 prop parent 0, female 0
-arity parent (_, _), female 1
-arity child (_, _), mother (_, _), father (_, _), grandparent (_, _), sibling (_, _), aunt (_, _)
+notation parent(_,_)
+arity female 1
+notation child(_,_), mother(_,_), father(_,_), grandparent(_,_), sibling(_,_), aunt(_,_)
 const parent, female
 
 use parent($x, $y) ⇒ ¬parent($y, $x)                                     "asymmetric"

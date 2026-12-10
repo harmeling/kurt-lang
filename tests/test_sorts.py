@@ -74,7 +74,7 @@ class TestOptionalSorts(unittest.TestCase):
             with open(helper, 'w') as stream:
                 stream.write('sort item\nitem c\nprop P\narity P 1\nuse P c "typed"\n')
             session = kurt.Session(kurt.RunConfig(paths=(tmp,)))
-            result = session.check_text('load typed\nlist item typed\n')
+            result = session.check_text('load typed\nitem\n')
             self.assertTrue(result.ok, result.error)
             self.assertIn('item c 0', result.output)
 
@@ -84,7 +84,7 @@ class TestOptionalSorts(unittest.TestCase):
             with open(helper, 'w') as stream:
                 stream.write('sort nat\n')
             session = kurt.Session(kurt.RunConfig(paths=(tmp,)))
-            result = session.check_text('load categories\nlist sort categories\n')
+            result = session.check_text('load categories\nsort\n')
             self.assertTrue(result.ok, result.error)
             self.assertIn('sort nat', result.output)
             self.assertIn('categories.kurt:1', result.output)
@@ -161,14 +161,14 @@ class TestOptionalSorts(unittest.TestCase):
 
     def test_binding_operator_propagates_sort_to_bound_variable(self):
         good = kurt.check_text(
-            'sort item\narity λ 2\nbinder λ 90\nitem λ 0 1 2\n'
+            'sort item\narity λ 2\nbinder λ\nitem λ 0 1 2\n'
             'prop P 0\narity P 1\nuse P (λ x x)\n'
         )
         self.assertTrue(good.ok, good.error)
 
         # (a constant of another sort is refused; one without a sort takes it, todo 34)
         bad = kurt.check_text(
-            'sort item, other\narity λ 2\nbinder λ 90\nitem λ 0 1 2\n'
+            'sort item, other\narity λ 2\nbinder λ\nitem λ 0 1 2\n'
             'other c\nconst c\nprop P 0\narity P 1\nuse P (λ x c)\n'
         )
         self.assertFalse(bad.ok)
@@ -181,7 +181,7 @@ class TestOptionalSorts(unittest.TestCase):
 
 
 HEAD = 'load propositional, equality, logic\n'
-NUMBERS = 'sort set real\ninfix + 60 60\ninfix ∈ 25 25\nprop ∈ 0\nset ∈ 1 2\nreal + 0 1 2\n'
+NUMBERS = 'sort set real\nnotation _+_ 60 60\nnotation _∈_ 25 25\nprop _∈_ 0\nset _∈_ 1 2\nreal _+_ 0 1 2\n'
 
 
 def check(text: str, **options) -> 'kurt.CheckResult':
@@ -244,12 +244,12 @@ class TestSubsorts(unittest.TestCase):
 
 class TestFitting(unittest.TestCase):
     def test_a_value_of_a_subsort_fits_a_bigger_position(self):
-        result = check(HEAD + 'sort set real\ninfix + 60 60\ninfix ∈ 25 25\nprop ∈ 0\nset ∈ 1 2\nreal + 0 1 2\n'
+        result = check(HEAD + 'sort set real\nnotation _+_ 60 60\nnotation _∈_ 25 25\nprop _∈_ 0\nset _∈_ 1 2\nreal _+_ 0 1 2\n'
                        'real a, b\nuse (a + b) ∈ b\n')
         self.assertTrue(result.ok, result.error)
 
     def test_a_value_of_a_bigger_sort_does_not_fit(self):
-        result = check(HEAD + 'sort set real\ninfix + 60 60\nreal + 0 1 2\nset s\nuse s + s = s\n')
+        result = check(HEAD + 'sort set real\nnotation _+_ 60 60\nreal _+_ 0 1 2\nset s\nuse s + s = s\n')
         self.assertFalse(result.ok)
         self.assertIn('must have sort `real`', result.error or '')
 
@@ -278,16 +278,25 @@ class TestDefault(unittest.TestCase):
         self.assertIn('can not be the default', check('default prop\n').error or '')
 
     def test_default_gives_new_constants_variables_and_positions_their_sort(self):
-        result = check(HEAD + 'sort real\ndefault real\ninfix ** 70 70\nconst c\nuse c ** $x = $x\ninfo c\ninfo **\n')
+        result = check(HEAD + 'sort real\ndefault real\nnotation _**_ 70 70\nconst c\nuse c ** $x = $x\ninfo c\ninfo **\n')
         self.assertTrue(result.ok, result.error)
-        self.assertIn('real ** 0 1 2', result.output)
+        self.assertIn('real _**_ 0 1 2', result.output)
         self.assertIn('real c', result.output)
         self.assertIn('(by default)', result.output)
 
-    def test_the_last_default_counts_from_its_line_on(self):
-        result = check(HEAD + 'sort a, b\ndefault a\nconst x\nuse x = x\ndefault b\nconst y\nuse y = y\ninfo x\ninfo y\n')
+    def test_default_counts_from_its_line_on(self):
+        result = check(HEAD + 'sort a, b\nconst x\nuse x = x\ndefault b\nconst y\nuse y = y\ninfo x\ninfo y\n')
         self.assertTrue(result.ok, result.error)
-        self.assertIn('a x 0', result.output)
+        self.assertNotIn('b x 0', result.output)
+        self.assertIn('b y 0', result.output)
+
+    def test_default_is_said_once(self):
+        result = check(HEAD + 'sort a, b\ndefault a\nconst x\nuse x = x\ndefault b\n')
+        self.assertFalse(result.ok)
+        self.assertIn('already in force since line', result.error or '')
+        # a `sandbox` is scratch, as a file of its own: once there too
+        result = check(HEAD + 'sort a, b\ndefault a\nsandbox\n    default b\n    const y\n    use y = y\n    info y\n')
+        self.assertTrue(result.ok, result.error)
         self.assertIn('b y 0', result.output)
 
     def test_default_does_not_cross_load(self):
@@ -305,7 +314,7 @@ class TestDefault(unittest.TestCase):
 class TestInference(unittest.TestCase):
     def test_a_constant_takes_the_sort_of_its_first_sorted_use(self):
         # (a sorted rule doesn't apply to an unsorted constant: without the inference, this failed)
-        result = check(HEAD + 'sort real\ninfix + 60 60\nreal + 0 1 2\nuse $a + 0 = $a\nconst x\nx + 0 = x\n'
+        result = check(HEAD + 'sort real\nnotation _+_ 60 60\nreal _+_ 0 1 2\nuse $a + 0 = $a\nconst x\nx + 0 = x\n'
                        'const y, z\nuse y = z\n')
         self.assertTrue(result.ok, result.error)
         self.assertIn('real x', result.output)
@@ -319,14 +328,14 @@ class TestInference(unittest.TestCase):
             self.assertIn('declare `real x` before that use', result.error or '')
 
     def test_a_conflicting_later_use_names_both_places(self):
-        result = check(HEAD + 'sort real, vec\ninfix + 60 60\ninfix · 70 70\nreal + 0 1 2\nvec · 0 1 2\n'
+        result = check(HEAD + 'sort real, vec\nnotation _+_ 60 60\nnotation _·_ 70 70\nreal _+_ 0 1 2\nvec _·_ 0 1 2\n'
                        'const x\nuse x + x = x\nuse x · x = x\n')
         self.assertFalse(result.ok)
         self.assertIn('`x` has the sort `real` (inferred at line 8), but here it is used as `vec`', result.error or '')
 
     def test_the_default_decides_at_an_element_not_at_a_set(self):
-        # (the left of `∈`, the membership of the calculator, `builtin ∈ element`, is an element)
-        result = check(HEAD + NUMBERS + 'builtin ∈ element\ndefault real\nconst x, A\nuse x ∈ A\ninfo x\ninfo A\n')
+        # (the left of `∈`, the membership of the calculator, `builtin _∈_ element`, is an element)
+        result = check(HEAD + NUMBERS + 'builtin _∈_ element\ndefault real\nconst x, A\nuse x ∈ A\ninfo x\ninfo A\n')
         self.assertTrue(result.ok, result.error)
         self.assertIn('real x 0', result.output)
         self.assertIn('set A 0', result.output)
@@ -356,7 +365,7 @@ class TestCoreSorts(unittest.TestCase):
         self.assertFalse(check('term x\n').ok)
 
     def test_every_value_fits_where_any_is_required(self):
-        result = check('load natural\nconst f\narity f 1\nany f 1\nuse f 3 = f {1}\n')
+        result = check('load natural\nconst f\narity f 1\nany f_ 1\nuse f 3 = f {1}\n')
         self.assertTrue(result.ok, result.error)
 
     def test_a_value_of_sort_any_fits_no_other_sort(self):
@@ -501,9 +510,9 @@ class TestElements(unittest.TestCase):
 
     def test_a_declaration_of_the_sort_of_a_sets_elements_is_gone(self):
         # (`real ∈ Odd`, todo 34, is no declaration any more: a fact or a declaration gives no sort, todo 35)
-        result = check(HEAD + NUMBERS + 'builtin ∈ element\nconst Odd\nreal ∈ Odd\n')
+        result = check(HEAD + NUMBERS + 'builtin _∈_ element\nconst Odd\nreal ∈ Odd\n')
         self.assertFalse(result.ok)
-        result = check(HEAD + NUMBERS + 'builtin ∈ element\nconst Odd\nconst x\nuse x ∈ Odd\ninfo x\n')
+        result = check(HEAD + NUMBERS + 'builtin _∈_ element\nconst Odd\nconst x\nuse x ∈ Odd\ninfo x\n')
         self.assertTrue(result.ok, result.error)
         self.assertNotIn('real x 0', result.output)
 

@@ -6,19 +6,19 @@
 ; itself (`initial_kb`): the parse rule of `local` (below) and the marker of bound variables.
 
 ;; syntax
-brackets ( )                                 ; for grouping during parsing
-infix    ","  5  4                           ; for lists and tuples: `a, b, c` is one list, `(a, b, c)` the triple, `(a, (b, c))` a pair
+notation (_)                                 ; for grouping during parsing
+notation "_,_" 5 4                           ; for lists and tuples: `a, b, c` is one list, `(a, b, c)` the triple, `(a, (b, c))` a pair
                                              ; (quoted, because a comma separates declarations)
 const    ","                                 ; the fixed tuple/list constructor
-infix    " " 90 90                           ; space for function applications, binds most tightly
+notation "_ _" 90 90                         ; space for function applications, binds most tightly
                                              ; (`f(x)` without a space binds more tightly still, 95:
                                              ; `inv det(A)` is `inv (det A)`)
 
 const true                                   ; declare constant symbol
-prop  true                                   ; true has type prop
-infix implies 13 12                          ; logical implies, right associative (since 13>12)
-infix and     16 16                          ; and operator
-prop  implies 0 1 2, and 0 1 2               ; both take and give statements
+prop  true                                   ; `true` is a statement
+notation _implies_ 13 12                     ; logical implies, right associative (since 13>12)
+notation _and_ 16 16                         ; and operator
+prop _implies_ 0 1 2, _and_ 0 1 2            ; both take and give statements
 const implies, and                           ; both are constants
 flat  and                                    ; conjunctions need no nesting
 sym   and                                    ; `A and B` is the same as `B and A`
@@ -58,14 +58,14 @@ sym   and                                    ; `A and B` is the same as `B and A
 ;; meanings the engine implements for symbols that theories declare
 ;
 ; nothing has such a meaning by its name: a trusted theory assigns it with `builtin` (doc/kurt-ref.md §10) -- propositional.kurt `builtin iff equivalence, or disjunction, not negation, false falsum`,
-; equality.kurt `builtin = equality`, and the calculator's operations, e.g. number.kurt `builtin
-; + add, * multiply, ...` and matrix.kurt `builtin [ ] matrixbrackets` (computed with `calc on`). The
+; equality.kurt `builtin _=_ equality`, and the calculator's operations, e.g. number.kurt `builtin
+; _+_ add, _*_ multiply, ...` and matrix.kurt `builtin [ ] matrixbrackets` (computed with `calc on`). The
 ; quantifiers too: logic.kurt declares `forall`/`exists` with `builtin forall universal, exists
 ; existential` -- without `load logic` there are no quantifiers, and no `let`/`pick`.
 
 ;; substitution operator
 arity  sub 3                                 ; operator for substitutions
-binder sub 90                                ; first arg must be a variable that is bound
+binder sub                                   ; first arg must be a variable that is bound
 
 ; The minimal core deliberately has no aliases. `propositional.kurt` supplies the familiar aliases for
 ; propositional syntax (`⊤`, `⇒`, `∧`, ...), and `logic.kurt` the quantifiers with `∀` and `∃`.

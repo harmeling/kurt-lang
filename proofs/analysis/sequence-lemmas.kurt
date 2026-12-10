@@ -1,0 +1,229 @@
+;; sequence-lemmas.kurt
+; the lemmas of the proofs about sequences (one-over-n.kurt, n-diverges.kurt, harmonic-diverges.kurt
+; and harmonic-to-infinity.kurt load this file): facts about numbers and the harmonic sums, proved
+; from the theories, no axiom here. The facts marked `local` are steps on the way, not exported.
+load sequences
+calc on
+
+var x, y, z, e, m
+
+; there are natural numbers beyond any two numbers: one beyond the larger of the two (the cases
+; are about `let a, b`, since a `case` doesn't close for a schema variable `$a`)
+show ∃ m ∈ Nat (m > $a ∧ m > $b)                                      "nat-beyond"
+proof
+    let a, b
+        a < b ∨ a = b ∨ a > b                      ; trichotomy
+        case a < b                                 ; b is the larger
+            ∃ n ∈ Nat (n > b)                      ; archimedes
+            pick n ∈ Nat ∧ n > b
+                n > a
+                ∃ m ∈ Nat (m > a ∧ m > b)
+        case a = b
+            ∃ n ∈ Nat (n > b)
+            pick n ∈ Nat ∧ n > b
+                n > a
+                ∃ m ∈ Nat (m > a ∧ m > b)
+        case a > b                                 ; a is the larger
+            ∃ n ∈ Nat (n > a)
+            pick n ∈ Nat ∧ n > a
+                n > b
+                ∃ m ∈ Nat (m > a ∧ m > b)
+        ∃ m ∈ Nat (m > a ∧ m > b)
+    ∃ m ∈ Nat (m > $a ∧ m > $b)
+qed
+
+; a number close to y is below y plus the distance
+show abs(x - y) < e  ⇒  x < y + e                                     "abs-lt-bound"
+proof
+    assume abs(x - y) < e
+        abs(x - y) >= x - y                        ; abs-ge-self
+        x - y < e
+        (x - y) + y < e + y
+        x < y + e
+qed
+
+; two numbers close to the same z are close to each other
+show abs(x - z) < e ∧ abs(y - z) < e  ⇒  y - x < 2 * e                "close-to-same"
+proof
+    assume abs(x - z) < e ∧ abs(y - z) < e
+        abs(y - z) >= y - z                        ; abs-ge-self
+        y - z < e
+        abs(x - z) = abs(z - x)                    ; abs-sub-sym
+                   >= z - x                        ; abs-ge-self
+        z - x < e
+        (y - z) + (z - x) < e + e                  ; lt-add-lt
+        y - x < 2 * e
+qed
+
+; if m is beyond 1/e, then 1/m is below e
+show e > 0 ∧ m > 1 / e  ⇒  abs(1 / m) < e                             "recip-small"
+proof
+    assume e > 0 ∧ m > 1 / e
+        1 / e > 0                                  ; div-pos
+        m > 0
+        1 / m > 0
+        1 / m >= 0
+        abs(1 / m) = 1 / m                         ; abs-nonneg
+        m * e > (1 / e) * e                        ; gt-mul-pos
+        m * e > 1
+        (m * e) / m > 1 / m                        ; gt-div-pos
+        e > 1 / m
+        abs(1 / m) < e
+qed
+
+; three small facts of the order, for the steps of the inductions below
+show x < x + 1                                                         local "lt-succ"
+proof
+    0 < 1
+    0 + x < 1 + x                                  ; lt-add
+qed
+
+show x ∈ Nat  ⇒  1 <= x + 1                                           local "succ-ge-one"
+proof
+    assume x ∈ Nat
+        0 <= x                                     ; nat-nonneg
+        0 + 1 <= x + 1                             ; le-add
+qed
+
+show x > 0  ⇒  x + y > y                                               local "add-pos"
+proof
+    assume x > 0
+        x + y > 0 + y                              ; gt-add
+qed
+
+; the smaller of two positive numbers has the larger reciprocal
+show 0 < x ∧ x <= y  ⇒  1 / y <= 1 / x                           local "recip-le"
+proof
+    assume 0 < x ∧ x <= y
+        y > 0
+        1 / y > 0                                  ; div-pos
+        x * (1 / y) <= y * (1 / y)                 ; le-mul-pos
+        y * (1 / y) = 1
+        x * (1 / y) <= 1
+        (x * (1 / y)) / x <= 1 / x                 ; le-div-pos
+        (x * (1 / y)) / x = 1 / y
+        1 / y <= 1 / x
+qed
+
+; the k terms 1/(m+1), ..., 1/(m+k) after the m-th partial sum, for k <= m: each is at least
+; 1/(2m), so together at least k/(2m) (by induction on k)
+show m ∈ Nat ∧ m > 0  ⇒  ∀ k ∈ Nat (k <= m  ⇒  (sum i (1, m + k) (1 / i)) >= (sum i (1, m) (1 / i)) + k / (2 * m))   local "harmonic-terms"
+proof
+    assume m ∈ Nat ∧ m > 0
+        2 * m > 0
+        ; no term: nothing is added
+        assume 0 <= m
+            0 / (2 * m) = 0
+            (sum i (1, m) (1 / i)) + 0 / (2 * m) = (sum i (1, m) (1 / i))
+                = (sum i (1, m + 0) (1 / i))
+            (sum i (1, m + 0) (1 / i)) >= (sum i (1, m) (1 / i)) + 0 / (2 * m)
+        ; one term more: 1/(m+k+1) is at least 1/(2m)
+        let k ∈ Nat
+            assume k <= m  ⇒  (sum i (1, m + k) (1 / i)) >= (sum i (1, m) (1 / i)) + k / (2 * m)
+                assume k + 1 <= m
+                    k < k + 1                                      ; lt-succ
+                    k < m
+                    k <= m
+                    (sum i (1, m + k) (1 / i)) >= (sum i (1, m) (1 / i)) + k / (2 * m)
+                    m + k ∈ Nat                                    ; nat-add
+                    1 <= (m + k) + 1                               ; succ-ge-one
+                    0 < (m + k) + 1
+                    m + (k + 1) <= m + m                           ; le-add
+                    m + m = 2 * m                                  ; two-times
+                    (m + k) + 1 <= 2 * m
+                    1 / (2 * m) <= 1 / ((m + k) + 1)               ; recip-le
+                    (sum i (1, (m + k) + 1) (1 / i)) = 1 / ((m + k) + 1) + (sum i (1, m + k) (1 / i))   ; sum-last
+                    1 / ((m + k) + 1) + (sum i (1, m + k) (1 / i)) >= 1 / (2 * m) + (sum i (1, m + k) (1 / i))   ; ge-add
+                    (sum i (1, m + k) (1 / i)) + 1 / (2 * m) >= ((sum i (1, m) (1 / i)) + k / (2 * m)) + 1 / (2 * m)   ; ge-add
+                    k / (2 * m) + 1 / (2 * m) = (k + 1) / (2 * m)  ; div-add-pos
+                    (sum i (1, m + (k + 1)) (1 / i)) = 1 / ((m + k) + 1) + (sum i (1, m + k) (1 / i))
+                        >= 1 / (2 * m) + (sum i (1, m + k) (1 / i))
+                        >= ((sum i (1, m) (1 / i)) + k / (2 * m)) + 1 / (2 * m)
+                        = (sum i (1, m) (1 / i)) + (k + 1) / (2 * m)
+        ∀ k ∈ Nat (k <= m  ⇒  (sum i (1, m + k) (1 / i)) >= (sum i (1, m) (1 / i)) + k / (2 * m))   ; induction
+qed
+
+; a number at least y + e is at least e beyond y
+show x >= y + e  ⇒  x - y >= e                                        local "sub-bound"
+proof
+    assume x >= y + e
+        x - y >= (y + e) - y                       ; ge-sub
+        (y + e) - y = e - (y - y)                  ; add-sub
+            = e - 0
+            = e
+        x - y >= e
+qed
+
+; the m terms 1/(m+1), ..., 1/(2m) add at least 1/2: harmonic-terms with k = m
+show m ∈ Nat ∧ m > 0  ⇒  (sum i (1, 2 * m) (1 / i)) - (sum i (1, m) (1 / i)) >= 1 / 2   "harmonic-block"
+proof
+    assume m ∈ Nat ∧ m > 0
+        ∀ k ∈ Nat (k <= m  ⇒  (sum i (1, m + k) (1 / i)) >= (sum i (1, m) (1 / i)) + k / (2 * m))   ; harmonic-terms
+        m ∈ Nat
+        m <= m
+        m <= m  ⇒  (sum i (1, m + m) (1 / i)) >= (sum i (1, m) (1 / i)) + m / (2 * m)
+        (sum i (1, m + m) (1 / i)) >= (sum i (1, m) (1 / i)) + m / (2 * m)
+        2 * m > 0
+        m / (2 * m) = ((1 / 2) * (2 * m)) / (2 * m)
+            = 1 / 2                                        ; mul-div-pos
+        m + m = 2 * m                                      ; two-times
+        (sum i (1, 2 * m) (1 / i)) = (sum i (1, m + m) (1 / i))
+            >= (sum i (1, m) (1 / i)) + m / (2 * m)
+            = (sum i (1, m) (1 / i)) + 1 / 2
+        (sum i (1, 2 * m) (1 / i)) - (sum i (1, m) (1 / i)) >= 1 / 2   ; sub-bound
+qed
+
+; the partial sums of the harmonic series grow: every term is positive (by induction on b)
+var a, b, c, d
+show a ∈ Nat ∧ b ∈ Nat ∧ a > 0 ∧ b > a  ⇒  (sum i (1, b) (1 / i)) >= (sum i (1, a) (1 / i))   "harmonic-grows"
+proof
+    assume a ∈ Nat ∧ b ∈ Nat ∧ a > 0 ∧ b > a
+        ; the first sum, n = 0, is before a
+        assume 0 >= a
+            false
+            (sum i (1, 0) (1 / i)) >= (sum i (1, a) (1 / i))
+        ; one term more, n + 1: it is positive
+        let n ∈ Nat
+            assume n >= a  ⇒  (sum i (1, n) (1 / i)) >= (sum i (1, a) (1 / i))
+                assume n + 1 >= a
+                    1 <= n + 1                                      ; succ-ge-one
+                    0 < n + 1
+                    1 / (n + 1) > 0                                 ; div-pos
+                    (sum i (1, n + 1) (1 / i)) = 1 / (n + 1) + (sum i (1, n) (1 / i))   ; sum-last
+                    a <= n ∨ n + 1 <= a                             ; nat-discrete
+                    case a <= n                                     ; a is at most n: the induction hypothesis
+                        (sum i (1, n) (1 / i)) >= (sum i (1, a) (1 / i))
+                        1 / (n + 1) + (sum i (1, n) (1 / i)) > (sum i (1, n) (1 / i))   ; add-pos
+                        (sum i (1, n + 1) (1 / i)) = 1 / (n + 1) + (sum i (1, n) (1 / i))
+                            > (sum i (1, n) (1 / i))
+                            >= (sum i (1, a) (1 / i))
+                        (sum i (1, n + 1) (1 / i)) >= (sum i (1, a) (1 / i))
+                    case n + 1 <= a                                 ; a is n + 1: the same sum
+                        n + 1 = a                                   ; le-ge-antisym
+                        (sum i (1, n + 1) (1 / i)) = (sum i (1, a) (1 / i))
+                        (sum i (1, n + 1) (1 / i)) >= (sum i (1, a) (1 / i))
+                    (sum i (1, n + 1) (1 / i)) >= (sum i (1, a) (1 / i))
+        ∀ n ∈ Nat (n >= a  ⇒  (sum i (1, n) (1 / i)) >= (sum i (1, a) (1 / i)))   ; induction
+        b >= a
+        b >= a  ⇒  (sum i (1, b) (1 / i)) >= (sum i (1, a) (1 / i))
+        (sum i (1, b) (1 / i)) >= (sum i (1, a) (1 / i))
+qed
+
+; two lower bounds add up
+show x - y >= c ∧ y >= d  ⇒  x >= d + c                                "add-bounds"
+proof
+    assume x - y >= c ∧ y >= d
+        (x - y) + y >= c + y                                        ; ge-add
+        y + c >= d + c                                              ; ge-add
+        x >= y + c
+        x >= d + c
+qed
+
+; half of a number beyond 2b is beyond b
+show m > 2 * b  ⇒  m / 2 > b                                           "halve"
+proof
+    assume m > 2 * b
+        m / 2 > (2 * b) / 2                                         ; gt-div-pos
+        (2 * b) / 2 = b                                             ; mul-div-pos
+        m / 2 > b
+qed

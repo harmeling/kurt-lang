@@ -1,4 +1,4 @@
-; 34-alias.kurt
+; 36-alias.kurt
 
 ; `alias NEW OLD` gives an existing symbol an additional name -- most often
 ; used to offer a nicer Unicode spelling next to an ASCII one.  The core
@@ -7,7 +7,7 @@
 ; also answers to `⇒` (try `parse A ⇒ B` after declaring `prop A, B`), and
 ; likewise `¬` to `not` and `∧` to `and`.
 
-infix "xor" 15 15
+notation _xor_ 15 15
 alias "^" xor          ; `^` is now just another name for `xor`
 
 ; `A ^ B` below is logged as a restatement of the axiom: an alias is resolved to its
@@ -24,7 +24,7 @@ A ^ B                  ; same formula, either spelling
 ; inference step to unfold (see `dev/dev-notes.md`'s 2025-04-17 notes).
 
 ; In Kurt's own theories this is the rule: the standard name of every symbol is an ASCII word,
-; and the Unicode symbol is its alias -- set.kurt has `infix union 30 30` and `alias ∪ union`,
+; and the Unicode symbol is its alias -- set.kurt has `notation _union_ 30 30` and `alias ∪ union`,
 ; `in` and `∈`, `subset` and `⊂`, `emptyset` and `∅` (the whole table: doc/kurt-ref.md §4.7). A
 ; proof may write either, and each line is printed as it was written. (Your own files may declare
 ; Unicode symbols as they like.)

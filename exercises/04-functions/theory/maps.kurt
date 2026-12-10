@@ -20,11 +20,11 @@
 ;     "injective"     injective(f, A) ⇔ ∀ x ∈ A ∀ y ∈ A (f x = f y ⇒ x = y)
 ;     "surjective"    surjective(f, A, B) ⇔ ∀ y ∈ B ∃ x ∈ A (f x = y)
 ;     "bijective"     bijective(f, A, B) ⇔ injective(f, A) ∧ surjective(f, A, B)
-;     "comp"          f : A → B ∧ x ∈ A ⇒ (g ∘ f) x = g (f x)
-;     "comp-map"      f : A → B ∧ g : B → C ⇒ g ∘ f : A → C
 ;
 ; and from set.kurt (the ones you will need most):
 ;
+;     "compose-apply"     f : A → B ∧ g : B → C ∧ x ∈ A ⇒ (g ∘ f) x = g (f x)
+;     "compose-mapping"   f : A → B ∧ g : B → C ⇒ g ∘ f : A → C
 ;     "extensionality"    A = B ⇔ ∀ c (c ∈ A ⇔ c ∈ B)
 ;     "subset"            A ⊂ B ⇔ ∀ c (c ∈ A ⇒ c ∈ B)
 ;     "separation"        a ∈ {x ∈ A | P(x)} ⇔ a ∈ A ∧ P(a)
@@ -34,10 +34,8 @@
 ; This file is the scene of the exercises: they load it with `load theory/maps`. Don't change it.
 load set
 
-infix ∘ 60 60           ; stronger than ∈, ∪, ∩: `g ∘ f : A → C` is `(g ∘ f) : (A → C)`
-const ∘
-arity injective (_, _), surjective (_, _, _), bijective (_, _, _)
-prop injective 0, surjective 0, bijective 0
+notation injective(_,_), surjective(_,_,_), bijective(_,_,_)
+prop injective(_,_) 0, surjective(_,_,_) 0, bijective(_,_,_) 0
 
 ; a map takes the elements of A to elements of B
 set $m                          ; a mapping is a set of pairs (a fact `m : A → B` gives no sort)
@@ -51,7 +49,3 @@ qed
 def injective($f, $A) ⇔ ∀ $x ∈ $A ∀ $y ∈ $A ($f($x) = $f($y) ⇒ $x = $y)          "injective"
 def surjective($f, $A, $B) ⇔ ∀ $y ∈ $B ∃ $x ∈ $A ($f($x) = $y)                  "surjective"
 def bijective($f, $A, $B) ⇔ injective($f, $A) ∧ surjective($f, $A, $B)         "bijective"
-
-; g ∘ f is the map from A to C that takes x to g (f x)
-use $f : $A → $B ∧ $x ∈ $A ⇒ ($g ∘ $f) $x = $g($f($x))                        "comp"
-use $f : $A → $B ∧ $g : $B → $C ⇒ $g ∘ $f : $A → $C                            "comp-map"

@@ -2,8 +2,8 @@
 load equality, logic
 
 ; define function symbols for infix and prefix notations
-infix  +  60 60           ; binary plus
-prefix -     80           ; unary minus
+notation _+_ 60 60        ; binary plus
+notation -_ 80            ; unary minus
 var x, y, z
 
 ; group axioms

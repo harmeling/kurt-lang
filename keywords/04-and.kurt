@@ -2,7 +2,7 @@
 
 ; `and` is Kurt's other built-in connective (also declared in `minimal.kurt`).
 ; Two already-proven facts can always be combined into a conjunction -- the
-; rule is called "and-intro", and it is hard-coded, no `load` required:
+; rule is called "and-intro", and it is hard-coded, nothing to load first:
 
 
 use A

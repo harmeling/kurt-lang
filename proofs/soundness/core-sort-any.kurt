@@ -15,7 +15,7 @@ expect "TypeError" "must have sort `set`"
 ; every value fits an `any` position: a number, a set, a symbol without a sort
 const f, u
 arity f 1
-any f 1
+any f_ 1
 use f 3 = f {1}                      ; (only the sorts are checked: `use`)
 use f u = f 3
 

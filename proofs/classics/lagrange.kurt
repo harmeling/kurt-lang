@@ -1,30 +1,31 @@
 ; Lagrange's theorem: for a subgroup H of a finite group G, |G| = [G : H] · |H| -- the number of
 ; elements of G is the number of left cosets of H times the number of elements of H; so |H| divides
-; |G|. First the cosets: they partition G, and each is in bijection with H (h ↦ a ∘ h, a mapping of
+; |G|. First the cosets: they partition G, and each is in bijection with H (h ↦ a ⋆ h, a mapping of
 ; set.kurt built as a set of pairs); then the counting, with the finite sets of finite.kurt
 ; (`hassize(A, n)`: A has n elements), by induction on the number of elements of a union of cosets.
 ; Hypotheses: `G` is a group and `H` a subgroup, as `use` lines about new constants (nothing else is
 ; known about them).
 load group
 load finite             ; finite sets: `bijection`, `hassize`
-load divisibility       ; `∣`: the order of a subgroup divides the order of the group
+load divisibility       ; `divides`: the order of a subgroup divides the order of the group
 load analysis           ; "sub-add-cancel": (a - b) + b = a
+calc on
 
-; a group G, with the operation ∘ (group.kurt), the identity e and the inverse inv -- the hypothesis
+; a group G, with the operation ⋆ (group.kurt), the identity e and the inverse inv -- the hypothesis
 ; "let G be a group" (a `use` about new constants, nothing else is known about them)
 const G, e, inv
-use group(G, (∘), e, inv)                                              "G-group"
+use group(G, _⋆_, e, inv)                                              "G-group"
 
-; a subgroup H of G: a subset with e, closed under ∘ and the inverse -- the hypothesis "let H be a
+; a subgroup H of G: a subset with e, closed under ⋆ and the inverse -- the hypothesis "let H be a
 ; subgroup"
 const H
 use H ⊂ G                                                              "H-subset"
 use e ∈ H                                                              "H-identity"
-use ∀ $a ∈ H ∀ $b ∈ H ($a ∘ $b ∈ H)                                    "H-closed"
+use ∀ $a ∈ H ∀ $b ∈ H ($a ⋆ $b ∈ H)                                    "H-closed"
 use ∀ $a ∈ H (inv $a ∈ H)                                              "H-inverse"
 
 ; the left coset aH -- a `def`
-def coset($a) = {x ∈ G | ∃ h ∈ H (x = $a ∘ h)}                         "coset"
+def coset($a) = {x ∈ G | ∃ h ∈ H (x = $a ⋆ h)}                         "coset"
 
 show $h ∈ H  ⇒  $h ∈ G                                                 "H-in-G"
 proof
@@ -37,12 +38,12 @@ qed
 show $a ∈ G  ⇒  $a ∈ coset($a)                                         "coset-self"
 proof
     assume $a ∈ G
-        $a ∘ e = $a                                    ; group-right-identity
-        $a = $a ∘ e
-        e ∈ H ∧ $a = $a ∘ e
-        ∃ h ∈ H ($a = $a ∘ h)
-        $a ∈ G ∧ ∃ h ∈ H ($a = $a ∘ h)
-        $a ∈ {x ∈ G | ∃ h ∈ H (x = $a ∘ h)}            ; separation
+        $a ⋆ e = $a                                    ; group-right-identity
+        $a = $a ⋆ e
+        e ∈ H ∧ $a = $a ⋆ e
+        ∃ h ∈ H ($a = $a ⋆ h)
+        $a ∈ G ∧ ∃ h ∈ H ($a = $a ⋆ h)
+        $a ∈ {x ∈ G | ∃ h ∈ H (x = $a ⋆ h)}            ; separation
         $a ∈ coset($a)
 qed
 
@@ -50,54 +51,54 @@ qed
 show $b ∈ coset($a) ∧ $a ∈ G  ⇒  coset($b) = coset($a)                 "coset-of-member"
 proof
     assume $b ∈ coset($a) ∧ $a ∈ G
-        $b ∈ {x ∈ G | ∃ h ∈ H (x = $a ∘ h)}
-        $b ∈ G ∧ ∃ h ∈ H ($b = $a ∘ h)                 ; separation
+        $b ∈ {x ∈ G | ∃ h ∈ H (x = $a ⋆ h)}
+        $b ∈ G ∧ ∃ h ∈ H ($b = $a ⋆ h)                 ; separation
         $b ∈ G
-        ∃ h ∈ H ($b = $a ∘ h)
-        pick h with h ∈ H ∧ $b = $a ∘ h
+        ∃ h ∈ H ($b = $a ⋆ h)
+        pick h with h ∈ H ∧ $b = $a ⋆ h
             h ∈ G                                      ; H-in-G
             inv h ∈ H
             inv h ∈ G
             ; bH ⊂ aH
             let y
                 assume y ∈ coset($b)
-                    y ∈ {x ∈ G | ∃ k ∈ H (x = $b ∘ k)}
-                    y ∈ G ∧ ∃ k ∈ H (y = $b ∘ k)       ; separation
+                    y ∈ {x ∈ G | ∃ k ∈ H (x = $b ⋆ k)}
+                    y ∈ G ∧ ∃ k ∈ H (y = $b ⋆ k)       ; separation
                     y ∈ G
-                    ∃ k ∈ H (y = $b ∘ k)
-                    pick k with k ∈ H ∧ y = $b ∘ k
+                    ∃ k ∈ H (y = $b ⋆ k)
+                    pick k with k ∈ H ∧ y = $b ⋆ k
                         k ∈ G
-                        ∀ $m ∈ H (h ∘ $m ∈ H)          ; H-closed
-                        h ∘ k ∈ H
-                        y = ($a ∘ h) ∘ k
-                          = $a ∘ (h ∘ k)               ; group-associative
-                        h ∘ k ∈ H ∧ y = $a ∘ (h ∘ k)
-                        ∃ l ∈ H (y = $a ∘ l)
-                        y ∈ G ∧ ∃ l ∈ H (y = $a ∘ l)
-                        y ∈ {x ∈ G | ∃ l ∈ H (x = $a ∘ l)}    ; separation
+                        ∀ $m ∈ H (h ⋆ $m ∈ H)          ; H-closed
+                        h ⋆ k ∈ H
+                        y = ($a ⋆ h) ⋆ k
+                          = $a ⋆ (h ⋆ k)               ; group-associative
+                        h ⋆ k ∈ H ∧ y = $a ⋆ (h ⋆ k)
+                        ∃ l ∈ H (y = $a ⋆ l)
+                        y ∈ G ∧ ∃ l ∈ H (y = $a ⋆ l)
+                        y ∈ {x ∈ G | ∃ l ∈ H (x = $a ⋆ l)}    ; separation
                         y ∈ coset($a)
             coset($b) ⊂ coset($a)
             ; aH ⊂ bH
-            $b ∘ inv h = ($a ∘ h) ∘ inv h
-                       = $a ∘ (h ∘ inv h)              ; group-associative
-                       = $a ∘ e                        ; group-right-inverse
+            $b ⋆ inv h = ($a ⋆ h) ⋆ inv h
+                       = $a ⋆ (h ⋆ inv h)              ; group-associative
+                       = $a ⋆ e                        ; group-right-inverse
                        = $a                            ; group-right-identity
             let y
                 assume y ∈ coset($a)
-                    y ∈ {x ∈ G | ∃ k ∈ H (x = $a ∘ k)}
-                    y ∈ G ∧ ∃ k ∈ H (y = $a ∘ k)       ; separation
+                    y ∈ {x ∈ G | ∃ k ∈ H (x = $a ⋆ k)}
+                    y ∈ G ∧ ∃ k ∈ H (y = $a ⋆ k)       ; separation
                     y ∈ G
-                    ∃ k ∈ H (y = $a ∘ k)
-                    pick k with k ∈ H ∧ y = $a ∘ k
+                    ∃ k ∈ H (y = $a ⋆ k)
+                    pick k with k ∈ H ∧ y = $a ⋆ k
                         k ∈ G
-                        ∀ $m ∈ H (inv h ∘ $m ∈ H)      ; H-closed
-                        inv h ∘ k ∈ H
-                        y = ($b ∘ inv h) ∘ k
-                          = $b ∘ (inv h ∘ k)           ; group-associative
-                        inv h ∘ k ∈ H ∧ y = $b ∘ (inv h ∘ k)
-                        ∃ l ∈ H (y = $b ∘ l)
-                        y ∈ G ∧ ∃ l ∈ H (y = $b ∘ l)
-                        y ∈ {x ∈ G | ∃ l ∈ H (x = $b ∘ l)}    ; separation
+                        ∀ $m ∈ H (inv h ⋆ $m ∈ H)      ; H-closed
+                        inv h ⋆ k ∈ H
+                        y = ($b ⋆ inv h) ⋆ k
+                          = $b ⋆ (inv h ⋆ k)           ; group-associative
+                        inv h ⋆ k ∈ H ∧ y = $b ⋆ (inv h ⋆ k)
+                        ∃ l ∈ H (y = $b ⋆ l)
+                        y ∈ G ∧ ∃ l ∈ H (y = $b ⋆ l)
+                        y ∈ {x ∈ G | ∃ l ∈ H (x = $b ⋆ l)}    ; separation
                         y ∈ coset($b)
             coset($a) ⊂ coset($b)
             coset($b) ⊂ coset($a) ∧ coset($a) ⊂ coset($b)
@@ -145,120 +146,120 @@ proof
         ∃ a (a ∈ G ∧ $x ∈ coset(a))
 qed
 
-; h ↦ a ∘ h is a bijection from H onto aH: all cosets have as many elements as H
+; h ↦ a ⋆ h is a bijection from H onto aH: all cosets have as many elements as H
 ; (`injective`, `surjective`, `bijection`: finite.kurt)
 
-; the mapping h ↦ a ∘ h, as a set of pairs (`arity shift 1`: `shift(a) h` is the mapping `shift(a)`
+; the mapping h ↦ a ⋆ h, as a set of pairs (`arity shift 1`: `shift(a) h` is the mapping `shift(a)`
 ; applied to h, not `shift` with the two arguments a and h)
 arity shift 1
-def shift($a) = {p ∈ H × coset($a) | ∃ h ∈ H (p = (h, $a ∘ h))}       "shift"
+def shift($a) = {p ∈ H × coset($a) | ∃ h ∈ H (p = (h, $a ⋆ h))}       "shift"
 
-show $a ∈ G ∧ $h ∈ H  ⇒  ($h, $a ∘ $h) ∈ shift($a)                     "shift-pair"
+show $a ∈ G ∧ $h ∈ H  ⇒  ($h, $a ⋆ $h) ∈ shift($a)                     "shift-pair"
 proof
     assume $a ∈ G ∧ $h ∈ H
         $h ∈ G                                         ; H-in-G
-        $a ∘ $h = $a ∘ $h
-        $h ∈ H ∧ $a ∘ $h = $a ∘ $h
-        ∃ k ∈ H ($a ∘ $h = $a ∘ k)
-        $a ∘ $h ∈ G                                    ; group-closed
-        $a ∘ $h ∈ G ∧ ∃ k ∈ H ($a ∘ $h = $a ∘ k)
-        $a ∘ $h ∈ {x ∈ G | ∃ k ∈ H (x = $a ∘ k)}       ; separation
-        $a ∘ $h ∈ coset($a)
-        ($h, $a ∘ $h) ∈ H × coset($a)                  ; product
-        ($h, $a ∘ $h) = ($h, $a ∘ $h)
-        $h ∈ H ∧ ($h, $a ∘ $h) = ($h, $a ∘ $h)
-        ∃ k ∈ H (($h, $a ∘ $h) = (k, $a ∘ k))
-        ($h, $a ∘ $h) ∈ H × coset($a) ∧ ∃ k ∈ H (($h, $a ∘ $h) = (k, $a ∘ k))
-        ($h, $a ∘ $h) ∈ {p ∈ H × coset($a) | ∃ k ∈ H (p = (k, $a ∘ k))}     ; separation
-        ($h, $a ∘ $h) ∈ shift($a)
+        $a ⋆ $h = $a ⋆ $h
+        $h ∈ H ∧ $a ⋆ $h = $a ⋆ $h
+        ∃ k ∈ H ($a ⋆ $h = $a ⋆ k)
+        $a ⋆ $h ∈ G                                    ; group-closed
+        $a ⋆ $h ∈ G ∧ ∃ k ∈ H ($a ⋆ $h = $a ⋆ k)
+        $a ⋆ $h ∈ {x ∈ G | ∃ k ∈ H (x = $a ⋆ k)}       ; separation
+        $a ⋆ $h ∈ coset($a)
+        ($h, $a ⋆ $h) ∈ H × coset($a)                  ; product
+        ($h, $a ⋆ $h) = ($h, $a ⋆ $h)
+        $h ∈ H ∧ ($h, $a ⋆ $h) = ($h, $a ⋆ $h)
+        ∃ k ∈ H (($h, $a ⋆ $h) = (k, $a ⋆ k))
+        ($h, $a ⋆ $h) ∈ H × coset($a) ∧ ∃ k ∈ H (($h, $a ⋆ $h) = (k, $a ⋆ k))
+        ($h, $a ⋆ $h) ∈ {p ∈ H × coset($a) | ∃ k ∈ H (p = (k, $a ⋆ k))}     ; separation
+        ($h, $a ⋆ $h) ∈ shift($a)
 qed
 
-; a pair of shift(a) is (h, a ∘ h)
-show ($x, $y) ∈ shift($a)  ⇒  $x ∈ H ∧ $y = $a ∘ $x                     "shift-pair-elim"
+; a pair of shift(a) is (h, a ⋆ h)
+show ($x, $y) ∈ shift($a)  ⇒  $x ∈ H ∧ $y = $a ⋆ $x                     "shift-pair-elim"
 proof
     assume ($x, $y) ∈ shift($a)
-        ($x, $y) ∈ {p ∈ H × coset($a) | ∃ k ∈ H (p = (k, $a ∘ k))}
-        ($x, $y) ∈ H × coset($a) ∧ ∃ k ∈ H (($x, $y) = (k, $a ∘ k))      ; separation
-        ∃ k ∈ H (($x, $y) = (k, $a ∘ k))
-        pick k with k ∈ H ∧ ($x, $y) = (k, $a ∘ k)
-            $x = k ∧ $y = $a ∘ k                       ; pair-eq
+        ($x, $y) ∈ {p ∈ H × coset($a) | ∃ k ∈ H (p = (k, $a ⋆ k))}
+        ($x, $y) ∈ H × coset($a) ∧ ∃ k ∈ H (($x, $y) = (k, $a ⋆ k))      ; separation
+        ∃ k ∈ H (($x, $y) = (k, $a ⋆ k))
+        pick k with k ∈ H ∧ ($x, $y) = (k, $a ⋆ k)
+            $x = k ∧ $y = $a ⋆ k                       ; pair-eq
             $x = k
-            $y = $a ∘ k
+            $y = $a ⋆ k
             $x ∈ H
-            $y = $a ∘ $x
-            $x ∈ H ∧ $y = $a ∘ $x
+            $y = $a ⋆ $x
+            $x ∈ H ∧ $y = $a ⋆ $x
 qed
 
-show $a ∈ G  ⇒  shift($a) ∈ (H → coset($a))                           "shift-mapping"
+show $a ∈ G  ⇒  shift($a) : H → coset($a)                           "shift-mapping"
 proof
     assume $a ∈ G
         let c
             assume c ∈ shift($a)
-                c ∈ {p ∈ H × coset($a) | ∃ k ∈ H (p = (k, $a ∘ k))}
+                c ∈ {p ∈ H × coset($a) | ∃ k ∈ H (p = (k, $a ⋆ k))}
                 c ∈ H × coset($a)                      ; separation-in
         shift($a) ⊂ H × coset($a)
         let h ∈ H
-            (h, $a ∘ h) ∈ shift($a)                    ; shift-pair
+            (h, $a ⋆ h) ∈ shift($a)                    ; shift-pair
             ∃ y ((h, y) ∈ shift($a))
         ∀ h ∈ H ∃ y ((h, y) ∈ shift($a))
         let x, y, z
             assume (x, y) ∈ shift($a) ∧ (x, z) ∈ shift($a)
-                x ∈ H ∧ y = $a ∘ x                     ; shift-pair-elim
-                x ∈ H ∧ z = $a ∘ x                     ; shift-pair-elim
-                y = $a ∘ x
-                z = $a ∘ x
+                x ∈ H ∧ y = $a ⋆ x                     ; shift-pair-elim
+                x ∈ H ∧ z = $a ⋆ x                     ; shift-pair-elim
+                y = $a ⋆ x
+                z = $a ⋆ x
                 y = z
         ∀ x ∀ y ∀ z ((x, y) ∈ shift($a) ∧ (x, z) ∈ shift($a)  ⇒  y = z)
         shift($a) ⊂ H × coset($a) ∧ (∀ h ∈ H ∃ y ((h, y) ∈ shift($a))) ∧ ∀ x ∀ y ∀ z ((x, y) ∈ shift($a) ∧ (x, z) ∈ shift($a)  ⇒  y = z)
-        shift($a) ∈ (H → coset($a))                    ; function-space
+        shift($a) : H → coset($a)                    ; function-space
 qed
 
-show $a ∈ G ∧ $h ∈ H  ⇒  shift($a) $h = $a ∘ $h                        "shift-apply"
+show $a ∈ G ∧ $h ∈ H  ⇒  shift($a) $h = $a ⋆ $h                        "shift-apply"
 proof
     assume $a ∈ G ∧ $h ∈ H
-        shift($a) ∈ (H → coset($a))                    ; shift-mapping
-        ($h, $a ∘ $h) ∈ shift($a)                      ; shift-pair
-        shift($a) $h = $a ∘ $h                         ; apply
+        shift($a) : H → coset($a)                    ; shift-mapping
+        ($h, $a ⋆ $h) ∈ shift($a)                      ; shift-pair
+        shift($a) $h = $a ⋆ $h                         ; apply
 qed
 
 ; the cosets of H all have as many elements as H: shift(a) is a bijection from H onto aH
 show $a ∈ G  ⇒  bijection(shift($a), H, coset($a))                     "coset-bijection"
 proof
     assume $a ∈ G
-        shift($a) ∈ (H → coset($a))                    ; shift-mapping
+        shift($a) : H → coset($a)                    ; shift-mapping
         inv $a ∈ G                                     ; group-inverse-in
-        ; injective: a ∘ x = a ∘ y gives x = y
+        ; injective: a ⋆ x = a ⋆ y gives x = y
         let x ∈ H
             let y ∈ H
                 assume shift($a) x = shift($a) y
                     x ∈ G
                     y ∈ G
-                    shift($a) x = $a ∘ x               ; shift-apply
-                    shift($a) y = $a ∘ y               ; shift-apply
-                    $a ∘ x = $a ∘ y
-                    (inv $a) ∘ ($a ∘ x) = (inv $a) ∘ ($a ∘ y)
-                    (inv $a) ∘ ($a ∘ x) = ((inv $a) ∘ $a) ∘ x     ; group-associative
-                                        = e ∘ x                   ; group-left-inverse
+                    shift($a) x = $a ⋆ x               ; shift-apply
+                    shift($a) y = $a ⋆ y               ; shift-apply
+                    $a ⋆ x = $a ⋆ y
+                    (inv $a) ⋆ ($a ⋆ x) = (inv $a) ⋆ ($a ⋆ y)
+                    (inv $a) ⋆ ($a ⋆ x) = ((inv $a) ⋆ $a) ⋆ x     ; group-associative
+                                        = e ⋆ x                   ; group-left-inverse
                                         = x                       ; group-left-identity
-                    (inv $a) ∘ ($a ∘ y) = ((inv $a) ∘ $a) ∘ y     ; group-associative
-                                        = e ∘ y                   ; group-left-inverse
+                    (inv $a) ⋆ ($a ⋆ y) = ((inv $a) ⋆ $a) ⋆ y     ; group-associative
+                                        = e ⋆ y                   ; group-left-inverse
                                         = y                       ; group-left-identity
                     x = y
         ∀ x ∈ H ∀ y ∈ H (shift($a) x = shift($a) y  ⇒  x = y)
         injective(shift($a), H)
-        ; surjective: an element a ∘ h of aH is shift(a) h
+        ; surjective: an element a ⋆ h of aH is shift(a) h
         let y ∈ coset($a)
-            y ∈ {x ∈ G | ∃ k ∈ H (x = $a ∘ k)}
-            y ∈ G ∧ ∃ k ∈ H (y = $a ∘ k)               ; separation
-            ∃ k ∈ H (y = $a ∘ k)
-            pick k with k ∈ H ∧ y = $a ∘ k
-                shift($a) k = $a ∘ k                   ; shift-apply
+            y ∈ {x ∈ G | ∃ k ∈ H (x = $a ⋆ k)}
+            y ∈ G ∧ ∃ k ∈ H (y = $a ⋆ k)               ; separation
+            ∃ k ∈ H (y = $a ⋆ k)
+            pick k with k ∈ H ∧ y = $a ⋆ k
+                shift($a) k = $a ⋆ k                   ; shift-apply
                 shift($a) k = y
                 k ∈ H ∧ shift($a) k = y
                 ∃ x ∈ H (shift($a) x = y)
         ∀ y ∈ coset($a) ∃ x ∈ H (shift($a) x = y)
         surjective(shift($a), H, coset($a))
-        shift($a) ∈ (H → coset($a)) ∧ injective(shift($a), H) ∧ surjective(shift($a), H, coset($a))
+        shift($a) : H → coset($a) ∧ injective(shift($a), H) ∧ surjective(shift($a), H, coset($a))
         bijection(shift($a), H, coset($a))
 qed
 
@@ -291,7 +292,7 @@ show coset($a) ⊂ G                                                     "coset-
 proof
     let c
         assume c ∈ coset($a)
-            c ∈ {x ∈ G | ∃ h ∈ H (x = $a ∘ h)}
+            c ∈ {x ∈ G | ∃ h ∈ H (x = $a ⋆ h)}
             c ∈ G                                      ; separation-in
     ∀ c (c ∈ coset($a)  ⇒  c ∈ G)
 qed
@@ -518,9 +519,7 @@ proof
             ⊥
             1 <= $K
         case 0 + 1 <= $K
-            calc on
             0 + 1 = 1
-            calc off
             1 <= $K
         1 <= $K
 qed
@@ -665,7 +664,7 @@ proof
 qed
 
 ; ... so the number of elements of H divides that of G
-show hassize(G, $N) ∧ hassize(H, $K)  ⇒  $K ∣ $N                       "lagrange-divides"
+show hassize(G, $N) ∧ hassize(H, $K)  ⇒  $K divides $N                       "lagrange-divides"
 proof
     assume hassize(G, $N) ∧ hassize(H, $K)
         ∃ l (hassize(cosets(G), l) ∧ $N = l * $K)      ; lagrange
@@ -677,5 +676,5 @@ proof
             $N = $K * l
             l ∈ Nat ∧ $N = $K * l
             ∃ $k ($k ∈ Nat ∧ $N = $K * $k)
-            $K ∣ $N                                    ; divides
+            $K divides $N                                    ; divides
 qed

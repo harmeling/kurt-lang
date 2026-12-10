@@ -1,8 +1,8 @@
 ; or-intro-left-right.kurt
 
-infix  or      14 14  ; logical or
+notation _or_ 14 14   ; logical or
 ;flat   or             ; (a or b) or c  iff  a or b or c
-prop   or      0 1 2  ; and and its inputs have type prop
+prop _or_ 0 1 2       ; and and its inputs have type prop
 alias  ∨ or
 
 ;; axioms

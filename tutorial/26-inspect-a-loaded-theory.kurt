@@ -3,31 +3,28 @@
 ; Inspect a loaded theory
 ;
 ; A loaded theory contributes declarations and labelled facts to the current
-; knowledge base. `list` shows what was retained and where it came from.
+; knowledge base. Each listing says where an entry came from: its level, and
+; the file and line that declared it.
 
 load natural
 
-; See all retained content whose source is natural.kurt. The short theory name
-; and the filename are equivalent here.
+; With no argument, `load` shows the loaded files and their levels.
 
-list natural
-list natural.kurt
+load
 
-; Ask for one kind of content. The category goes before the optional source.
+; A declaring keyword alone lists its declarations: `const` every constant,
+; `notation` every notation (`infix`, `prefix`, ... alone those of one kind).
 
-list const natural
-list infix natural
-list theory natural.kurt
+const
+notation
 
-; Without a source, a category covers the whole current knowledge base.
+; Ask about one symbol: `syntax` how it is read, `theory` the facts that
+; mention it, `info` both. A token names all of its shapes (`syntax -` the
+; infix and the prefix minus), a shape just one (`theory -_`).
 
-list const
-
-; With no argument, `list` shows the loaded files and their levels. The more
-; explicit spelling does the same thing.
-
-list
-list files
+syntax Nat
+theory Nat
+info -
 
 ; Only exported content survives loading. Local declarations, unlabelled
 ; facts, and intermediate proof lines are absent; inspect the source file when

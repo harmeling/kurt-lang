@@ -1,0 +1,19 @@
+; two files may share a token by different shapes (todo 73, step 2): lambda.kurt's `M : A` is the shape
+; `_:_`, set.kurt's `f : A → B` the shape `_:_→_`. After `:` the argument is read with the power of `_:_`;
+; if `→` follows, the term is `f : A → B`, else `M : A`
+load set, lambda
+const f, A, B, M, T, Γ
+use f : A → B "f-maps"
+f ∈ map A B
+use Γ ⊢ M : T "typed"
+f : A → B ∧ (Γ ⊢ M : T)
+; `→` alone is still a part of `_:_→_`
+expect "ParseError" "is a part of `_:_→_`"
+    parse → B
+; shapes that can't be read in one way are refused when they meet
+expect "EvalError" "can't be read together"
+    load "helpers/shape-bang-postfix.kurt", "helpers/shape-bang-infix.kurt"
+expect "EvalError" "with different powers"
+    load "helpers/shape-colon-power.kurt"
+expect "EvalError" "is a part of `_:_→_` and an operator of its own"
+    load "helpers/shape-to-infix.kurt"

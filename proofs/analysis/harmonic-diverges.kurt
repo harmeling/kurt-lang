@@ -1,0 +1,32 @@
+; the harmonic series 1 + 1/2 + 1/3 + ... diverges: if its partial sums tended to L, two partial sums
+; far enough out would differ by less than 1/2, but the sum from m + 1 to 2m is at least 1/2
+load sequence-lemmas      ; the theory of sequences, and the lemmas of this proof
+calc on
+
+; proved in sequence-lemmas.kurt: there are natural numbers beyond any two numbers ("nat-beyond");
+; the m terms 1/(m+1), ..., 1/(2m) are each at least 1/(2m), so their sum is at least
+; m * 1/(2m) = 1/2 ("harmonic-block"); two numbers close to the same z are close to each other
+; ("close-to-same")
+
+show ∀ L ¬ converges n L (sum i (1, n) (1 / i))
+proof
+    let L
+        assume converges n L (sum i (1, n) (1 / i))    ; suppose the partial sums tended to L
+            ∀ ε > 0 ∃ N ∀ m ∈ Nat (m > N  ⇒  abs((sum i (1, m) (1 / i)) - L) < ε)
+            1 / 4 > 0                                  ; take ε = 1/4:
+            ∃ N ∀ m ∈ Nat (m > N  ⇒  abs((sum i (1, m) (1 / i)) - L) < 1 / 4)
+            pick N with ∀ m ∈ Nat (m > N  ⇒  abs((sum i (1, m) (1 / i)) - L) < 1 / 4)
+                ∃ m ∈ Nat (m > N ∧ m > 0)              ; some m is beyond N (and positive)
+                pick m ∈ Nat ∧ m > N ∧ m > 0
+                    2 * m ∈ Nat                        ; then 2m is beyond N as well
+                    m ≠ 0
+                    2 * m > m
+                    2 * m > N
+                    m > N  ⇒  abs((sum i (1, m) (1 / i)) - L) < 1 / 4
+                    2 * m > N  ⇒  abs((sum i (1, 2 * m) (1 / i)) - L) < 1 / 4
+                    abs((sum i (1, m) (1 / i)) - L) < 1 / 4         ; both partial sums are close to L,
+                    abs((sum i (1, 2 * m) (1 / i)) - L) < 1 / 4
+                    (sum i (1, 2 * m) (1 / i)) - (sum i (1, m) (1 / i)) < 2 * (1 / 4)   ; so they differ by less than 1/2,
+                    (sum i (1, 2 * m) (1 / i)) - (sum i (1, m) (1 / i)) >= 1 / 2        ; but they differ by at least 1/2
+                    false
+qed

@@ -20,13 +20,9 @@ import kurt.kurt as kurt
 THEORIES = sorted(p.name[:-len('.kurt')] for p in res.files('kurt.theories').iterdir()
                   if p.name.endswith('.kurt') and p.name != 'minimal.kurt')   # (the core, not loadable)
 
-# genuinely, deliberately unaxiomatized syntax -- `:` is only ever used as an alias for `in`
-# (see set.kurt's `alias : in`), never as its own standalone operator, so it never appears as
-# an infix symbol in any axiom for `is_infix`/etc. to find; this isn't the oversight
-# `^`/`invimplies` were, so it's exempted here rather than "fixed" with an invented axiom.
-# (`→` used to be exempted here too, for the same reason: no axiom mentioned it. That's fixed
-# now -- set.kurt's function-space axiom uses `→` for real.)
-KNOWN_UNAXIOMATIZED = {'set': {':'}}
+# genuinely, deliberately unaxiomatized syntax: none since 2026-12-04 (set.kurt's `:` was only an alias of `in`;
+# now it is a part of the mixfix `_:_→_`, checked below)
+KNOWN_UNAXIOMATIZED: dict[str, set[str]] = {}
 
 def declared_operators(theory: str) -> set[str]:
     path = res.files('kurt.theories').joinpath(f'{theory}.kurt')
@@ -57,6 +53,26 @@ class TestTheorySyntaxSurvivesLoad(unittest.TestCase):
                         f"`load {theory}` -- no exported fact in the file mentions it, so its "
                         f"syntax is silently dropped (see doc/kurt-soundness.md #7)."
                     )
+
+    def test_a_mixfix_shape_survives_its_load(self):
+        # set.kurt's `_:_→_` is read away by its `inline` (no fact mentions it): its shape and its fixed tokens are exported
+        kb = kurt.load_file('set.kurt', copy.deepcopy(kurt.initial_kb), main=False)
+        self.assertIsNotNone(kb.get_mixfix('_:_to_'))
+        result = kurt.check_text('load set\nconst f, A, B\nuse f : A → B\nf ∈ map A B\n')
+        self.assertTrue(result.ok, result.error)
+
+    def test_a_mixfix_shape_is_listed_as_written(self):
+        # `syntax` and `notation` show a mixfix declaration as the theory wrote it (`→`, not the canonical
+        # `to`), with its powers and where it is declared; `syntax :`, `syntax →` find it by one of its fixed tokens (todo 73,
+        # step 4: no `mixfix` keyword, `notation` alone lists every notation)
+        result = kurt.check_text('load set\nsyntax :\nsyntax →\nnotation\nnotation if_then_else_ 5\nnotation\nsyntax\n')
+        self.assertTrue(result.ok, result.error)
+        lines = [line for line in result.output.splitlines() if 'notation _:_' in line]
+        self.assertEqual(len(lines), 5, result.output)          # (syntax :, syntax →, notation, notation, syntax)
+        for line in lines:
+            self.assertRegex(line, r'^notation _:_→_ 25 25 +; level 1, set\.kurt:\d+$')
+        self.assertEqual(len([line for line in result.output.splitlines() if line.startswith('notation if_then_else_ 5')]), 2, result.output)
+        self.assertNotIn('_:_to_', result.output)
 
 if __name__ == '__main__':
     unittest.main()

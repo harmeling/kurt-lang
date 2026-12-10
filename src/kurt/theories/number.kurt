@@ -18,24 +18,25 @@
 ; `0` while `$b` is unknown.
 load propositional, equality, logic     ; (`logic`: the quantifiers, for the theorems below)
 load set                   ; the sorts: `real`, and `real ⊂ set` (every number is a set)
+calc on
 default real                ; every symbol of this file is a number, every position a number's
 
 ;; syntax
-infix   +  60 60           ; binary plus
-infix   -  60 60           ; binary minus
-infix   *  70 70           ; binary times
-infix   /  70 70           ; binary divide
-infix   ^  75 74           ; power, right associative: `2 ^ 3 ^ 2` is `2 ^ (3 ^ 2)`
-prefix  -     72           ; unary minus, weaker than `^`: `- 2 ^ 2` is `- (2 ^ 2)`
-postfix !  82              ; factorial
-infix   <  20 20           ; less than
-infix   >  20 20           ; greater than
-infix   <= 20 20           ; less than or equal
-infix   >= 20 20           ; greater than or equal
+notation _+_ 60 60         ; binary plus
+notation _-_ 60 60         ; binary minus
+notation _*_ 70 70         ; binary times
+notation _/_ 70 70         ; binary divide
+notation _^_ 75 74         ; power, right associative: `2 ^ 3 ^ 2` is `2 ^ (3 ^ 2)`
+notation -_ 72             ; unary minus, weaker than `^`: `- 2 ^ 2` is `- (2 ^ 2)`
+notation _! 82             ; factorial
+notation _<_ 20 20         ; less than
+notation _>_ 20 20         ; greater than
+notation _<=_ 20 20        ; less than or equal
+notation _>=_ 20 20        ; greater than or equal
 
 flat +, *
 sym  +, *
-prop <  0, <= 0
+prop _<_ 0, _<=_ 0
 chain   = <= <
 alias   ≤ <=
 alias   ≥ >=
@@ -45,12 +46,12 @@ inline  $a >= $b  iff  $b <= $a
 chain   = >= >
 
 ; `calc on` computes these with numbers, exactly (see doc/kurt-ref.md, `calc`)
-builtin + add, - subtract, - negate, * multiply, / divide, ^ power
-builtin = eq, < lt, <= le
+builtin _+_ add, _-_ subtract, -_ negate, _*_ multiply, _/_ divide, _^_ power
+builtin _=_ eq, _<_ lt, _<=_ le
 
 ; how `kurt --latex` writes them
-tex / \frac{$1}{$2}
-tex ^ {$1}^{$2}
+tex _/_ \frac{$1}{$2}
+tex _^_ {$1}^{$2}
 
 ; how `kurt --lean` writes them with Mathlib (doc/kurt-ref.md, `--lean`): the numbers are Mathlib's
 ; reals -- for every theory of numbers (natural.kurt, divisibility.kurt: `Nat`, `Int`,
@@ -62,15 +63,15 @@ tex ^ {$1}^{$2}
 ; proof is the `lean "label" ...` after it (a tactic; only output, Kurt doesn't read it), and
 ; `kurt --lean` writes the rule as a `theorem` with it, which Lean checks.
 lean real ℝ                 ; a number is a real (and a set: `k_emb x`, where a set is required)
-lean + $1 + $2
-lean - $1 - $2
-lean - -$1
-lean * $1 * $2
-lean / $1 / $2
-lean ^ $1 ^ $2
-lean < $1 < $2
-lean <= $1 ≤ $2
-lean ! Real.Gamma ($1 + 1)
+lean _+_ $1 + $2
+lean _-_ $1 - $2
+lean -_ -$1
+lean _*_ $1 * $2
+lean _/_ $1 / $2
+lean _^_ $1 ^ $2
+lean _<_ $1 < $2
+lean _<=_ $1 ≤ $2
+lean _! Real.Gamma ($1 + 1)
 
 ;; rules
 use $a = $b  ⇒  $a + $c = $b + $c   "add-eq"
@@ -208,7 +209,6 @@ qed
 show ∀ x (2 * x = x + x)   "two-times"
 proof
     let x
-        calc on
         (1 + 1) * x = 1 * x + 1 * x             ; "distrib-add"
         1 * x = x
         2 * x = x + x                           ; by calc: `1 + 1` is `2`
@@ -464,3 +464,69 @@ lean "rat-div" intro a b h; casesm* _ ∧ _
 lean "rat-div" obtain ⟨p, rfl⟩ := (k_mem_Rat a).mp ‹_›
 lean "rat-div" obtain ⟨q, rfl⟩ := (k_mem_Rat b).mp ‹_›
 lean "rat-div" exact (k_mem_Rat _).mpr ⟨_, Rat.cast_div _ _⟩
+
+;; the rules with a premise `$c ≠ 0`, for a positive `$c` (proved: "gt-ne", then the rule), so
+;; that a proof from `ε > 0` needs no line `ε ≠ 0`
+show $c > 0  ⇒  ($a * $c) / $c = $a     "mul-div-pos"
+proof
+    assume $c > 0
+        $c ≠ 0
+        ($a * $c) / $c = $a
+qed
+
+show $c > 0  ⇒  ($a / $c) * $c = $a     "div-mul-pos"
+proof
+    assume $c > 0
+        $c ≠ 0
+        ($a / $c) * $c = $a
+qed
+
+show $a > 0  ⇒  $a / $a = 1     "div-self-pos"
+proof
+    assume $a > 0
+        $a ≠ 0
+        $a / $a = 1
+qed
+
+show $a > 0  ⇒  0 / $a = 0     "zero-div-pos"
+proof
+    assume $a > 0
+        $a ≠ 0
+        0 / $a = 0
+qed
+
+show $c > 0  ⇒  $a / $c + $b / $c = ($a + $b) / $c     "div-add-pos"
+proof
+    assume $c > 0
+        $c ≠ 0
+        $a / $c + $b / $c = ($a + $b) / $c
+qed
+
+show $c > 0 ∧ $d > 0  ⇒  ($a / $c) * ($b / $d) = ($a * $b) / ($c * $d)     "div-mul-div-pos"
+proof
+    assume $c > 0 ∧ $d > 0
+        $c ≠ 0
+        $d ≠ 0
+        ($a / $c) * ($b / $d) = ($a * $b) / ($c * $d)
+qed
+
+show $a > 0  ⇒  $a ^ 0 = 1     "pow-zero-pos"
+proof
+    assume $a > 0
+        $a ≠ 0
+        $a ^ 0 = 1
+qed
+
+show $a > 0 ∧ $b > 0  ⇒  $a * $b ≠ 0     "mul-ne-zero-pos"
+proof
+    assume $a > 0 ∧ $b > 0
+        $a * $b > 0
+        $a * $b ≠ 0
+qed
+
+show $a ∈ Rat ∧ $b ∈ Rat ∧ $b > 0  ⇒  $a / $b ∈ Rat     "rat-div-pos"
+proof
+    assume $a ∈ Rat ∧ $b ∈ Rat ∧ $b > 0
+        $b ≠ 0
+        $a / $b ∈ Rat
+qed

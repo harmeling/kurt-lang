@@ -114,8 +114,8 @@ class TestConflicts(LoadTestCase):
         self.write('lib.kurt', 'prop P\narity P 2\nuse P $x $y "p"\n')
         self.write('main.kurt', 'prop P\narity P 2\nuse P $x $x "q"\nload lib\n')
         self.assertIn('declared by one file only', self.fails('main.kurt'))
-        self.write('ops.kurt', 'load equality\ninfix ∘ 50 50\nuse $a ∘ $b = $b ∘ $a "comm"\n')
-        self.write('other.kurt', 'load equality\ninfix ∘ 50 50\nuse $a ∘ $a = $a "idem"\n')
+        self.write('ops.kurt', 'load equality\nnotation _∘_ 50 50\nuse $a ∘ $b = $b ∘ $a "comm"\n')
+        self.write('other.kurt', 'load equality\nnotation _∘_ 50 50\nuse $a ∘ $a = $a "idem"\n')
         self.write('both.kurt', 'load ops\nload other\n')
         self.assertIn('declared in `ops.kurt` and in `other.kurt`', self.fails('both.kurt'))
         self.write('via.kurt', 'load other\n')
@@ -124,7 +124,7 @@ class TestConflicts(LoadTestCase):
 
     def test_the_same_file_twice_is_fine(self):
         # a diamond: two files load the same theory, a third loads both
-        self.write('ops.kurt', 'load equality\ninfix ∘ 50 50\nuse $a ∘ $b = $b ∘ $a "comm"\n')
+        self.write('ops.kurt', 'load equality\nnotation _∘_ 50 50\nuse $a ∘ $b = $b ∘ $a "comm"\n')
         self.write('left.kurt', 'load ops\nconst a\na ∘ a = a ∘ a "l"\n')
         self.write('right.kurt', 'load ops\nconst b\nb ∘ b = b ∘ b "r"\n')
         self.write('main.kurt', 'load left\nload right\na ∘ b = b ∘ a\n')

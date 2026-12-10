@@ -1,4 +1,4 @@
-; 47-inline.kurt
+; 48-inline.kurt
 
 ; `inline` defines a new symbol by what it is *read as*: each use is replaced by
 ; the right-hand side while the line is read, so the symbol is in no stored
@@ -12,7 +12,7 @@ x > 0                  ; the same term: Kurt prints `0 < x`
 ; A `def` is different: it adds a *fact*, `cube $y = $y * $y * $y`, and using it is
 ; a step (here: `cube x = x * x * x` and `cube x = 8` give the line, by transitivity
 ; of `=`, citing the definition). That is what a definition should be most of the time: a
-; name one reasons with -- `subspace(U)`, `even n`, `group(G, ·)` -- with
+; name one reasons with -- `subspace(U)`, `even n`, `group(G, _·_, e, inv)` -- with
 ; theorems of its own, unfolded where needed, visible to the reader.
 def cube($y) = $y * $y * $y
 use cube(x) = 8

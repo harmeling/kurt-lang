@@ -1,4 +1,4 @@
-; 38-help.kurt
+; 40-help.kurt
 
 ; `help` prints Kurt's own one-line description of every keyword -- the
 ; ground truth these lessons are trying to expand on.  Worth running

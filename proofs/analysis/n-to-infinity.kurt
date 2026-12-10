@@ -1,0 +1,15 @@
+; the sequence 0, 1, 2, ... tends to ∞ (so it has no limit among the numbers)
+load sequences
+
+show converges n ∞ n
+proof
+    let B                                       ; for every bound B ...
+        ∃ N ∈ Nat (N > B)                       ; ... Archimedes gives a natural number N beyond B
+        pick N ∈ Nat ∧ N > B
+            let m ∈ Nat
+                assume m > N                    ; every m beyond N ...
+                    m > B                       ; ... is beyond B too
+            ∃ K ∀ m ∈ Nat (m > K  ⇒  m > B)     ; N is the index the definition asks for
+qed
+
+∀ L ¬ converges n L n                           ; so it has no limit L ("infinity-no-limit")

@@ -585,8 +585,8 @@ the same each time it is read (soundness §8.43, §8.45):
 
 ### 8.5 Overloaded operators: the least sort
 
-An operator may have several signatures (decision 19 of dev/todo-sorts.md, stage 1): `real + 0 1 2`
-and `complex + 0 1 2` with `real ⊂ complex`. In the model it is still *one* total function `f` on
+An operator may have several signatures (decision 19 of dev/todo-sorts.md, stage 1): `real _+_ 0 1 2`
+and `complex _+_ 0 1 2` with `real ⊂ complex`. In the model it is still *one* total function `f` on
 `D`; a signature `s` is the claim that `f` maps arguments of `D_s` (at the places of the signature)
 into `D_s`, so `D_real` is closed under `+` in a model of `complex.kurt`. A model that violates
 a claim is not a model of the theory, as with a `use`.

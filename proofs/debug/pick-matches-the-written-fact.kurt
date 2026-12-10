@@ -3,8 +3,8 @@
 ; natural.kurt's "range" is compared normalized -- `- 3` is the number `-3` -- and a `sym` operator's
 ; arguments as a set.
 load logic, natural, interval
-const y
 calc on
+const y
 use y ∈ { -3, ..., 8 }
 show y <= 8
 proof
@@ -19,7 +19,7 @@ qed
 var x
 const R
 arity R 2
-prop R 0
+prop R__ 0
 use ∃ z (R z x)
 expect "ProofError" "can not find an existential formula that matches the `pick`"
     show ∃ w (R w x)

@@ -1,6 +1,6 @@
-; divisibility -- even and odd numbers, `∣`, `coprime`, and the lowest terms of a rational
+; divisibility -- even and odd numbers, `divides`, `coprime`, and the lowest terms of a rational
 ;
-; covers: `even` and `odd` (every natural number is one of them, none is both), the divisibility `∣` (`\mid`) of
+; covers: `even` and `odd` (every natural number is one of them, none is both), the divisibility `a divides b` of
 ; natural numbers and `coprime`; and "lowest-terms": every positive rational is m / n with coprime natural numbers m, n,
 ; proved from the well-ordering of natural.kurt. As for natural.kurt, they are numbers of number.kurt, so its laws
 ; (and `calc`) apply.
@@ -9,6 +9,7 @@ load set
 load number
 load logic
 load natural
+calc on
 default real              ; every symbol of this file is a number, except where said otherwise:
 
 ;; even and odd numbers
@@ -47,13 +48,9 @@ proof
                         n = 2 * k + 1
                         k ∈ Nat
                         n + 1 = 2 * k + 1 + 1
-                        calc on
                         n + 1 = 2 * k + 2
-                        calc off
                         2 * (k + 1) = 2 * k + 2 * 1
-                        calc on
                         2 * (k + 1) = 2 * k + 2
-                        calc off
                         n + 1 = 2 * (k + 1)
                         k + 1 ∈ Nat
                         k + 1 ∈ Nat ∧ n + 1 = 2 * (k + 1)
@@ -72,9 +69,7 @@ proof
     let j ∈ Nat
         2 * j ∈ Nat
         2 * j + 1 ≠ 0                                 ; nat-succ-ne-zero
-        calc on
         2 * 0 ≠ 2 * j + 1
-        calc off
     ∀ $j ∈ Nat (2 * 0 ≠ 2 * $j + 1)
     ; k → k + 1
     let k ∈ Nat
@@ -89,9 +84,7 @@ proof
                                       = 2 * j + 1
                                       = 2 * 0 + 1
                         2 * k + 2 * 1 + (- 1) = 2 * 0 + 1 + (- 1)
-                        calc on
                         2 * k + 1 = 0
-                        calc off
                         2 * k + 1 ≠ 0                         ; nat-succ-ne-zero
                         ¬(2 * k + 1 = 0)
                         2 * k + 1 = 0 ∧ ¬(2 * k + 1 = 0)
@@ -106,9 +99,7 @@ proof
                                           = 2 * (m + 1) + 1
                                           = 2 * m + 2 * 1 + 1
                             2 * k + 2 * 1 + (- 2) = 2 * m + 2 * 1 + 1 + (- 2)
-                            calc on
                             2 * k = 2 * m + 1
-                            calc off
                             2 * k ≠ 2 * m + 1
                             ¬(2 * k = 2 * m + 1)
                             2 * k = 2 * m + 1 ∧ ¬(2 * k = 2 * m + 1)
@@ -185,35 +176,35 @@ proof
 qed
 
 ;; divisibility
-infix divides 20 20
-prop divides 0
-alias ∣ divides
-def $a ∣ $b  ⇔  ∃ $k ($k ∈ Nat ∧ $b = $a * $k)       "divides"
+notation _divides_ 20 20
+prop _divides_ 0
+tex _divides_ $1 \mid $2
+def $a divides $b  ⇔  ∃ $k ($k ∈ Nat ∧ $b = $a * $k)       "divides"
 
-show $a ∈ Nat  ⇒  $a ∣ $a     "divides-refl"
+show $a ∈ Nat  ⇒  $a divides $a     "divides-refl"
 proof
     assume $a ∈ Nat
         1 ∈ Nat
         $a = $a * 1
         1 ∈ Nat ∧ $a = $a * 1
         ∃ $k ($k ∈ Nat ∧ $a = $a * $k)
-        $a ∣ $a
+        $a divides $a
 qed
 
-show $a ∈ Nat  ⇒  1 ∣ $a     "one-divides"
+show $a ∈ Nat  ⇒  1 divides $a     "one-divides"
 proof
     assume $a ∈ Nat
         $a = 1 * $a
         $a ∈ Nat ∧ $a = 1 * $a
         ∃ $k ($k ∈ Nat ∧ $a = 1 * $k)
-        1 ∣ $a
+        1 divides $a
 qed
 
-show $a ∣ $b ∧ $b ∣ $c  ⇒  $a ∣ $c     "divides-trans"
+show $a divides $b ∧ $b divides $c  ⇒  $a divides $c     "divides-trans"
 proof
-    assume $a ∣ $b ∧ $b ∣ $c
-        $a ∣ $b
-        $b ∣ $c
+    assume $a divides $b ∧ $b divides $c
+        $a divides $b
+        $b divides $c
         ∃ $k ($k ∈ Nat ∧ $b = $a * $k)
         ∃ $k ($k ∈ Nat ∧ $c = $b * $k)
         pick k with k ∈ Nat ∧ $b = $a * k
@@ -226,39 +217,37 @@ proof
                 k * j ∈ Nat
                 k * j ∈ Nat ∧ $c = $a * (k * j)
                 ∃ $l ($l ∈ Nat ∧ $c = $a * $l)
-                $a ∣ $c
+                $a divides $c
 qed
 
 ; even means divisible by 2
-show even $m  ⇔  2 ∣ $m     "even-divides"
+show even $m  ⇔  2 divides $m     "even-divides"
 proof
     assume even $m
         ∃ $k ($k ∈ Nat ∧ $m = 2 * $k)
-        2 ∣ $m
-    assume 2 ∣ $m
+        2 divides $m
+    assume 2 divides $m
         ∃ $k ($k ∈ Nat ∧ $m = 2 * $k)
         even $m
 qed
 
 ; coprime: 1 is the only common divisor
-arity coprime (_, _)
-def coprime($a, $b)  ⇔  ∀ $d ∈ Nat ($d ∣ $a ∧ $d ∣ $b  ⇒  $d = 1)     "coprime"
+notation coprime(_,_)
+def coprime($a, $b)  ⇔  ∀ $d ∈ Nat ($d divides $a ∧ $d divides $b  ⇒  $d = 1)     "coprime"
 
 show coprime($a, $b)  ⇒  ¬(even $a ∧ even $b)     "coprime-not-both-even"
 proof
     assume coprime($a, $b)
-        ∀ $d ∈ Nat ($d ∣ $a ∧ $d ∣ $b  ⇒  $d = 1)
+        ∀ $d ∈ Nat ($d divides $a ∧ $d divides $b  ⇒  $d = 1)
         assume even $a ∧ even $b
             even $a
             even $b
-            2 ∣ $a                                     ; even-divides
-            2 ∣ $b                                     ; even-divides
-            2 ∣ $a ∧ 2 ∣ $b
-            2 ∣ $a ∧ 2 ∣ $b  ⇒  2 = 1
+            2 divides $a                                     ; even-divides
+            2 divides $b                                     ; even-divides
+            2 divides $a ∧ 2 divides $b
+            2 divides $a ∧ 2 divides $b  ⇒  2 = 1
             2 = 1
-            calc on
             2 ≠ 1
-            calc off
             ¬(2 = 1)
             2 = 1 ∧ ¬(2 = 1)
             false
@@ -305,9 +294,9 @@ proof
                 $q = m / n
                 ; m and n are coprime
                 let d ∈ Nat
-                    assume d ∣ m ∧ d ∣ n
-                        d ∣ m
-                        d ∣ n
+                    assume d divides m ∧ d divides n
+                        d divides m
+                        d divides n
                         ∃ $k ($k ∈ Nat ∧ m = d * $k)
                         ∃ $k ($k ∈ Nat ∧ n = d * $k)
                         pick a with a ∈ Nat ∧ m = d * a
@@ -355,14 +344,14 @@ proof
                                     ⊥                          ; lt-ge-contra
                                 ¬¬(d = 1)
                                 d = 1
-                ∀ $d ∈ Nat ($d ∣ m ∧ $d ∣ n  ⇒  $d = 1)
+                ∀ $d ∈ Nat ($d divides m ∧ $d divides n  ⇒  $d = 1)
                 coprime(m, n)
                 m ∈ Nat ∧ n ∈ Nat ∧ n ≠ 0 ∧ coprime(m, n) ∧ $q = m / n
                 ∃ $j (m ∈ Nat ∧ $j ∈ Nat ∧ $j ≠ 0 ∧ coprime(m, $j) ∧ $q = m / $j)
                 ∃ $i ∃ $j ($i ∈ Nat ∧ $j ∈ Nat ∧ $j ≠ 0 ∧ coprime($i, $j) ∧ $q = $i / $j)
 qed
 
-;; the theorems Kurt proves above, as theorems of Mathlib (see natural.kurt): `coprime` and `∣` unfolded
+;; the theorems Kurt proves above, as theorems of Mathlib (see natural.kurt): `coprime` and `divides` unfolded
 lean "even-or-odd" intro x hx; obtain ⟨n, rfl⟩ := (k_mem_Nat x).mp hx; simp only [even, odd]
 lean "even-or-odd" rcases Nat.even_or_odd' n with ⟨k, rfl | rfl⟩
 lean "even-or-odd" all_goals first
@@ -450,7 +439,7 @@ lean "lowest-terms"   | exact_mod_cast hb
 lean "lowest-terms"   | (simp only [coprime]
 lean "lowest-terms"      intro d hd hdiv
 lean "lowest-terms"      obtain ⟨e, rfl⟩ := (k_mem_Nat d).mp hd
-lean "lowest-terms"      have dvd : ∀ c : ℕ, divides (e : ℝ) (c : ℝ) → e ∣ c := by
+lean "lowest-terms"      have dvd : ∀ c : ℕ, divides (e : ℝ) (c : ℝ) → Dvd.dvd e c := by
 lean "lowest-terms"        intro c hc; simp only [divides] at hc; obtain ⟨s, hs⟩ := hc; casesm* _ ∧ _
 lean "lowest-terms"        obtain ⟨s', rfl⟩ := (k_mem_Nat s).mp (by assumption)
 lean "lowest-terms"        exact ⟨s', by exact_mod_cast (by linarith : (c : ℝ) = e * s')⟩

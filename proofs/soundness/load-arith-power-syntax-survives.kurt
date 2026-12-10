@@ -1,5 +1,5 @@
 ; regression test for a real retrofit gap missed when number.kurt was first labelled for the
-; `local`/export feature (doc/kurt-soundness.md #7): `^` (power) had `infix ^ 75 75` declared
+; `local`/export feature (doc/kurt-soundness.md #7): `^` (power) had `notation _^_ 75 75` declared
 ; but every axiom that mentioned it was commented out ("laws of exponents", left disabled),
 ; so nothing exported ever needed `^` -- meaning `^`'s own syntax silently stopped surviving
 ; `load number`, exactly like `!` (factorial) did before `number.kurt` got a `0! = 1`-style fix.

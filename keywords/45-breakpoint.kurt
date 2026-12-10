@@ -1,5 +1,30 @@
-; 48-profile.kurt
+; 45-breakpoint.kurt
 
+; `breakpoint` is a line in a proof file where you want to look around --
+; like `breakpoint()` in Python. Run the file at a terminal (or with
+; `kurt -i FILE`): checking stops there, and the shell continues with exactly
+; that state -- the open blocks, the facts, what is still to prove. Try steps
+; there until one works, then write it into the file. (Ctrl-D ends the shell.)
+;
+; Without a terminal (in the playground, or when Kurt is used from Python),
+; `breakpoint` shows that state and checking goes on -- as here:
+
+load propositional
+use A
+use A implies B
+show A and B
+proof
+    B
+    breakpoint          ; shows: open: proof, to prove: A and B, the facts, next: A and B
+    A and B
+qed
+
+; Related: after an error, `kurt -i FILE` continues in the shell at the
+; failing line, with the state there; and `hint on` (41-hint.kurt) shows
+; before each prompt what could come next.
+
+; Where is a proof slow? That is no keyword but an option of the command line:
+;
 ; `kurt --profile FILE` checks the file as usual and then prints, on stderr, its ten slowest lines with the time, the number
 ; of search steps and the kernel's part of the time of each -- where a proof is slow:
 ;
@@ -17,9 +42,4 @@
 ; redder (`kurt.heat.enabled`); a line of 2 s or more also has an Information diagnostic with its time. The status item
 ; says `Kurt: checking 12/84` and its menu can cancel the check.
 ;
-; The file below is checked as every lesson is; run `kurt --profile keywords/48-profile.kurt` to see its own profile.
-
-load logic
-use A implies B
-use A
-B                       ; one step: "impl-elim" of the two facts
+; Run `kurt --profile keywords/45-breakpoint.kurt` to see the profile of this lesson.

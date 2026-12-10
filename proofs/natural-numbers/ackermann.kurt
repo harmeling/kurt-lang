@@ -1,0 +1,19 @@
+;; ackermann.kurt
+; the Ackermann function: a function one talks about, not one to compute with (A(4, 2) has
+; 19 729 digits). It is defined by recursion, so it is given by axioms (`use`).
+load number
+calc on
+
+var m, n
+use A(0, n) = n + 1                                      "A-zero"
+use m > 0  ⇒  A(m, 0) = A(m - 1, 1)                      "A-succ-zero"
+use m > 0 ∧ n > 0  ⇒  A(m, n) = A(m - 1, A(m, n - 1))   "A-succ-succ"
+
+; each unfolding is one step; the calculator computes the numbers (also the conditions m > 0
+; and n > 0, here 1 > 0), never `A` itself
+A(1, 1) = A(0, A(1, 0))
+        = A(0, A(0, 1))
+        = A(0, 1 + 1)
+        = A(0, 2)
+        = 2 + 1
+        = 3

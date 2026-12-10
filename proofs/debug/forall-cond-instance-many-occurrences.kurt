@@ -1,0 +1,18 @@
+; the instance of a fact `∀ k ∈ Nat P(k)` for a `k` that also occurs in `P` itself: `k := n` in
+; `∀ k ∈ Nat (k <= n ⇒ g(n+k) = h(n) + k*n)`. The line has `n` seven times, three of them for `k`.
+; "forall-cond-elim" took the line apart, a hole at some of the occurrences of `n`, only for up to
+; six occurrences, so the step was not found; now the fact gives the body `P`, and the line is
+; matched against it (found while proving "harmonic-block" in proofs/analysis/sequence-lemmas.kurt)
+load natural
+var n
+const g, h
+assume n ∈ Nat
+    assume ∀ k ∈ Nat (k <= n ⇒ g(n+k) = h(n) + k*n)
+        n <= n ⇒ g(n+n) = h(n) + n*n
+        n <= n
+        g(n+n) = h(n) + n*n
+    assume ∀ k ∈ Nat (k <= n ⇒ g(n+k) >= h(n) + k*n)
+        n <= n ⇒ g(n+n) >= h(n) + n*n
+    ; the same with eight occurrences
+    assume ∀ k ∈ Nat (k <= n ⇒ g(n+k) >= h(n) + k*n + n)
+        n <= n ⇒ g(n+n) >= h(n) + n*n + n

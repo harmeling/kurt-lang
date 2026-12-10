@@ -11,7 +11,7 @@ tex beta \beta
 
 prop P
 arity P 2
-tex P \mathrm{P}($1, $2)
+tex P__ \mathrm{P}($1, $2)
 
 alpha = alpha
 P alpha beta implies P alpha beta

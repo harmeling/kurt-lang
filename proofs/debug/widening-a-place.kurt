@@ -1,0 +1,23 @@
+; a widening (sequences.kurt's `ereal converges 2`): a second signature at some argument places, of a
+; sort above the one they have -- the larger sort is what the place takes, the smaller what a new
+; constant there is inferred to be. Not at the result, and not a smaller sort
+sort wide small                     ; small ⊂ wide
+wide top
+small a
+prop near 0
+arity near 2
+small near__ 1 2
+wide near__ 2                         ; the second place may be `top`
+use near a top                      ; `top` fits the widened place ...
+expect "TypeError"
+    use near top a                  ; ... but not the first one
+use near a c                        ; a new constant at the widened place ...
+use near c a                        ; ... is a `small`: it fits the first place too
+small f 0 1
+expect "EvalError" "same"
+    wide f 0                        ; the result: an overload on all places, or nothing
+sort small tiny
+tiny t
+small g 1 2
+expect "EvalError" "same"
+    tiny g 2                        ; a smaller sort is no widening

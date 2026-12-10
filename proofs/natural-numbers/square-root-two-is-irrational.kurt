@@ -6,6 +6,7 @@
 ; and "lowest-terms" (divisibility.kurt, from the well-ordering of the natural numbers). Assumed (as
 ; `use`): what the proof needs of sqrt 2.
 load natural, divisibility
+calc on
 
 ; the core: if m m = 2 n n, both are even
 show $m ∈ Nat ∧ $n ∈ Nat ∧ $m * $m = 2 * ($n * $n)  ⇒  even $m ∧ even $n   "both-even"
@@ -27,9 +28,7 @@ proof
             $m * $m = 2 * j * $m                       ; mul-eq
                     = 2 * j * (2 * j)
             2 * j * (2 * j) = 2 * ($n * $n)
-            calc on
             2 ≠ 0
-            calc off
             (2 * j * (2 * j)) / 2 = (2 * ($n * $n)) / 2
             (2 * ($n * $n)) / 2 = $n * $n                       ; mul-div
             (2 * j * (2 * j)) / 2 = 2 * (j * j)                 ; mul-div

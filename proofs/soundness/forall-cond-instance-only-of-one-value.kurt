@@ -1,0 +1,26 @@
+; "forall-cond-elim" takes the body of a fact `∀ k ∈ Nat P(k)` and matches the line against it
+; (proofs/debug/forall-cond-instance-many-occurrences.kurt): the line must be `P(a)` for one `a`,
+; the same at every place of `k`, and `a ∈ Nat` must be known
+load natural
+var n, m
+const g, h
+assume n ∈ Nat ∧ m ∈ Nat
+    assume ∀ k ∈ Nat (k <= n ⇒ g(n+k) = h(n) + k*n)
+        n <= n ⇒ g(n+n) = h(n) + n*n
+        m <= n ⇒ g(n+m) = h(n) + m*n
+        ; `k` would be `m` in one place and `n` in the others
+        expect "ProofError"
+            m <= n ⇒ g(n+n) = h(n) + n*n
+        expect "ProofError"
+            n <= n ⇒ g(n+n) = h(n) + m*n
+        expect "ProofError"
+            n <= n ⇒ g(n+m) = h(n) + n*n
+        ; the places of `n` that are not `k` stay `n`
+        expect "ProofError"
+            m <= m ⇒ g(m+m) = h(m) + m*m
+; `a ∈ Nat` is needed
+var r
+assume n ∈ Nat
+    assume ∀ k ∈ Nat (k <= n ⇒ g(n+k) = h(n) + k*n)
+        expect "ProofError"
+            r <= n ⇒ g(n+r) = h(n) + r*n

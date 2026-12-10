@@ -9,10 +9,10 @@ let a
         false
         (0 a) ∈ Nat
 ∀ a (a ∈ ∅ implies (0 a) ∈ Nat)
-expect "ProofError" "can not derive `0 ∈ (∅ → Nat)`"
-    0 ∈ (∅ → Nat)
-expect "ProofError" "can not derive `1 ∈ (∅ → Nat)`"
-    1 ∈ (∅ → Nat)
+expect "ProofError" "can not derive `0 ∈ (map ∅ Nat)`"
+    0 : ∅ → Nat
+expect "ProofError" "can not derive `1 ∈ (map ∅ Nat)`"
+    1 : ∅ → Nat
 let a
     assume a ∈ ∅
         not (a ∈ ∅)

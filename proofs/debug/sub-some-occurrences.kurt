@@ -3,8 +3,8 @@
 ; (found in the proof of "well-ordering", natural.kurt)
 load set
 const R, A, S, x
-infix R 20 20
-prop R 0
+notation _R_ 20 20
+prop _R_ 0
 use ∀ $k ∈ A ($k R x ⇒ ¬($k ∈ S))
 use x ∈ A
 x R x ⇒ ¬(x ∈ S)

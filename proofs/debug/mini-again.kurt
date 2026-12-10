@@ -1,14 +1,14 @@
 ; mini-again.kurt
 
 ; equality
-infix = 20 20  ; lower binding power than space, equality is left-associative
+notation _=_ 20 20 ; lower binding power than space, equality is left-associative
 ;prop  = 0      ; equations are statements, however, the LHS and RHS can be anything
 sym   =        ; equality is symmetric
 use (sub $x $a %A) and ($a = $b)  implies  (sub $x $b %A) "equal-elim"
 
 ; define function symbols for infix and prefix notations
-infix  +  60 60           ; binary plus
-prefix -     80           ; unary minus
+notation _+_ 60 60        ; binary plus
+notation -_ 80            ; unary minus
 
 var x, y, z
 use (x + y) + z = x + (y + z)       "G1" ; associativity

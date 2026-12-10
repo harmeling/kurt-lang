@@ -1,0 +1,46 @@
+; a mixfix symbol: `arity` with holes `_` and fixed tokens (2026-12-04, todo 73 step C). Its term is the shape applied to
+; the arguments, `[_:_→_, f, A, B]`. The first fixed token starts it (after a hole: as an infix operator, with the left
+; power; else as a prefix one), a hole between two fixed tokens is read up to the next one, a hole at the end with the
+; right power. Its other fixed tokens are no symbols of their own.
+load set
+const f, g, A, B, C
+
+; set.kurt's `_:_→_`: `f : A → B` is read as `f ∈ map A B` (an `inline`); `to` is the ASCII name of `→`
+use f : A → B
+f ∈ map A B
+f : A to B
+use g : B → C
+f : A → B ∧ g : B → C                  ; as tightly as `∈`: `∧` ends the last hole
+g ∘ f : A → C                         ; by compose-mapping; `∘` binds more tightly: `(g ∘ f) : A → C`
+
+; `:` and `→` alone are errors (`:` is kept for a theory of types)
+expect "ParseError" "`→` is a part of `_:_→_`, not a symbol of its own"
+    use A → B
+expect "ParseError" "`_:_→_` goes on with `→`, but the statement ends here"
+    use f : A
+expect "ParseError" "expected `→` of `_:_→_`, got `)`"
+    use (f : A) → B
+
+; shapes of one's own: fixed tokens at both ends (no power), and a word at the start with a hole at the end (its
+; right power)
+notation ⟨_⟩
+notation if_then_else_ 5
+const a, b, c
+use ⟨a⟩ = b
+⟨a⟩ = b
+use (if a then b else c) = b
+(if a then b else c) = b
+⟨if a then ⟨b⟩ else c⟩ = ⟨if a then ⟨b⟩ else c⟩
+
+; the powers: one for each hole at an end
+expect "EvalError" "takes 2 power(s)"
+    notation _#_!_ 5
+expect "EvalError" "takes 0 power(s)"
+    notation <_> 5
+; a first token may start other shapes too (`_:_` and `_:_→_`, proofs/debug/shapes-share-a-token.kurt), if
+; they are read in one way: here with another power than `_∪_`
+expect "EvalError" "start with `union` after an argument, with different powers"
+    notation _∪_!_ 5 5
+; a later fixed token is a new symbol
+expect "EvalError" "`∪` of `_#_∪_` is already a symbol of its own"
+    notation _#_∪_ 5 5

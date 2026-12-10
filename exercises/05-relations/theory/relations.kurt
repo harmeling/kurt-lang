@@ -38,8 +38,9 @@
 ; change it.
 load set
 
-arity reflexive (_, _), symmetric 1, transitive 1, antisymmetric 1, equivalence (_, _), order (_, _), class (_, _, _)
-prop reflexive 0, symmetric 0, transitive 0, antisymmetric 0, equivalence 0, order 0
+notation reflexive(_,_), equivalence(_,_), order(_,_), class(_,_,_)
+arity symmetric 1, transitive 1, antisymmetric 1
+prop reflexive(_,_) 0, symmetric_ 0, transitive_ 0, antisymmetric_ 0, equivalence(_,_) 0, order(_,_) 0
 
 def reflexive($R, $A) ⇔ ∀ x ∈ $A ((x, x) ∈ $R)                                     "reflexive"
 def symmetric($R) ⇔ ∀ x ∀ y ((x, y) ∈ $R ⇒ (y, x) ∈ $R)                            "symmetric"

@@ -22,10 +22,15 @@ class TestTrustedEditorTexts(unittest.TestCase):
         self.assertFalse(result.ok)
         self.assertIn('only be given by a theory that comes with Kurt', result.error or '')
 
-    def test_the_same_text_elsewhere_is_not(self):
+    def test_the_same_text_elsewhere_is_the_theory_too(self):
+        # word for word, it declares what `load propositional` declares (the playground checks its
+        # editor's text as /play/proof.kurt, 2026-12-04); changed, it is a stranger's file
         text = (THEORIES / 'propositional.kurt').read_text(encoding='utf-8')
         result = kurt.check_text(text, name='/tmp/elsewhere/propositional.kurt')
+        self.assertTrue(result.ok, result.error)
+        result = kurt.check_text(text + '\n; an edit\n', name='/tmp/elsewhere/propositional.kurt')
         self.assertFalse(result.ok)
+        self.assertIn('only be given by a theory that comes with Kurt', result.error or '')
 
     def test_a_theory_open_in_the_editor_is_loaded_as_the_theory(self):
         # the other open documents are overlays: `set.kurt` open in a tab, a proof loads it

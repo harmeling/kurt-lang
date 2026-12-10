@@ -2,7 +2,7 @@
 ; only if its conditions are facts: without `d ∈ K`, `d · 1` isn't `d`; and an instance derived in a
 ; block for its assumption doesn't hold outside of it
 load set
-infix · 70 70
+notation _·_ 70 70
 const K, a, d
 use $a ∈ K  ⇒  $a · 1 = $a      "K7"
 use d · 1 = a

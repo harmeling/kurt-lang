@@ -38,8 +38,8 @@ class TestArxivExamples(unittest.TestCase):
         # examples/rejected/*.kurt show the paper's error messages (gen_examples.py, mode
         # "cli-error"): each must still be rejected, with the kind of error the paper shows
         folder = 'dev/marketing/arxiv/examples/rejected'
-        expected = {'10-missing-step.kurt': 'ProofError', '11-counterexample.kurt': 'ProofError',
-                    '12-sort-error.kurt': 'TypeError'}
+        expected = {'00-denying-the-antecedent.kurt': 'ProofError', '10-missing-step.kurt': 'ProofError', '11-counterexample.kurt': 'ProofError',
+                    '12-sort-error.kurt': 'TypeError', '13-function-symbols-equal.kurt': 'TypeError'}
         example_paths = sorted((PROJECT_ROOT / folder).glob("*.kurt"))
         self.assertEqual(sorted(p.name for p in example_paths), sorted(expected))
         for i, path in enumerate(example_paths):

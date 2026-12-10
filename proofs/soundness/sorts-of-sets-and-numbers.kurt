@@ -92,5 +92,5 @@ sandbox
 ; ... and the elements of a set of mappings are sets (set.kurt, `set ∈ →`)
 default any                      ; (the binders of the student's file must be over all objects, as set.kurt's)
 const F, X, Y
-use F ∈ (X → Y)
+use F : X → Y
 F ⊂ X × Y ∧ (∀ $a ∈ X ∃ $b (($a, $b) ∈ F)) ∧ ∀ $a ∀ $b ∀ $c (($a, $b) ∈ F ∧ ($a, $c) ∈ F  implies  $b = $c)

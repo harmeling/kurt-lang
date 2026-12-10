@@ -1,8 +1,8 @@
-; 45-sort.kurt
+; 46-sort.kurt
 
 ; Kurt's sorts are kinds of objects -- of terms: `any` (every object) is in every file, and a theory
-; declares its own below `any` (they may form a DAG). Statements (`prop`, lesson 01) are no sort and
-; no object: they are what is proved. The rules in short (the tutorial's
+; declares its own below `any` (they may form a DAG). Statements (`prop`, lesson 01) are not a sort and
+; not objects: they are what is proved. The rules in short (the tutorial's
 ; lesson 29 shows them at work; doc/kurt-soundness.md §10 why they are sound):
 ;   - every symbol has a sort; without one it is `any`, and a constant gets its sort at its first
 ;     sorted use -- which is final;
@@ -45,7 +45,7 @@ any thing
 
 const g
 arity g 1
-pos g 1                               ; `g` takes a `pos`
+pos g_ 1                               ; `g` takes a `pos`
 const k
 use plus k k = k                      ; `k` is a `nat` from here on
 expect "TypeError" "but here it is used as `pos`"

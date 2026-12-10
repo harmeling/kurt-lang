@@ -20,8 +20,8 @@ default real              ; every symbol of this file is a number, except where 
 
 ;; syntax: as `sum`, the range in brackets after the variable
 const integral, integrable
-arity integral _ (_, _) _, integrable _ (_, _) _
-binder integral 65, integrable 65
+notation integral_(_,_)_ 65, integrable_(_,_)_ 65
+binder integral, integrable
 tex integral \int_{$2}^{$3} $4 \, d$1
 tex integrable \operatorname{integrable}_{$1 \in [$2, $3]} $4
 prop integrable 0

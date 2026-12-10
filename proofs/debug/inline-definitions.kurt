@@ -2,6 +2,7 @@
 ; so nothing is to be switched; before, `>`, `≠`, `⊃` were symbols of their own, and a
 ; line went from one to the other
 load number, logic, set
+calc on
 const x, y, A, B
 
 use 0 < x
@@ -12,10 +13,8 @@ use B ⊂ A
 A ⊃ B
 use ¬(y ∈ A)
 y ∉ A
-calc on
 2 ≠ 3
 5 >= 4
-calc off
 ; a term
 inline sq $x = $x * $x
 use sq y = 4
@@ -23,7 +22,7 @@ y * y = 4
 ; over a tuple, as a function of a pair: `child(a, b)` is `parent(b, a)`
 const a, b
 prop parent 0
-arity parent (_, _), child (_, _)
+notation parent(_,_), child(_,_)
 inline child($x, $y) iff parent($y, $x)
 use parent(a, b)
 child(b, a)

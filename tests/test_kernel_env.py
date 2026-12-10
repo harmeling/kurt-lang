@@ -11,7 +11,7 @@ import kurt.kurt as kurt
 # the kernel sees a knowledge base only through `KernelEnv`: read-only, only the lookups it needs
 # (the members of `KbReader`), each answer fixed for the whole check
 
-SYMBOLS = ['in', '∈', '=', 'forall', 'and', 'not', 'x', '$x', '%A', 'Nat', '+', '⊂', 'true', 'zzz']
+SYMBOLS = ['in', '∈', '=', 'forall', 'and', 'not', 'x', '$x', '%A', 'Nat', '+', '⊂', 'true', 'zzz', '_in_', '_=_', '_and_', 'not_', '_+_']     # (heads are shapes, todo 73)
 ROLES = ['equality', 'universal', 'existential', 'equivalence', 'disjunction', 'negation', 'falsum', 'nothing']
 TOKEN = kurt.Token('SYMBOL', 'x')
 EXPRESSIONS = [TOKEN, kurt.Token('INT', 1), [kurt.Token('SYMBOL', 'forall'), TOKEN, TOKEN]]     # (a list is not hashable)
@@ -28,7 +28,7 @@ SAMPLES = {
     'is_flat': [(s,) for s in SYMBOLS], 'is_sym': [(s,) for s in SYMBOLS], 'all_flat': [()],
     'get_builtins': [(s,) for s in SYMBOLS], 'has_role': [(s, r) for s in SYMBOLS for r in ROLES],
     'role_symbol': [(r,) for r in ROLES], 'calculate': [(e,) for e in EXPRESSIONS],
-    'is_operator': [(s,) for s in SYMBOLS], 'is_infix': [(s,) for s in SYMBOLS], 'is_prefix': [(s,) for s in SYMBOLS],
+    'is_operator': [(s,) for s in SYMBOLS], 'is_shape': [(s,) for s in SYMBOLS], 'is_infix': [(s,) for s in SYMBOLS], 'is_prefix': [(s,) for s in SYMBOLS],
     'is_postfix': [(s,) for s in SYMBOLS], 'is_bracket_placeholder': [(s,) for s in SYMBOLS],
     'all_theory': [()],
 }

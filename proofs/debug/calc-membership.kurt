@@ -15,4 +15,3 @@ expect "ProofError"
 expect "ProofError"
     x ∈ Nat
 3 + 4 ∈ Nat
-calc off

@@ -1,0 +1,22 @@
+; the sequence 0, 1, 2, ... has no limit
+load sequence-lemmas      ; the theory of sequences, and the lemmas of this proof
+calc on
+
+; proved in sequence-lemmas.kurt: there are natural numbers beyond any two numbers ("nat-beyond"),
+; and a number close to y is below y plus the distance ("abs-lt-bound")
+
+show ∀ L ¬ converges n L n
+proof
+    let L
+        assume converges n L n                         ; suppose the sequence tended to L
+            ∀ ε > 0 ∃ N ∀ m ∈ Nat (m > N  ⇒  abs(m - L) < ε)
+            1 > 0                                      ; take ε = 1:
+            ∃ N ∀ m ∈ Nat (m > N  ⇒  abs(m - L) < 1)   ; beyond some N, every m is closer to L than 1
+            pick N with ∀ m ∈ Nat (m > N  ⇒  abs(m - L) < 1)
+                ∃ m ∈ Nat (m > N ∧ m > L + 1)          ; but some m is beyond N and beyond L + 1
+                pick m ∈ Nat ∧ m > N ∧ m > L + 1
+                    m > N  ⇒  abs(m - L) < 1
+                    abs(m - L) < 1                     ; m is beyond N, so it is close to L,
+                    m < L + 1                          ; so it is below L + 1
+                    false                              ; which contradicts m > L + 1
+qed

@@ -1,13 +1,13 @@
 ; nothing has a meaning in the engine by its name alone: an `iff` is used as two implications,
 ; an `or` split by `case`, a `false` at the end of an `assume` block gives `not`, and `def`
 ; defines with `=` or `iff` -- only for the symbols a trusted theory gave that role with
-; `builtin` (propositional.kurt: `builtin iff equivalence, or disjunction, not negation, false falsum`,
-; equality.kurt: `builtin = equality`). Before, a file's own `iff` was used as an equivalence
+; `builtin` (propositional.kurt: `builtin _iff_ equivalence, _or_ disjunction, not_ negation, false falsum`,
+; equality.kurt: `builtin _=_ equality`). Before, a file's own `iff` was used as an equivalence
 ; (found 2026-10-09, after the same bug for `or`, doc/kurt-soundness.md §8.28).
 
 ; an `iff` of this file, without propositional.kurt: just a relation
-infix iff 10 10
-prop iff 0 1 2
+notation _iff_ 10 10
+prop _iff_ 0 1 2
 prop A, B
 use A iff B
 use B
@@ -16,11 +16,11 @@ expect "ProofError"
 
 ; ... and a file can't give itself the role
 expect "EvalError" "can only be given by a theory that comes with Kurt"
-    builtin iff equivalence
+    builtin _iff_ equivalence
 
 ; `not` and `false` of this file: closing the block gives no `not A`
-prefix not 18
-prop not 0 1, false
+notation not_ 18
+prop not_ 0 1, false
 prop C
 use C implies false
 assume C
@@ -29,7 +29,7 @@ expect "ProofError"
     not C
 
 ; `def` with an `=` of this file
-infix = 20 20
-prop = 0
+notation _=_ 20 20
+prop _=_ 0
 expect "EvalError" "needs the theory that gives `=` its meaning"
     def c = 1

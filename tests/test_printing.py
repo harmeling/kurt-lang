@@ -10,7 +10,7 @@ class TestPrinting(unittest.TestCase):
         return test_kernel.TestCertCommand.output(text)
 
     def test_comma_lists(self):
-        out = self.output('load set\nbrackets ⟨ ⟩\nconst a, b, A\nuse ⟨a, b⟩ = a\nuse (a, b) ∈ A\nuse {a, b} = A\nuse ⟨a⟩ = b\n')
+        out = self.output('load set\nnotation ⟨_⟩\nconst a, b, A\nuse ⟨a, b⟩ = a\nuse (a, b) ∈ A\nuse {a, b} = A\nuse ⟨a⟩ = b\n')
         self.assertIn('use ⟨a, b⟩ = a ', out)          # was `⟨ (a , b) ⟩`
         self.assertIn('use (a, b) ∈ A ', out)          # was `(a , b)`
         self.assertIn('use {a, b} = A ', out)
@@ -22,7 +22,7 @@ class TestPrinting(unittest.TestCase):
         # a computed negative number (e.g. Tab after `0 - 8 =`): `(-8)`, not `-8`, which could read as `- 8`
         kb = kurt.copy.deepcopy(kurt.initial_kb)
         kurt.load_file('number.kurt', kb)               # (`=` an infix operator)
-        equation: kurt.Expr = [kurt.Token('SYMBOL', '='), kurt.Token('SYMBOL', 'x'), kurt.Token('INT', -8)]
+        equation: kurt.Expr = [kurt.Token('SYMBOL', '_=_'), kurt.Token('SYMBOL', 'x'), kurt.Token('INT', -8)]
         self.assertEqual(kurt.expr_str(equation, kb), 'x = (-8)')
 
 

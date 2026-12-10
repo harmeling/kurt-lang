@@ -1,0 +1,40 @@
+; with `calc on`, a part of a rule's premise whose variables all got their values (from the
+; conclusion) is computed: `A-succ-succ` with `$m := 1`, `$n := 1` needs `1 > 0 ∧ 1 > 0`, which the
+; calculator gives without a line `0 < 1` (the certificate's `calc`, computed again by the kernel)
+load number
+notation A(_,_)
+var m, n
+use A(0, n) = n + 1                                      "A-zero"
+use m > 0  ⇒  A(m, 0) = A(m - 1, 1)                      "A-succ-zero"
+use m > 0 ∧ n > 0  ⇒  A(m, n) = A(m - 1, A(m, n - 1))   "A-succ-succ"
+
+; without `calc on`, the premise is a fact
+expect "ProofError"
+    A(2, 2) = A(2 - 1, A(2, 2 - 1))
+use 2 > 0
+A(2, 2) = A(2 - 1, A(2, 2 - 1))
+
+calc on
+A(1, 1) = A(0, A(1, 0))
+        = A(0, A(0, 1))
+        = A(0, 2)
+        = 3
+
+; a premise that computes to false gives no step: `A-succ-zero` with `$m := 0` needs `0 > 0`
+expect "ProofError"
+    A(0, 0) = A(-1, 1)
+
+; a premise with a variable without a value isn't computed (nothing is guessed): `B(x) = 7` needs `x > 2`
+const x, B
+arity B 1
+use n > 2  ⇒  B(n) = 7                                   "B-big"
+B(5) = 7
+expect "ProofError"
+    B(x) = 7
+expect "ProofError"
+    B(1) = 7
+
+; a premise with a variable that the conclusion doesn't fix: `$n` is not guessed (`1` would do)
+use n > 0 ∧ m > n  ⇒  B(m) = 8                           "B-eight"
+expect "ProofError"
+    B(4) = 8

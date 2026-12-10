@@ -1,0 +1,8 @@
+; a helper of widening-across-load.kurt: a file that loads sequences (with its widening `ereal converges 2`)
+load sequences
+calc on
+
+show 1 = 1 "one-is-one"
+proof
+    1 = 1
+qed

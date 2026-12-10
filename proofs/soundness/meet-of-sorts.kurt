@@ -7,8 +7,8 @@ sort b c                         ; c ⊂ a, c ⊂ b: the diamond without a top b
 const f, g
 arity f 1
 arity g 1
-a f 1
-b g 1
+a f_ 1
+b g_ 1
 const k
 use f(k) = g(k)                    ; `k` an `a` and a `b` in one line: so a `c`
 const k2
@@ -20,8 +20,8 @@ sort q
 const h1, h2
 arity h1 1
 arity h2 1
-p h1 1
-q h2 1
+p h1_ 1
+q h2_ 1
 const m
 expect "TypeError" "don't fit each other"
     use h1(m) = h2(m)              ; `p` and `q` have no common subsort

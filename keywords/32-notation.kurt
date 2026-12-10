@@ -1,0 +1,60 @@
+; 32-notation.kurt
+
+; The five declarations of the lessons before, `infix`, `prefix`, `postfix`,
+; `brackets` and `arity`, are short forms of one more general keyword,
+; `notation`.  It declares a symbol by its *shape*: the symbol with a hole `_`
+; for each argument, written without spaces, followed by a binding power for
+; each hole at an end of the shape.  Each short form translates to it:
+;
+;     infix + 60 60       is   notation _+_ 60 60      a hole on each side
+;     prefix - 72         is   notation -_ 72          a hole at the end
+;     postfix ! 82        is   notation _! 82          a hole at the start
+;     brackets [ ]        is   notation [_]            a hole inside, no power
+;     arity f 2           is   notation f__            two arguments, by space
+;
+; Kurt prints every such declaration as its `notation` line, and the other
+; declarations name a symbol by its shape (`prop _<_ 0 1 2`, `prop f__ 0`).
+
+notation _+_ 60 60
+notation f__
+var a, b
+parse a + b              ; (+ a b)
+parse f a b              ; (f a b)
+
+; A function symbol's shape also says how it takes its arguments: `_` is an
+; argument, `(_,_)` a pair.  `g(a, b)` is `g` applied to one argument, the pair
+; `(a, b)`, and Kurt checks each use (`g(a, b, c)` is an error, and so is `g(c)`
+; for a constant `c`; `g(a)` with the variable `a` is fine: a variable may stand
+; for a pair).
+notation g(_,_)
+parse g(a, b)            ; (g (() (, a b))): `()` is the tuple, `,` the list in it
+
+; The shape can mix both: a finite sum `mysum i (1, n) T` takes the variable,
+; the range as a pair, and the body -- three arguments, the second a pair.  This
+; is how analysis.kurt declares its `sum` (`notation sum_(_,_)_ 65`, also a
+; `binder`, 33-binder.kurt), and integral.kurt its `integral`.  A declaration
+; about such a symbol names it as declared, `prop g(_,_) 0` (not `g_`).
+var n, i
+notation mysum_(_,_)_
+parse mysum i (1, n) (i + i)          ; (mysum i (() (, 1 n)) (+ i i))
+expect "EvalError" "got `mysum i 1 (i + i)`"
+    parse mysum i 1 (i + i)           ; the range must be a pair
+
+; Any other shape is a *mixfix* symbol, written around its arguments: the
+; tokens between the holes are fixed parts of the symbol, no symbols of their
+; own.  set.kurt declares `notation _:_→_ 25 25` for `f : A → B`.
+prop A
+notation if_then_else_ 5
+parse if A then a else b              ; (if_then_else_ A a b)
+expect "ParseError"
+    parse if A then a                 ; the `else` part is missing
+
+; One token may have several shapes, as `-` is a prefix and an infix operator
+; (28-prefix.kurt); `syntax -` (26-syntax.kurt) shows both.  A token that can't
+; be written bare goes in a string: minimal.kurt declares the comma of lists
+; as `notation "_,_" 5 4`.
+
+; `notation` alone lists every notation declared so far, with where it was
+; declared; `infix`, `prefix`, `postfix`, `brackets` and `arity` alone list
+; those of their kind.
+notation

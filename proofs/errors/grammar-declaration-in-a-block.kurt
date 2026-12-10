@@ -1,4 +1,4 @@
-; a grammar declaration (`infix`, `prefix`, `postfix`, `brackets`, `arity`, `binder`, `flat`,
+; a grammar declaration (`notation`, `infix`, `prefix`, `postfix`, `brackets`, `arity`, `binder`, `flat`,
 ; `sym`, `alias`, `sort`) is rejected inside a proof-like block, for the same reason as
 ; `use`/`load`/`def`/`chain`/`inline`: once a block's own notation is used by a formula that
 ; survives the block, the declaration is promoted and locked in for good (`is_used`), so
@@ -11,10 +11,13 @@ prop A
 ; fine: a `sandbox`/`expect` ancestor still discards the whole block, declaration included
 sandbox
     assume A
-        infix foo 10 10
+        notation _foo_ 10 10
         true
     true
 
+expect "EvalError" "`notation` is not allowed inside `proof`"
+    load "helpers/notation-in-proof.kurt"
+; the sugar for `notation` says its own keyword
 expect "EvalError" "`infix` is not allowed inside `assume`"
     load "helpers/infix-in-assume.kurt"
 expect "EvalError" "`prefix` is not allowed inside `assume`"

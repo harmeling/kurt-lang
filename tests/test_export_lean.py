@@ -56,12 +56,14 @@ PROOFS = ['proofs/readme/contrapositive.kurt', 'proofs/natural-deduction/neg-for
           'proofs/natural-deduction/de-morgan.kurt',          # `case-elim`: the cases of a disjunction
           'proofs/natural-deduction/existsunique.kurt',       # `∃!` and a user's binder: higher-order constants
           'proofs/debug/def-in-a-block-logic.kurt',           # a `def` in a block (todo 77): an `obtain` in the proof
-          'proofs/logic-encodings/hol.kurt']                  # simple type theory as an object theory (plain Lean, checked 2026-10-31)
+          'proofs/logic-encodings/hol.kurt',                  # simple type theory as an object theory (plain Lean, checked 2026-10-31)
+          'proofs/lambda-calculus/every-rule.kurt',           # lambda.kurt's relations inductive, each rule a theorem (todo 98)
+          'proofs/lambda-calculus/preservation.kurt']
 # the proofs with sets (set.kurt, so Lean with Mathlib: the sets of `ZFSet`) checked completely, with
 # no `sorry` in the text either
 SET_PROOFS = ['proofs/mafi1/07-groups.kurt',                      # `∃ $b ∈ G`, `pick` from it, a chain, `flat`
               'proofs/mafi1/15-inverse-matrix.kurt',              # `·` flat with three arguments: nested, with associativity
-              'proofs/set-theory/function-space-membership.kurt', # `f a` and `f ∈ (A → B)`: `k_apply`; `let x ∈ ∅`
+              'proofs/set-theory/function-space-membership.kurt', # `f a` and `f : A → B`: `k_apply`; `let x ∈ ∅`
               'proofs/natural-numbers/peano.kurt',                # numerals without a theory of numbers: constants
               'proofs/mafi1/08-linear-span.kurt',                 # `def L($v1, $v2)`, a `def` over a pair: `L v1 v2`
               'proofs/mafi1/24-orthogonal-vectors.kurt',          # a conjunction after its lines `35a`, `35b`
@@ -92,8 +94,9 @@ MATHLIB_PROOFS = ['proofs/natural-numbers/induction-for-sets.kurt',  # checked 2
 # the theories of numbers (each loads number.kurt, `lean Obj ℝ`): their rules are theorems of
 # Mathlib, each with its `lean "label" TACTIC` -- except these, which stay axioms in the export
 LOGIC_THEORIES = ['propositional', 'logic', 'equality']    # their rules: theorems of Lean's logic, no Mathlib
+PLAIN_LEAN_THEORIES = LOGIC_THEORIES + ['lambda']           # ... and lambda.kurt's: constructors of inductive relations (todo 98)
 
-# Kurt's theorems about `even`, `odd`, `∣`, `coprime`, `⊂`, each cited by a step (and the `def`s of
+# Kurt's theorems about `even`, `odd`, `divides`, `coprime`, `⊂`, each cited by a step (and the `def`s of
 # these symbols: Lean `def`s -- `coprime($a, $b)` one over a pair)
 DIVISIBILITY = '''load natural, divisibility
 default real
@@ -104,8 +107,8 @@ use m ∈ Nat "m"
 use odd m "m-odd"
 use even (p * p) "pp-even"
 use p ∈ Nat "p"
-use b ∣ c "bc"
-use a ∣ b "ab"
+use b divides c "bc"
+use a divides b "ab"
 use coprime(a, b) "a-b-coprime"
 use even a "a-even"
 use S ⊂ Nat "S-sub"
@@ -116,10 +119,10 @@ even n ∨ odd n
 ¬(even m ∧ odd m)
 odd (m * m)
 even p
-a ∣ a
-1 ∣ a
-a ∣ c
-2 ∣ a
+a divides a
+1 divides a
+a divides c
+2 divides a
 ¬(even a ∧ even b)
 ∃ $x ($x ∈ S)
 ∃ $k ($k ∈ S ∧ ∀ $y ∈ S ($k <= $y))
@@ -147,15 +150,17 @@ EXPECTED_TEXT = {
     'proofs/natural-deduction/existsunique.kurt': ['(∃ x_, ', '"existsunique-unique": proved in Lean'],   # `∃!` by its `lean` (logic.kurt)
     'proofs/mafi1/08-linear-span.kurt': ['noncomputable def L (x', ' : Obj) (x', '(L x_v1 x_v2)'],      # a `def` over a pair
     'proofs/natural-numbers/peano.kurt': ['axiom k_num_0 : Obj', 'axiom k_num_2 : Obj'],               # numerals, no number theory
-    'proofs/natural-deduction/de-morgan.kurt': ['rcases d with h | h'],
+    'proofs/natural-deduction/de-morgan.kurt': ['rcases f', ' with h | h', '· exact f'],
     # a `def` in a block (todo 77): a local constant with its equation, a statement and a function too
     'proofs/debug/def-in-a-block-logic.kurt': ['obtain ⟨k, ', ' : ∃ (k : Prop), (k ↔ (P c)) :=', 'obtain ⟨m, ', 'obtain ⟨g_1, '],
-    # a mapping applied: the `b` with `(a, b) ∈ f`, a definition; `A → B` the set of the mappings
+    # a mapping applied: the `b` with `(a, b) ∈ f`, a definition; `map A B` the set of the mappings
     'proofs/set-theory/function-space-membership.kurt': ['noncomputable def k_apply (f a : Obj) : Obj', 'axiom f : Obj', '(ZFSet.funs A B)'],
     'proofs/mafi1/matrices.kurt': ['axiom k_GL : Obj'],
     # an object applied like a mapping: a term (`pairs(a) a`), a constant with a Lean meaning (`∅ a`), `k_apply`
     'proofs/debug/lean-object-applied.kurt': ['(k_apply (pairs a) a)', '(k_apply ((∅ : Obj)) a)'],
     'proofs/debug/lean-object-applied-mixed.kurt': ['(k_apply ((∅ : Obj)) a)'],
+    # sequences.kurt: the limit of `converges` in `EReal` -- ∞ is `⊤`, a real limit its cast; `ereal` among the sets by `k_embE`
+    'proofs/analysis/n-to-infinity.kurt': ['nhds ((⊤ : EReal))', ' : ℝ) : EReal)', 'noncomputable def k_embE'],
 }
 
 # sets and numbers in one proof: the numbers embedded into the sets (`k_emb`), a part of `Nat` by
@@ -224,20 +229,6 @@ proof
         D ∧ B
 qed
 '''
-
-
-def only_projections(text: str) -> str:
-    # the Lean text with the fallbacks after a projection (`| exact (f92).2.2.2.1`) removed: Lean
-    # checks the projections themselves
-    lines, out, skip = text.split('\n'), [], None
-    for line in lines:
-        if skip is not None and line.startswith(skip):
-            continue
-        skip = None
-        out.append(line)
-        if re.fullmatch(r'\s*\| exact \(\w+\)(\.[12])+', line):
-            skip = line[:len(line) - len(line.lstrip())] + '| '
-    return '\n'.join(out)
 
 
 class TestExportLean(unittest.TestCase):
@@ -370,9 +361,9 @@ class TestExportLean(unittest.TestCase):
         # propositional.kurt, logic.kurt, equality.kurt exported on their own: every `use` a theorem of Lean's
         # logic (`lean "label" grind`), none an axiom -- and so is a step of a proof by one of them,
         # by a theorem of propositional.kurt ("excluded-middle"), by a `chain` of `=` (Lean's own); `∃!` and
-        # `invimplies` by their `lean` (no Mathlib needed)
+        # `invimplies` by their `lean` (no Mathlib needed); lambda.kurt's rules by its inductive relations
         theories = PROJECT_ROOT / 'src' / 'kurt' / 'theories'
-        for theory in LOGIC_THEORIES:
+        for theory in PLAIN_LEAN_THEORIES:
             with self.subTest(theory=theory), tempfile.TemporaryDirectory() as tmp:
                 source = (theories / f'{theory}.kurt').read_text(encoding='utf-8')
                 rules = set(re.findall(r'^\s*use .*"([^"]+)"\s*(?:;.*)?$', source, re.MULTILINE))
@@ -394,6 +385,25 @@ class TestExportLean(unittest.TestCase):
         self.assertNotRegex(text, r'axiom f\d+ : .*"chain-trans')
         self.assertIn('axiom Obj : Type', text)
 
+    def test_inductive_relations(self):
+        # `lean has inductive` (lambda.kurt): the relations an inductive predicate each, one `mutual`
+        # block, the rules their constructors (`A ∧ B ⇒ C` curried, `λ x M` a constant applied to a
+        # function, `sub` that function applied) -- not axioms; a `use` of the file about such a
+        # relation is a constructor too, one with the relation under `¬` none (an axiom)
+        text = export_text('load lambda, propositional\nconst c\nuse has empty c base "c"\nuse ¬(value c) "nv"\nuse ¬(value c) implies (c ↦ c) "odd"\n'
+                           'has empty c base\nvalue unit\nc ↦ c\n(app (λ x x) unit) ↦ unit\n'
+                           'has (extend empty base) (at zero) base\nhas empty (abs base (at zero)) (fun base base)\n'
+                           'has empty (app (abs base (at zero)) unit) base\n')
+        self.assertIn('mutual\ninductive has : Obj → Obj → Obj → Prop where', text)
+        self.assertNotRegex(text, r'(?m)^axiom (has|value|reduces) ')
+        self.assertRegex(text, r'\| application : ∀ .*\(\(has x\d+ x\d+ \(k_fun x\d+ x\d+\)\) → \(\(has ')
+        self.assertRegex(text, r'\| beta : ∀ \(x\d+ : Obj → Obj\) \(x\d+ : Obj\), \(reduces \(app \(lambda \(fun')
+        self.assertRegex(text, r'\| c : \(has empty c base\)   -- proof\.kurt')
+        self.assertNotRegex(text, r'\| odd :')
+        self.assertRegex(text, r'(?m)^axiom f\d+ : .*-- axiom proof\.kurt:\d+ "odd"$')
+        self.assertNotRegex(text, r'(?m)^axiom f\d+ : .*-- axiom lambda\.kurt')
+        self.assertNotIn('import Mathlib', text)
+
     def test_a_rule_proved_in_lean_has_the_definitions_it_unfolds(self):
         # number.kurt's "int-sub-real", `Int ⊂ Real`, is proved by unfolding set.kurt's `⊂`: its
         # export has the definition of `⊂`, not an axiom `subset` (that `simp only [subset]` can't open)
@@ -409,7 +419,7 @@ class TestExportLean(unittest.TestCase):
 
     def test_theorems_about_divisibility(self):
         # a `def` over a pair, `def coprime($a, $b)`: a Lean function of two arguments; the `def`s of
-        # the symbols in what a step cites (`even`, `∣`, `coprime`, `⊂`) are Lean `def`s, so Kurt's
+        # the symbols in what a step cites (`even`, `divides`, `coprime`, `⊂`) are Lean `def`s, so Kurt's
         # theorems about them (natural.kurt, divisibility.kurt) are theorems with their `lean` proofs
         text = export_text(DIVISIBILITY)
         self.assertRegex(text, r'noncomputable def coprime \(x\d+ : ℝ\) \(x\d+ : ℝ\) : Prop')
@@ -432,15 +442,15 @@ class TestExportLean(unittest.TestCase):
         # right-nested `∧`, before any search (todo 41: `simp` with `and_comm`, ... ran out of
         # heartbeats on vectorspace.kurt's twelve conjuncts)
         text = export_text(CONJUNCTS)
-        self.assertIn('| exact (f', text)
-        projections = re.findall(r'\| exact \(\w+\)((?:\.[12])+)\n', text)
+        # (plain Lean, each conjunct the goal as Lean has it: the projection alone, `have f91 : B := f89.2.1`)
+        projections = re.findall(r':= \w+((?:\.[12])+)\n', text)
         # (the assumption's parts, `5a`-`5e`: each conjunct of A ∧ B ∧ C ∧ D ∧ E)
         self.assertEqual(sorted(projections), ['.1', '.2.1', '.2.2.1', '.2.2.2.1', '.2.2.2.2'])
 
     def test_lean_declarations_of_the_file(self):
         # the file's own `lean` replaces the theory's: another type of the numbers, `- a` opaque (an
         # axiom of its own)
-        text = export_text('load number\nlean real ℚ\nlean - opaque $1\nconst a\nuse a = 1 "given"\n-a = -1\n')
+        text = export_text('load number\nlean real ℚ\nlean -_ opaque $1\nconst a\nuse a = 1 "given"\n-a = -1\n')
         self.assertIn('(1 : ℚ)', text)
         self.assertIn('axiom k_u2d_1 : ℚ → ℚ', text)
         self.assertIn('(k_u2d_1 a)', text)
@@ -465,9 +475,9 @@ class TestExportLean(unittest.TestCase):
 
     @unittest.skipUnless(USABLE, WHY_NOT)
     def test_lean_proves_the_logical_theories(self):
-        # propositional.kurt, logic.kurt, equality.kurt on their own: Lean (no Mathlib) proves every rule
+        # propositional.kurt, logic.kurt, equality.kurt, lambda.kurt on their own: Lean (no Mathlib) proves every rule
         theories = PROJECT_ROOT / 'src' / 'kurt' / 'theories'
-        for theory in LOGIC_THEORIES:
+        for theory in PLAIN_LEAN_THEORIES:
             with self.subTest(theory=theory), tempfile.TemporaryDirectory() as tmp:
                 out = os.path.join(tmp, f'{theory}.lean')
                 result = subprocess.run([sys.executable, str(KURT), '--lean', '--no-kurtc', str(theories / f'{theory}.kurt'), '-o', out],
@@ -479,14 +489,37 @@ class TestExportLean(unittest.TestCase):
                 self.assertNotIn('sorry', checked.stdout)
 
     @unittest.skipUnless(USABLE, WHY_NOT)
+    def test_lean_rejects_a_rule_that_is_no_constructor(self):
+        # lambda.kurt's export with "abstraction" changed into a false rule (the types of the
+        # function swapped): its constructor doesn't prove it, Lean fails -- the same file passes
+        theories = PROJECT_ROOT / 'src' / 'kurt' / 'theories'
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, 'lambda.lean')
+            result = subprocess.run([sys.executable, str(KURT), '--lean', '--no-kurtc', str(theories / 'lambda.kurt'), '-o', out],
+                                    capture_output=True, text=True, timeout=600)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            text = Path(out).read_text(encoding='utf-8')
+            control = lean(out)
+            self.assertEqual(control.returncode, 0, control.stdout + control.stderr)
+            match = re.search(r'^(theorem f\d+ : .*\(has x(\d+) \(abs x(\d+) x\d+\) \(k_fun x\3 x(\d+)\)\)\)) := by$', text, re.MULTILINE)
+            self.assertIsNotNone(match, text)
+            assert match is not None
+            false = match.group(1).replace(f'(k_fun x{match.group(3)} x{match.group(4)})', f'(k_fun x{match.group(4)} x{match.group(3)})')
+            Path(out).write_text(text.replace(match.group(1), false, 1), encoding='utf-8')
+            result = lean(out)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('error', result.stdout + result.stderr)
+
+    @unittest.skipUnless(USABLE, WHY_NOT)
     def test_lean_checks_the_projections(self):
-        # the projections of CONJUNCTS alone, without the fallbacks after them: Lean checks them
+        # the projections of CONJUNCTS alone, without fallbacks after them (`plain_projection`): Lean checks them
         with tempfile.TemporaryDirectory() as tmp:
             out = os.path.join(tmp, 'proof.lean')
             text = export_text(CONJUNCTS)
-            projections = only_projections(text)
-            self.assertEqual(text.count('\n') - projections.count('\n'), 5 * 4)   # five steps, four fallbacks each
-            Path(out).write_text(projections, encoding='utf-8')
+            proof = text.split('\n-- line', 1)[1]                 # (the theorem, after the rules)
+            self.assertNotIn('first', proof)
+            self.assertNotIn('grind', proof)
+            Path(out).write_text(text, encoding='utf-8')
             result = lean(out)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertNotIn('error', result.stdout)
@@ -572,7 +605,7 @@ class TestExportLeanMathlib(unittest.TestCase):
 
     @unittest.skipUnless(MATHLIB, WHY_NOT_MATHLIB)
     def test_lean_with_mathlib_proves_the_theorems_about_divisibility(self):
-        # the proofs in Lean of divisibility.kurt's theorems about `even`, `odd`, `∣`,
+        # the proofs in Lean of divisibility.kurt's theorems about `even`, `odd`, `divides`,
         # `coprime`, `⊂` (`lean "even-square" ...`): Lean checks the export completely
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, 'proof.kurt')
@@ -624,10 +657,11 @@ class TestExportLeanMathlib(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             _, out = translate('proofs/arithmetic/chains.kurt', tmp)
             text = Path(out).read_text(encoding='utf-8')
-            calculation = re.search(r'theorem f\d+ : \(\(\(1 : ℝ\) \+ \(2 : ℝ\)\) = \(3 : ℝ\)\)', text)
-            assert calculation is not None, 'the calculation `2 + 1 = 3`'
+            # (`2 + 1 = 3` is no step of its own any more: line 8 is `and-intro(equal-intro, calc)`)
+            calculation = re.search(r'theorem f\d+ : \(\(10 : ℝ\) = \(\(5 : ℝ\) \+ \(5 : ℝ\)\)\)', text)
+            assert calculation is not None, 'the calculation `10 = 5 + 5`'
             with open(out, 'w', encoding='utf-8') as fh:
-                fh.write(text.replace(calculation.group(0), calculation.group(0).replace('(3 : ℝ)', '(4 : ℝ)'), 1))
+                fh.write(text.replace(calculation.group(0), calculation.group(0).replace('(10 : ℝ)', '(11 : ℝ)'), 1))
             result = lean_mathlib(out)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertIn('declaration uses', result.stdout + result.stderr)    # a `sorry`, not a proof

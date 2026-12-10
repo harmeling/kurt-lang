@@ -1,0 +1,29 @@
+; regression: closing a `show` whose claim is an implication of `var` statements. The block's result
+; `(X ∧ (X ⇒ Y) ∧ (Y ⇒ Z)) ⇒ Z` is the claim itself, but `impl_elim` read it as a rule with the
+; conclusion `Z`, a statement variable that fits every goal, and searched its premise
+; `X ∧ (X ⇒ Y) ∧ (Y ⇒ goal)` among all the rules of propositional.kurt before it tried the whole
+; formula: `qed` ran into the 60 s budget (dev/marketing/arxiv/examples/15-implies-twice.kurt). An
+; implication that is an instance of the whole formula is now matched first.
+load propositional
+var W, X, Y, Z
+
+show X and (X implies Y) and (Y implies Z) implies Z  "implies-twice"
+proof
+    assume X and (X implies Y) and (Y implies Z)
+        Y
+        Z
+qed
+
+show W and (W implies X) and (X implies Y) and (Y implies Z) implies Z  "implies-three-times"
+proof
+    assume W and (W implies X) and (X implies Y) and (Y implies Z)
+        X
+        Y
+        Z
+qed
+
+; the same restatement as an ordinary line, and the claim used as a rule
+X and (X implies Y) and (Y implies Z) implies Z
+const a, b, c
+use a and (a implies b) and (b implies c)
+c

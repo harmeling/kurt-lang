@@ -3,7 +3,7 @@
 ; natural numbers from zero and a successor function `s`, with addition defined by
 ; recursion: `n + 0 = n`, and `s n + m = s (n + m)`
 load set
-infix + 60 60                       ; (before: undeclared, a word applied to its neighbours)
+notation _+_ 60 60                  ; (before: undeclared, a word applied to its neighbours)
 
 var n, m
 use 0 in Nat                        "zero"

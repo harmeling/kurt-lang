@@ -1,0 +1,4 @@
+; `_:_⟶_`, after an argument with another power than lambda.kurt's `_:_` (for proofs/debug/shapes-share-a-token.kurt)
+notation _:_⟶_ 30 30
+const f, A, B
+use f : A ⟶ B "colon-power"

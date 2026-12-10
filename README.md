@@ -39,10 +39,12 @@ A file `modus-ponens.kurt`:
 Check it on the command line:
 
     $ kurt modus-ponens.kurt
-    This is Kurt, v0.13.1 (made by Stefan Harmeling, 2016-2026), 15e8adce3288 (SHA-256 of kurt.py)
-       3  use A implies B                           ; without proof
+    This is Kurt, v0.14.0 (made by Stefan Harmeling, 2016-2026), ffa75fb439a8 (SHA-256 of kurt.py)
+       2  prop A                                    ; statement places declared
+       2  prop B                                    ; statement places declared
           const A                                   ; added constant
           const B                                   ; added constant
+       3  use A implies B                           ; without proof
        4  use A                                     ; without proof
        5  B                                         ; by 3(4)
     Proof checked
@@ -74,7 +76,7 @@ same indentation rules as a file.
 - **Theories written in Kurt itself**: propositional and first-order logic, equality, sets,
   arithmetic, natural numbers with induction, analysis (sums, limits, derivatives, integrals), groups, and modal logic
   T (with `⊢ A` for "A is a theorem", modus ponens and necessitation).
-  Even the grammar is declared there (`infix`, `binder`, `chain`), so students can read why a
+  Even the grammar is declared there (`notation`, `binder`, `chain`), so students can read why a
   step goes through.
 - **A kernel checks every step again**: the search hands each accepted step to a small checker
   as a certificate. `cert N` shows the certificate of line `N`. The certificates of a checked
@@ -85,7 +87,8 @@ same indentation rules as a file.
   theories that come with Kurt.
 - **Documents**: `kurt --latex FILE` and `kurt --markdown FILE` write the checked proof with its
   reasons in mathematical notation (`-o OUT` elsewhere, `-o -` to the standard output);
-  `kurt --lean FILE` a Lean 4 file (a prototype); `kurt --unused FILE` names the lines of the
+  `kurt --lean FILE` a Lean 4 file (a prototype); `kurt --annotate FILE` a copy of the file with
+  each line's reason as a comment, a Kurt file that checks again; `kurt --unused FILE` names the lines of the
   proofs that nothing cites; `kurt --foundation FILE` shows what each theorem rests on (which
   axioms, definitions and `todo`s), for choosing a trusted set of theories.
 - **No dependencies**: one Python file. It's also available as a single self-contained script
@@ -134,7 +137,7 @@ in parallel, use processes.
 - [`tutorial/`](tutorial/): the tutorial, 31 lessons (00 to 30), with 09a and 29a besides,, task by task: prove an implication, argue by
   contradiction, split into cases, rewrite with equality, use induction, diagnose "can not
   derive". Each one is a Kurt file you can run and change.
-- [`keywords/`](keywords/): 52 short lessons (00 to 51), one keyword or idea each
+- [`keywords/`](keywords/): 52 short lessons (00 to 51), one keyword or core symbol each
   ([plan](keywords/plan.md)).
 - [`exercises/`](exercises/): exercises for students, by topic (logic puzzles, quantifiers, sets,
   functions, relations, groups, induction, limits, calculus): each loads the scene of its topic

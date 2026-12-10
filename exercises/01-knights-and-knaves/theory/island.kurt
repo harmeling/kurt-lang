@@ -21,8 +21,8 @@ load propositional
 prop knight 0, knave 0
 arity knight 1
 arity knave 1
-infix says 11 11        ; weaker than ∧, ∨, ⇒: `A says S ∨ T` is A saying `S ∨ T`
-prop says 0 2
+notation _says_ 11 11   ; weaker than ∧, ∨, ⇒: `A says S ∨ T` is A saying `S ∨ T`
+prop _says_ 0 2
 const knight, knave, says
 
 ; a knave is an islander who is not a knight

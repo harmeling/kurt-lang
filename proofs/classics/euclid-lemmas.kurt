@@ -1,0 +1,334 @@
+;; euclid-lemmas.kurt
+; the lemmas of Euclid's proof that there are infinitely many primes (infinitely-many-primes.kurt
+; loads this file). First general lemmas about divisors and factorials, then the five lemmas
+; the proof uses. Only the theories (natural.kurt: `divides`, well-ordering, induction; number.kurt:
+; `!`), no axiom here -- `prime` is a `def`.
+load natural, divisibility
+calc on
+default real
+
+prop prime
+arity prime 1
+def prime $p  ⇔  2 <= $p ∧ ∀ $d ∈ Nat ($d divides $p  ⇒  $d = 1 ∨ $d = $p)      "prime"
+
+; a divisor of a positive number is at most the number
+show $a ∈ Nat ∧ $b ∈ Nat ∧ $b ≠ 0 ∧ $a divides $b  ⇒  $a <= $b              "divides-le"
+proof
+    assume $a ∈ Nat ∧ $b ∈ Nat ∧ $b ≠ 0 ∧ $a divides $b
+        $a ∈ Nat
+        $b ∈ Nat
+        $b ≠ 0
+        $a divides $b
+        ∃ $k ($k ∈ Nat ∧ $b = $a * $k)
+        pick k with k ∈ Nat ∧ $b = $a * k
+            k ∈ Nat
+            $b = $a * k
+            assume k = 0
+                $b = $a * 0
+                $b = 0
+                false
+            k ≠ 0
+            assume $a = 0
+                $b = 0 * k
+                0 * k = k * 0
+                $b = 0
+                false
+            $a ≠ 0
+            0 < $a                                     ; nat-pos
+            ∀ $j ∈ Nat ($j <= 0 ∨ 0 + 1 <= $j)          ; nat-discrete
+            k <= 0 ∨ 0 + 1 <= k
+            case k <= 0
+                0 <= k                                 ; nat-nonneg
+                k = 0                                  ; le-ge-antisym
+                false
+                1 <= k
+            case 0 + 1 <= k
+                1 <= k
+            1 <= k
+            $a > 0
+            1 * $a <= k * $a                           ; le-mul-pos
+            1 * $a = $a
+            $a <= k * $a
+            $a <= $b
+qed
+
+; a number of at least 2 doesn't divide both a and a + 1
+show $a ∈ Nat ∧ 2 <= $p ∧ $p divides $a ∧ $p divides $a + 1  ⇒  false              "no-divisor-of-successive"
+proof
+    assume $a ∈ Nat ∧ 2 <= $p ∧ $p divides $a ∧ $p divides $a + 1
+        $a ∈ Nat
+        2 <= $p
+        $p divides $a
+        $p divides $a + 1
+        0 < 2
+        0 < $p
+        $p > 0
+        ∃ $k ($k ∈ Nat ∧ $a = $p * $k)
+        ∃ $k ($k ∈ Nat ∧ $a + 1 = $p * $k)
+        pick k with k ∈ Nat ∧ $a = $p * k
+            pick j with j ∈ Nat ∧ $a + 1 = $p * j
+                ∀ $i ∈ Nat ($i <= k ∨ k + 1 <= $i)          ; nat-discrete
+                j <= k ∨ k + 1 <= j
+                case j <= k
+                    j * $p <= k * $p                       ; le-mul-pos
+                    $a + 1 <= $a
+                    0 < 1
+                    $a + 0 < $a + 1
+                    $a < $a + 1
+                    false
+                case k + 1 <= j
+                    (k + 1) * $p <= j * $p                 ; le-mul-pos
+                    (k + 1) * $p = k * $p + 1 * $p         ; distrib-add
+                                 = $a + 1 * $p
+                                 = $a + $p
+                    $a + $p <= j * $p
+                    $a + $p <= $a + 1
+                    ($a + $p) - $a <= ($a + 1) - $a        ; le-sub
+                    ($a + $p) - $a = $p - ($a - $a)        ; add-sub
+                                   = $p - 0
+                                   = $p
+                    ($a + 1) - $a = 1 - ($a - $a)          ; add-sub
+                                  = 1 - 0
+                                  = 1
+                    $p <= ($a + 1) - $a
+                    $p <= 1
+                    1 < 2
+                    $p < 2
+                    false
+                false
+            false
+        false
+qed
+
+; a divisor of b divides every multiple of b
+show $a divides $b ∧ $c ∈ Nat  ⇒  $a divides $c * $b                                "divides-mul"
+proof
+    assume $a divides $b ∧ $c ∈ Nat
+        ∃ $k ($k ∈ Nat ∧ $b = $a * $k)
+        pick k with k ∈ Nat ∧ $b = $a * k
+            $c * $b = $c * ($a * k)
+                    = $a * (k * $c)
+            k * $c ∈ Nat                               ; nat-mul
+            k * $c ∈ Nat ∧ $c * $b = $a * (k * $c)
+            ∃ $m ($m ∈ Nat ∧ $c * $b = $a * $m)
+            $a divides $c * $b
+qed
+
+; the step of the factorial: (n + 1)! = (n + 1) n!
+show $n ∈ Nat  ⇒  ($n + 1)! = ($n + 1) * $n!                            "factorial-succ"
+proof
+    assume $n ∈ Nat
+        0 <= $n                                        ; nat-nonneg
+        0 < 1
+        0 + $n < 1 + $n                                ; lt-add
+        $n < $n + 1
+        0 < $n + 1
+        $n + 1 > 0
+        ($n + 1)! = ($n + 1) * (($n + 1) - 1)!         ; factorial-step
+        ($n + 1) - 1 = $n - (1 - 1)                    ; add-sub
+                     = $n - 0
+                     = $n
+        ($n + 1)! = ($n + 1) * $n!
+qed
+
+; n! is a positive natural number
+show ∀ n ∈ Nat (n! ∈ Nat ∧ 1 <= n!)                                     "factorial-nat"
+proof
+    0! = 1                                             ; factorial-base
+    1 ∈ Nat                                            ; nat-one
+    0! ∈ Nat
+    1 <= 1
+    1 <= 0!
+    0! ∈ Nat ∧ 1 <= 0!
+    let n ∈ Nat
+        assume n! ∈ Nat ∧ 1 <= n!
+            n! ∈ Nat
+            1 <= n!
+            n + 1 ∈ Nat                                ; nat-succ
+            (n + 1)! = (n + 1) * n!                    ; factorial-succ
+            (n + 1) * n! ∈ Nat                         ; nat-mul
+            (n + 1)! ∈ Nat
+            0 <= n                                     ; nat-nonneg
+            0 + 1 <= n + 1
+            1 <= n + 1
+            0 < 1
+            0 < n!
+            1 * n! <= (n + 1) * n!                     ; le-mul-pos
+            n! <= (n + 1) * n!
+            1 <= (n + 1) * n!
+            1 <= (n + 1)!
+            (n + 1)! ∈ Nat ∧ 1 <= (n + 1)!
+    ∀ n ∈ Nat (n! ∈ Nat ∧ 1 <= n!  ⇒  (n + 1)! ∈ Nat ∧ 1 <= (n + 1)!)
+    ∀ n ∈ Nat (n! ∈ Nat ∧ 1 <= n!)                     ; induction
+qed
+
+; every k with 1 <= k <= n divides n!
+show ∀ n ∈ Nat ∀ k ∈ Nat (1 <= k ∧ k <= n  ⇒  k divides n!)                   "factorial-divisors-all"
+proof
+    ; n = 0: there is no such k
+    let k ∈ Nat
+        assume 1 <= k ∧ k <= 0
+            1 <= k
+            k <= 0
+            1 <= 0
+            0 < 1
+            false
+            k divides 0!
+    ∀ k ∈ Nat (1 <= k ∧ k <= 0  ⇒  k divides 0!)
+    ; n → n + 1: k <= n divides n!, and n + 1 is the new factor
+    let n ∈ Nat
+        assume ∀ k ∈ Nat (1 <= k ∧ k <= n  ⇒  k divides n!)
+            n + 1 ∈ Nat
+            (n + 1)! = (n + 1) * n!                    ; factorial-succ
+            ∀ m ∈ Nat (m! ∈ Nat ∧ 1 <= m!)             ; factorial-nat
+            n! ∈ Nat ∧ 1 <= n!
+            n! ∈ Nat
+            let k ∈ Nat
+                assume 1 <= k ∧ k <= n + 1
+                    1 <= k
+                    k <= n + 1
+                    ∀ $j ∈ Nat ($j <= n ∨ n + 1 <= $j)      ; nat-discrete
+                    k <= n ∨ n + 1 <= k
+                    case k <= n
+                        1 <= k ∧ k <= n  ⇒  k divides n!     ; the induction hypothesis
+                        1 <= k ∧ k <= n
+                        k divides n!
+                        k divides (n + 1) * n!               ; divides-mul
+                        k divides (n + 1)!
+                    case n + 1 <= k
+                        k = n + 1                      ; le-ge-antisym
+                        n + 1 divides n + 1                  ; divides-refl
+                        n + 1 divides (n + 1) * n!           ; divides-mul
+                        k divides (n + 1) * n!
+                        k divides (n + 1)!
+                    k divides (n + 1)!
+            ∀ k ∈ Nat (1 <= k ∧ k <= n + 1  ⇒  k divides (n + 1)!)
+    ∀ n ∈ Nat (∀ k ∈ Nat (1 <= k ∧ k <= n  ⇒  k divides n!)  ⇒  ∀ k ∈ Nat (1 <= k ∧ k <= n + 1  ⇒  k divides (n + 1)!))
+    ∀ n ∈ Nat ∀ k ∈ Nat (1 <= k ∧ k <= n  ⇒  k divides n!)  ; induction
+qed
+
+; the five lemmas of Euclid's proof
+var n, N, p, a, b
+
+; n! + 1 is a natural number of at least 2
+show n ∈ Nat  ⇒  n! + 1 ∈ Nat ∧ 2 <= n! + 1                         "factorial-plus-one"
+proof
+    assume n ∈ Nat
+        n! ∈ Nat ∧ 1 <= n!                             ; factorial-nat
+        n! ∈ Nat
+        1 <= n!
+        n! + 1 ∈ Nat
+        1 + 1 <= n! + 1
+        2 <= n! + 1
+        n! + 1 ∈ Nat ∧ 2 <= n! + 1
+qed
+
+; the divisors of N of at least 2
+def bigdivisors(N) = {x ∈ Nat | 2 <= x ∧ x divides N}                    "bigdivisors"
+
+; every natural number of at least 2 has a prime divisor: the least of its divisors of at least 2
+show N ∈ Nat ∧ 2 <= N  ⇒  ∃ p (p ∈ Nat ∧ prime p ∧ p divides N)            "prime-divisor"
+proof
+    assume N ∈ Nat ∧ 2 <= N
+        N ∈ Nat
+        2 <= N
+        ; S = bigdivisors(N) is a set of natural numbers with the element N -- a subset of `Nat`
+        ; for every object, not only the numbers: `c` of the sort `any` (`default real` would make it a number)
+        any c
+        let c
+            assume c ∈ bigdivisors(N)
+                c ∈ {x ∈ Nat | 2 <= x ∧ x divides N}
+                c ∈ Nat                                ; separation-in
+        bigdivisors(N) ⊂ Nat
+        N divides N                                        ; divides-refl
+        N ∈ Nat ∧ 2 <= N ∧ N divides N
+        N ∈ {x ∈ Nat | 2 <= x ∧ x divides N}               ; separation
+        N ∈ bigdivisors(N)
+        ∃ $x ($x ∈ bigdivisors(N))
+        ∃ $m ($m ∈ bigdivisors(N) ∧ ∀ $y ∈ bigdivisors(N) ($m <= $y))   ; well-ordering
+        pick m with m ∈ bigdivisors(N) ∧ ∀ $y ∈ bigdivisors(N) (m <= $y)
+            m ∈ {x ∈ Nat | 2 <= x ∧ x divides N}
+            m ∈ Nat ∧ 2 <= m ∧ m divides N                  ; separation
+            m ∈ Nat
+            2 <= m
+            m divides N
+            0 < 2
+            0 < m
+            m ≠ 0
+            ; m is prime: a divisor d of m is 1, or at least 2 and then m
+            let d ∈ Nat
+                assume d divides m
+                    d = 1 ∨ ¬(d = 1)                   ; excluded-middle
+                    case d = 1
+                        d = 1 ∨ d = m
+                    case ¬(d = 1)
+                        ∃ $k ($k ∈ Nat ∧ m = d * $k)
+                        assume d = 0
+                            pick k with k ∈ Nat ∧ m = d * k
+                                m = 0 * k
+                                m = 0
+                                false
+                            false
+                        d ≠ 0
+                        2 <= d                         ; nat-ge-two
+                        d divides N                         ; divides-trans
+                        d ∈ Nat ∧ 2 <= d ∧ d divides N
+                        d ∈ {x ∈ Nat | 2 <= x ∧ x divides N}
+                        d ∈ bigdivisors(N)
+                        m <= d
+                        d <= m                         ; divides-le
+                        d = m
+                        d = 1 ∨ d = m
+                    d = 1 ∨ d = m
+            ∀ $d ∈ Nat ($d divides m  ⇒  $d = 1 ∨ $d = m)
+            2 <= m ∧ ∀ $d ∈ Nat ($d divides m  ⇒  $d = 1 ∨ $d = m)
+            prime m
+            m ∈ Nat ∧ prime m ∧ m divides N
+            ∃ p (p ∈ Nat ∧ prime p ∧ p divides N)
+qed
+
+; a prime p <= n divides n!
+show n ∈ Nat ∧ p ∈ Nat ∧ prime p ∧ p <= n  ⇒  p divides n!               "factorial-divisors"
+proof
+    assume n ∈ Nat ∧ p ∈ Nat ∧ prime p ∧ p <= n
+        2 <= p ∧ ∀ d ∈ Nat (d divides p  ⇒  d = 1 ∨ d = p)
+        2 <= p
+        1 <= 2
+        1 <= p
+        ∀ k ∈ Nat (1 <= k ∧ k <= n  ⇒  k divides n!)          ; factorial-divisors-all
+        1 <= p ∧ p <= n  ⇒  p divides n!
+        p divides n!
+qed
+
+; a prime that divides n! does not divide n! + 1
+show n ∈ Nat ∧ prime p ∧ p divides n!  ⇒  ¬(p divides n! + 1)                   "no-common-divisor"
+proof
+    assume n ∈ Nat ∧ prime p ∧ p divides n!
+        2 <= p ∧ ∀ d ∈ Nat (d divides p  ⇒  d = 1 ∨ d = p)
+        2 <= p
+        n! ∈ Nat ∧ 1 <= n!                             ; factorial-nat
+        n! ∈ Nat
+        assume p divides n! + 1
+            n! ∈ Nat ∧ 2 <= p ∧ p divides n! ∧ p divides n! + 1
+            false                                      ; no-divisor-of-successive
+        ¬(p divides n! + 1)
+qed
+
+; the order is total
+show ¬(a <= b)  ⇒  b < a                                             "not-le"
+proof
+    assume ¬(a <= b)
+        b < a ∨ b = a ∨ b > a                          ; trichotomy
+        case b < a
+            b < a
+        case b = a
+            a <= a
+            a <= b
+            false
+            b < a
+        case b > a
+            a <= b
+            false
+            b < a
+        b < a
+qed

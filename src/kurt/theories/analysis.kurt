@@ -39,8 +39,8 @@ use $c >= 0 ∧ $a <= $b  ⇒  $a * $c <= $b * $c    "le-mul-nonneg"
 ;; absolute value
 const abs
 arity abs 1
-tex abs \left|$1\right|
-lean abs |$1|
+tex abs_ \left|$1\right|
+lean abs_ |$1|
 use $a >= 0  ⇒  abs($a) = $a                "abs-nonneg"
 use $a < 0  ⇒  abs($a) = -$a                "abs-neg"
 use abs($a) >= 0                            "abs-ge-zero"
@@ -51,8 +51,8 @@ use abs($a + $b) <= abs($a) + abs($b)       "abs-triangle"
 
 ;; finite sums: `sum i (a, b) T` is T(a) + T(a+1) + ... + T(b); the empty sum, for `a > b`, is 0
 const sum
-arity sum _ (_, _) _      ; the variable, the range `(a, b)`, the body
-binder sum 65
+notation sum_(_,_)_ 65   ; the variable, the range `(a, b)`, the body
+binder sum
 tex sum \sum_{$1=$2}^{$3} $4
 ; in Lean: `$1`, `$2` the range, `$3` the body (a function) -- for `a <= b` the sum of `T(b), T(b - 1), ...,
 ; T(b - k)` for the `k + 1 = ⌊b - a⌋ + 1` terms that are at least `a`, and `0` for `a > b`
@@ -63,9 +63,9 @@ use $a > $b  ⇒  (sum $i ($a, $b) $T) = 0                                      
 
 ;; maximum and minimum: a value of `T` that is attained, and that no other value exceeds
 const max, min
-arity max 2
-arity min 2
-binder max 65, min 65
+notation max__ 65
+notation min__ 65
+binder max, min
 tex max \max_{$1} $2
 tex min \min_{$1} $2
 ; in Lean with a condition: `$1` the condition, `$2` the body (both functions) -- the supremum of
@@ -80,9 +80,9 @@ use (sub $x $a %C) ∧ (∀ (sub $x $w %C) ((sub $v $w $T) >= (sub $v $a $T)))  
 ;; element `$a` exists (`argmax` is a choice of one of them). Only over a set `$v ∈ $A`: with any
 ;; condition (`sub $x $v %C`), the argmax term would be the value of another `sub`, inside it.
 const argmax, argmin
-arity argmax 2
-arity argmin 2
-binder argmax 65, argmin 65
+notation argmax__ 65
+notation argmin__ 65
+binder argmax, argmin
 tex argmax \operatorname{arg\,max}_{$1} $2
 tex argmin \operatorname{arg\,min}_{$1} $2
 ; in Lean: a choice (Hilbert's ε) of an element where `T` is largest (smallest), if there is one
@@ -96,9 +96,9 @@ use ($a ∈ $A) ∧ (∀ ($w ∈ $A) ((sub $v $w $T) >= (sub $v $a $T)))  ⇒  �
 ;; supremum and infimum: the least upper bound and the greatest lower bound of the values of
 ;; `T`, for a condition that holds for at least one `$a`, and values that are bounded by `$b`
 const sup, inf
-arity sup 2
-arity inf 2
-binder sup 65, inf 65
+notation sup__ 65
+notation inf__ 65
+binder sup, inf
 tex sup \sup_{$1} $2
 tex inf \inf_{$1} $2
 lean sup (sSup (Set.image $2 {x_ | $1 x_}))
@@ -112,13 +112,16 @@ use (∀ (sub $x $w %C) ((sub $v $w $T) >= $b)) ∧ (sub $x $a %C)  ⇒  (inf (s
 ;; `lim v > 0 0 T`, only the `v` with the condition count -- then `a` must be a point that
 ;; these `v` come arbitrarily close to, otherwise every number would be a limit
 const lim
-arity lim 3
-binder lim 65
+notation lim___ 65
+binder lim
 tex lim \lim_{$1 \to $2} $3
 ; in Lean: Mathlib's limit along the punctured neighbourhoods of the point (with a condition: of
-; the points with it) -- `$1` the point, `$2` the body; with a condition `$1` the condition
-lean lim (Filter.limUnder (nhdsWithin $1 {$1}ᶜ) $2)
-lean lim (Filter.limUnder (nhdsWithin $2 ({$2}ᶜ ∩ {x_ | $1 x_})) $3)
+; the points with it) -- `$1` the point, `$2` the body; with a condition `$1` the condition. The
+; point is one of Mathlib's extended reals `EReal` (a number is cast), so that sequences.kurt's
+; `lim n ∈ Nat ∞ T` is the limit along the natural numbers; for a number `a` the filter is the
+; punctured neighbourhood of `a` in ℝ ("lim-intro" proves it)
+lean lim (Filter.limUnder (Filter.comap (fun x_ : ℝ => (x_ : EReal)) (nhdsWithin (($1 : EReal)) {(($1 : EReal))}ᶜ)) $2)
+lean lim (Filter.limUnder (Filter.comap (fun x_ : ℝ => (x_ : EReal)) (nhdsWithin (($2 : EReal)) {(($2 : EReal))}ᶜ) ⊓ Filter.principal {x_ | $1 x_}) $3)
 use (∀ $e > 0 ∃ $d > 0 ∀ $y ((0 < abs($y - $a) ∧ abs($y - $a) < $d)  ⇒  abs((sub $v $y $T) - $L) < $e))  ⇒  (lim $v $a $T) = $L   "lim-intro"
 use (∀ $d > 0 ∃ $y ((sub $x $y %C) ∧ 0 < abs($y - $a) ∧ abs($y - $a) < $d)) ∧ (∀ $e > 0 ∃ $d > 0 ∀ $y (((sub $x $y %C) ∧ 0 < abs($y - $a) ∧ abs($y - $a) < $d)  ⇒  abs((sub $v $y $T) - $L) < $e))  ⇒  (lim (sub $x $v %C) $a $T) = $L   "lim-cond-intro"
 
@@ -129,7 +132,7 @@ use (∀ $d > 0 ∃ $y ((sub $x $y %C) ∧ 0 < abs($y - $a) ∧ abs($y - $a) < $
 ;; Mathlib's limits (`lean "label" ...` at the end of this file).
 const tends
 arity tends 4
-binder tends 90                 ; the variable, the point and the limit (outside), then the body
+binder tends                    ; the variable, the point and the limit (outside), then the body
 prop tends 0
 tex tends $4 \underset{$1 \to $2}{\longrightarrow} $3
 lean tends (Filter.Tendsto $3 (nhdsWithin $1 {$1}ᶜ) (nhds $2))
@@ -223,7 +226,9 @@ lean "tends-def"   constructor
 lean "tends-def"   · intro h e he; obtain ⟨d, hd, H⟩ := h e he; exact ⟨d, hd, fun y hy => H (by intro h; simp [h] at hy) hy.2⟩
 lean "tends-def"   · intro h e he; obtain ⟨d, hd, H⟩ := h e he; exact ⟨d, hd, fun y hy1 hy2 => H y ⟨abs_pos.mpr (sub_ne_zero.mpr hy1), hy2⟩⟩
 lean "tends-def" intros; beta_reduce; first | exact key _ _ _ | (rw [key]; simp only [and_comm, and_left_comm, and_assoc])
-lean "tends-lim" intros; exact Filter.Tendsto.limUnder_eq ‹_›
+lean "tends-lim" have e : ∀ a : ℝ, Filter.comap (fun x_ : ℝ => (x_ : EReal)) (nhdsWithin ((a : EReal)) {((a : EReal))}ᶜ) = nhdsWithin a {a}ᶜ := by
+lean "tends-lim"   intro a; rw [nhdsWithin, nhdsWithin, Filter.comap_inf, Filter.comap_principal, ← EReal.isEmbedding_coe.isInducing.nhds_eq_comap]; congr 2; ext x; simp
+lean "tends-lim" intros; rw [e]; exact Filter.Tendsto.limUnder_eq ‹_›
 lean "tends-unique" intros; casesm* _ ∧ _; exact tendsto_nhds_unique ‹_› ‹_›
 lean "tends-const" intros; exact tendsto_const_nhds
 lean "tends-id" intros; exact tendsto_nhdsWithin_of_tendsto_nhds Filter.tendsto_id
@@ -232,13 +237,17 @@ lean "tends-sub" intros; casesm* _ ∧ _; exact Filter.Tendsto.sub ‹_› ‹_�
 lean "tends-scale" intros; exact Filter.Tendsto.mul_const _ ‹_›
 lean "tends-mul" intros; casesm* _ ∧ _; exact Filter.Tendsto.mul ‹_› ‹_›
 lean "tends-div" intros; casesm* _ ∧ _; exact Filter.Tendsto.div ‹_› ‹_› ‹_›
+lean "lim-intro" have e : ∀ a : ℝ, Filter.comap (fun x_ : ℝ => (x_ : EReal)) (nhdsWithin ((a : EReal)) {((a : EReal))}ᶜ) = nhdsWithin a {a}ᶜ := by
+lean "lim-intro"   intro a; rw [nhdsWithin, nhdsWithin, Filter.comap_inf, Filter.comap_principal, ← EReal.isEmbedding_coe.isInducing.nhds_eq_comap]; congr 2; ext x; simp
 lean "lim-intro" have key : ∀ (f : ℝ → ℝ) (a L : ℝ), (∀ e, 0 < e → ∃ d, 0 < d ∧ ∀ y, (0 < |y - a| ∧ |y - a| < d) → |f y - L| < e) → Filter.limUnder (nhdsWithin a {a}ᶜ) f = L := by
 lean "lim-intro"   intro f a L h
 lean "lim-intro"   apply Filter.Tendsto.limUnder_eq
 lean "lim-intro"   rw [Metric.tendsto_nhdsWithin_nhds]
 lean "lim-intro"   intro e he; obtain ⟨d, hd, H⟩ := h e he
 lean "lim-intro"   exact ⟨d, hd, fun y hy1 hy2 => H y ⟨abs_pos.mpr (sub_ne_zero.mpr hy1), by rwa [Real.dist_eq] at hy2⟩⟩
-lean "lim-intro" intros; beta_reduce at *; apply key; first | assumption | ((try simp only [and_comm, and_left_comm, and_assoc] at *); assumption)
+lean "lim-intro" intros; beta_reduce at *; rw [e]; apply key; first | assumption | ((try simp only [and_comm, and_left_comm, and_assoc] at *); assumption)
+lean "lim-cond-intro" have e : ∀ (C : ℝ → Prop) (a : ℝ), Filter.comap (fun x_ : ℝ => (x_ : EReal)) (nhdsWithin ((a : EReal)) {((a : EReal))}ᶜ) ⊓ Filter.principal {x_ | C x_} = nhdsWithin a ({a}ᶜ ∩ {x_ | C x_}) := by
+lean "lim-cond-intro"   intro C a; rw [nhdsWithin, nhdsWithin, Filter.comap_inf, Filter.comap_principal, ← EReal.isEmbedding_coe.isInducing.nhds_eq_comap, inf_assoc, Filter.inf_principal]; congr 2; ext x; simp
 lean "lim-cond-intro" have key : ∀ (C : ℝ → Prop) (f : ℝ → ℝ) (a L : ℝ), (∀ d, 0 < d → ∃ y, C y ∧ 0 < |y - a| ∧ |y - a| < d) → (∀ e, 0 < e → ∃ d, 0 < d ∧ ∀ y, (C y ∧ 0 < |y - a| ∧ |y - a| < d) → |f y - L| < e) → Filter.limUnder (nhdsWithin a ({a}ᶜ ∩ {x_ | C x_})) f = L := by
 lean "lim-cond-intro"   intro C f a L hacc h
 lean "lim-cond-intro"   haveI : (nhdsWithin a ({a}ᶜ ∩ {x_ | C x_})).NeBot := by
@@ -250,4 +259,36 @@ lean "lim-cond-intro"   apply Filter.Tendsto.limUnder_eq
 lean "lim-cond-intro"   rw [Metric.tendsto_nhdsWithin_nhds]
 lean "lim-cond-intro"   intro e he; obtain ⟨d, hd, H⟩ := h e he
 lean "lim-cond-intro"   exact ⟨d, hd, fun y hy hyd => H y ⟨hy.2, abs_pos.mpr (sub_ne_zero.mpr hy.1), by rwa [Real.dist_eq] at hyd⟩⟩
-lean "lim-cond-intro" intros; beta_reduce at *; casesm* _ ∧ _; apply key <;> first | assumption | ((try simp only [and_comm, and_left_comm, and_assoc] at *); assumption)
+lean "lim-cond-intro" intros; beta_reduce at *; casesm* _ ∧ _; rw [e]; apply key <;> first | assumption | ((try simp only [and_comm, and_left_comm, and_assoc] at *); assumption)
+
+;; absolute value, two theorems
+; a number is at most its absolute value, and so is its negative (proved: three cases; the
+; cases are about a `let x`, since a `case` doesn't close for a schema variable `$a`)
+show abs($a) >= $a     "abs-ge-self"
+proof
+    let x
+        x < 0 ∨ x = 0 ∨ x > 0
+        case x < 0
+            abs(x) >= 0
+            abs(x) > x
+            abs(x) >= x
+        case x = 0
+            abs(x) >= 0
+            abs(x) >= x
+        case x > 0
+            x >= 0
+            abs(x) = x
+            abs(x) >= x
+        abs(x) >= x
+    abs($a) >= $a
+qed
+
+show abs($a) >= -$a     "abs-ge-neg"
+proof
+    abs(-$a) >= -$a
+    abs($a) = abs($a - 0)
+        = abs(0 - $a)
+        = abs(0 + (-$a))
+        = abs(-$a)
+        >= -$a
+qed

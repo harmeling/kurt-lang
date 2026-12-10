@@ -1,0 +1,5 @@
+; `notation` inside `proof` (see ../grammar-declaration-in-a-block.kurt)
+show true
+proof
+    notation _foo_ 10 10
+    qed

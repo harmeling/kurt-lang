@@ -3,9 +3,9 @@
 ; for a `sym` operator, only neighbours otherwise; before, the rule "x + (-x) = 0" didn't reach it
 load equality, logic, set
 const K, x, y, a, b, l, L
-infix + 60 60
-infix · 70 70
-prefix - 72
+notation _+_ 60 60
+notation _·_ 70 70
+notation -_ 72
 flat +, ·
 sym +
 use $c ∈ K  ⇒  $c + (- $c) = 0                     "plus-minus"

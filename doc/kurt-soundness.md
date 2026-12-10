@@ -971,7 +971,7 @@ Regression: `proofs/soundness/eof-mid-statement-rejected.kurt`.
 Found by a fresh-eyes review pass over the docs, spot-checking `calc`'s
 documented operator coverage against reality: `2 ^ 3` (after `load number`)
 parsed as bare space-application, `[2, ^, 3]`, not an infix expression —
-`^`'s own `infix ^ 75 75` declaration had silently stopped surviving
+`^`'s own `notation _^_ 75 75` declaration had silently stopped surviving
 `load number`. Root cause: every axiom in `number.kurt` that ever mentioned
 `^` ("laws of exponents") was already commented out before selective
 export existed, so once export was implemented, nothing exported ever
@@ -1003,12 +1003,10 @@ forget to re-check by hand after some future edit:
 `prefix`/`postfix` symbol found in each shipped theory's own source text
 and asserts each one survives that file's own `load` — confirmed this
 would have caught both bugs above (reverting the two fixes reproduces
-both failures). One symbol is deliberately exempted: `set.kurt`'s `:` is
-only an alias of `in` (`alias : in`, for `f : A → B`), never an operator of
-its own in an axiom, so it's excluded from the check rather than papered
-over with an invented axiom. (`→` used to be exempted too, while mappings
-had no axioms; since set.kurt's "function-space", "apply" and
-"function-extensionality" use it, it is checked like every other symbol.)
+both failures). No symbol is exempted any more: set.kurt's `:` was only an
+alias of `in`, and is now, with `→`, a part of the mixfix `_:_→_` (`f : A →
+B`, read as `f ∈ map A B` by an `inline`); a second test checks that this
+shape survives `load set` although no fact mentions it.
 
 ### 7.4 Bug found and fixed: a failed conditioned-quantifier goal crashed instead of raising `ProofError`
 
@@ -1146,6 +1144,11 @@ it holds, (b) a claim is proven from a fact when both compute to the same normal
 step only replaces literal arithmetic by its value, so it preserves truth under the intended
 meaning of the numerals and `+ - * / ^ < <= …`; like `calc` itself, it presumes these symbols
 carry that meaning (`load number`). A false comparison (`2 = 3`) is simply not derivable.
+Since 0.14 `calc on` is a declaration of the file (top level, once, not exported, no `calc off`):
+it acts as a `use` of every true equation and comparison of numerals. These facts hold in the
+model of the theories (the numbers), so a file that loads one with `calc on` and uses its
+theorems can not derive their negation from the shared axioms -- that would make the loaded file
+inconsistent already (doc/kurt-ref.md §10).
 
 ### 8.5 Bug found and fixed: declarations could change the meaning of packaged operators
 
@@ -1385,8 +1388,8 @@ packaged theories. What they found, and what was fixed (each with its regression
   and `0 ^ 0` stays as it is. Big numbers crashed Kurt (Python prints no integer with more than
   4300 digits) or hung it (`(3 ^ 10000) ^ 10000`): `calc` computes no result with more than 1000
   digits, and a longer literal is a `ScanError`. Not a soundness bug, but a misreading: `^` was
-  left-associative and weaker than the prefix `-` (`- 2 ^ 2` was `4`); now `infix ^ 75 74` and
-  `prefix - 72`. (`powers-and-big-numbers.kurt`)
+  left-associative and weaker than the prefix `-` (`- 2 ^ 2` was `4`); now `notation _^_ 75 74` and
+  `notation -_ 72`. (`powers-and-big-numbers.kurt`)
 - Crashes (a Python traceback instead of an error; not unsound, but a student can't tell): a chain
   continuation with more after it (`  < b = c`), a line at a chain's indentation that didn't
   continue it (the next dedent then closed one block too many -- also a chain continuing a
@@ -1406,14 +1409,14 @@ packaged theories. What they found, and what was fixed (each with its regression
   match, `BinderMisread`); an operator variable matched a binder like `max`; and a bound
   variable of the goal was proposed as the value to substitute (`subterm_candidates`).
   (`search-bugs-the-kernel-caught.kurt`)
-- Minor: the symbols of a trusted theory could be declared anew (`prop Nat`, `infix Nat 50 50`,
+- Minor: the symbols of a trusted theory could be declared anew (`prop Nat`, `notation _Nat_ 50 50`,
   after which `0 ∈ Nat` didn't parse) -- now `check_not_frozen` for every declaration; `save`
   could overwrite any file, also with `--strict` and from a loaded file -- now only `.kurt` files,
   not named like a theory of Kurt, and neither with `--strict` nor in a loaded file; a `local`
   `def` counted as "required by an exported fact" for facts the file only passed on from a
   loaded one; `alias Q $x` and alias cycles; a symbol bound to two operations of the calculator;
   `1.0` was not the number `1`; negative numbers printed as `P -1` (read back as `P - 1`);
-  set.kurt's `brackets [ ]` never survived `load set` (removed, and the survives-`load` test
+  set.kurt's `notation [_]` never survived `load set` (removed, and the survives-`load` test
   covers brackets now); the shell's `\bot` became `□ot`; a byte order mark was a scanning
   error. (`theory-symbols-are-frozen.kurt`, `review-small-fixes.kurt`,
   `def-in-the-main-file-of-a-loaded-operator.kurt`, `tests/test_save_command.py`,
@@ -1454,6 +1457,28 @@ usual -- nothing new in the kernel. A derived instance with a fixed variable of 
 stays in the block like every fact there; one with free variables outside a block holds for all
 values, since it was derived for arbitrary ones (blocked as domain).
 (`conditional-rewriting-needs-the-conditions.kurt`, `proofs/debug/conditional-rewriting.kurt`)
+With `calc on`, the instance may also come from an equation without conditions (`A(0, $n) = $n + 1`
+for `A(0, 1) = 2`, computed; plain rewriting with the equation gives `A(0, 1 + 1)`): the same
+`impl_elim` against the fact, the same step `17a` -- nothing new in the kernel
+(`proofs/debug/calc-after-unconditional-rewrite.kurt`, 2026-12-01).
+Since 2026-12-01 the step `17a` isn't printed: the rewriting step cites it by its rule and the lines
+of its premise (`by equal-elim(K7(12), 16)`, `Formula.instance_step`, `cite`). Only the text of the
+reason changed: the instance is a formula of the theory with its own certificate as before, the
+certificate of the rewriting step cites it, `cert` and the hover show both.
+
+### 8.20a A part of a premise computed by the calculator (2026-12-01)
+
+With `calc on`, a part of a rule's premise may be computed instead of found among the facts: `$m > 0
+∧ $n > 0` of "A-succ-succ" with `$m := 1`, `$n := 1` is `1 > 0 ∧ 1 > 0`, which the calculator gives
+without a line `0 < 1`. Only if the conclusion gave every variable of the premise its value (one
+`contains_unbound_var` on the whole premise in `impl_elim`, `calc_state`): nothing is guessed, not a
+value of a variable that only the premise has, and not one that a fact of another part would give
+(a transitivity `$a = $b ∧ $b = $c` would otherwise compute every `$b = $c`). A part that computes to
+false, or doesn't compute (a variable, a symbol without `builtin`), gives no step. The certificate
+lists the computed parts (`Certificate.calc`); the kernel computes each again, as a step `calc`, and
+accepts a part of the premise's instance only if it holds and computes to the same expression
+(kurt-kernel-code.md §4.7). The reason names it: `by A-succ-succ(calc)`.
+(`proofs/debug/calc-premise.kurt`)
 
 ### 8.21 The variable of a binder with a condition is stored (2026-10-06)
 
@@ -1509,7 +1534,7 @@ undeclared-name checks also run before any definition is committed.
 
 The exceptional “new symbol as argument” form is removed; its absence-of-meaning check was
 not a conservativity argument. Write `injective($f)` instead of `$f is injective`. The fresh
-head itself must also have no semantic declarations: `infix plus 60 60; calc plus add` did not
+head itself must also have no semantic declarations: `notation _plus_ 60 60; calc plus add` did not
 make `plus` a constant, so `def $x plus $y = 0` previously passed too in ordinary mode.
 
 `tests/test_definition_soundness.py` keeps the complete contradictions, checks strict and
@@ -1529,14 +1554,19 @@ both search and the kernel:
   and its body, so `x q y` and `y q x` acquired the same normal form. Again, two consistent
   assumptions could derive `false`.
 
-Kurt now rejects prefix/`flat` overlap and every binder combination whose normalization or fixed
+Kurt then rejected prefix/`flat` overlap and every binder combination whose normalization or fixed
 meaning conflicts with scope (`prefix`, `flat`, `sym`, `chain`, `calc`, or `var`). `flat`, `sym`,
 `chain`, `binder`, and calculator bindings imply `const`; chain members also imply a statement as
 their result. Variable operators may still have fixity, arity, and a prop signature, but not fixed
 associativity, commutativity, binding, transitivity, or calculator semantics. This makes the
 distinction visible in ordinary output and keeps `group.kurt` intentional: its local `var ∘`
-is schematic and is not exported, while its exported `infix ∘ 70 70` still leaves a loader
+is schematic and is not exported, while its exported `notation _∘_ 70 70` still leaves a loader
 free to choose `var ∘` or let first formula use declare `const ∘`.
+
+Since todo 73 (2026-12-07) the prefix and the infix operator of a token are two heads, `f_` and
+`_f_`, and flattening `_f_` can't reach an `f_` node: `f (A f B)` keeps its prefix. The prefix/`flat`
+restriction is lifted. The two assumptions above stay in the regression file, where `false` is now
+not derivable.
 
 The same audit made declaration categories order-independent: explicit `arity` cannot later be
 changed into fixity; brackets reject earlier arity/prop/calculator declarations; statement
@@ -1550,7 +1580,7 @@ and both declaration orders.
 ### 8.25 Failed declaration lines are atomic; independent theory checks (2026-10-08)
 
 Comma-separated declarations were applied one item at a time. In the shell and language server,
-`prefix f 10, f 20` reported an error for the second item but left the first `prefix f 10` in the
+`notation f_ 10, f 20` reported an error for the second item but left the first `notation f_ 10` in the
 live session; `const`, `prop`, and `arity` behaved likewise. Every declaration batch is now
 validated in a disposable child knowledge base before any part is committed. Tests continue in
 the same `Shell` after each rejected line and verify that no prefix leaked.
@@ -1574,15 +1604,15 @@ reading of doc/kurt-ref.md §4.4, made executable) -- checks that every statemen
 need no tables: for a fixed assignment, a formula is just some predicate of the remaining
 variables, and the loop over the assignments covers each). It covers all 13 `use` rules of
 logic.kurt and both of equality.kurt over the domains of 1 to 5 elements, "iff-subst" of
-propositional.kurt (the one rule the truth tables skip, a `sub` over the two truth values), and all 23
-statements of set.kurt -- 14 axioms, the 2 definitions and the statements of the 7 theorems --
+propositional.kurt (the one rule the truth tables skip, a `sub` over the two truth values), and all 31
+statements of set.kurt -- 17 axioms, the 3 definitions and the statements of the 11 theorems --
 in transitive universes of 5, 10 and 21 hereditarily finite sets: every object is a set, as the
-theory assumes, pairs are Kuratowski pairs `{{a}, {a, b}}`, and `×`, `Pow`, `A → B` (the set of
-all mappings, as sets of pairs) and `{$z ∈ $A | %F}` are computed. A budget of 60000 samples per
+theory assumes, pairs are Kuratowski pairs `{{a}, {a, b}}`, and `×`, `Pow`, `map A B` (the set of
+all mappings, as sets of pairs), the composition `g ∘ f` and `{$z ∈ $A | %F}` are computed. A budget of 60000 samples per
 statement and model picks the universes: the larger ones only for a statement with few free
 variables and binders ("function-space", with three free variables under three nested `∀`s,
 and "separation", with a table over the whole universe, stay in the one of 5 sets). No finite
-universe is closed under `Pow` and `→`, and `fst ∅` or `f a` of a non-mapping has no value, so
+universe is closed under `Pow` and `map`, and `fst ∅` or `f a` of a non-mapping has no value, so
 a sample with an undefined value is skipped (as 1/0 is in the numbers test), and the test asserts
 that every statement keeps samples in which its antecedent holds -- no check passes vacuously.
 Everything holds; wrong rules built from the right ones (`∃ ⇒ ∀`, the converse of
@@ -1657,8 +1687,8 @@ implications, `case` split an `or`, an `assume` block ending in `false` gave `no
 defined with `=`/`iff` (checked against the packaged theories only for `def`). A file without
 propositional.kurt that declared its own `iff` -- meant as any relation -- got `A` from `A iff B` and `B`
 (§8.28 was the same for `or`). Now these meanings are roles that a trusted theory assigns with
-`builtin` (propositional.kurt: `builtin iff equivalence, or disjunction, not negation, false falsum`,
-equality.kurt: `builtin = equality`), with the `prop` signature the role needs, one symbol per
+`builtin` (propositional.kurt: `builtin _iff_ equivalence, _or_ disjunction, not_ negation, false falsum`,
+equality.kurt: `builtin _=_ equality`), with the `prop` signature the role needs, one symbol per
 role; the search and the kernel ask for the role, never the name. The calculator's bindings
 (formerly `calc + add`) are `builtin` too. (`engine-roles-not-by-name.kurt`)
 
@@ -1823,8 +1853,8 @@ unifier (`bare_operator_for`); and the kernel reads a symbol that takes argument
 function symbol with an arity) as a formula only at an operator position (`k_is_statement` with
 `as_operator`), so a certificate with `%b := =` or `%b := P` is rejected (`k_has_kind`: a
 `%`-variable a formula; a `$`-variable a term, i.e. no formula and no bare operator with a statement as its
-result -- a bare `+` is a term, `(+)` in `group(R, (+), 0, (-))`). Operator variables (`var ∘`
-with `infix ∘`) are a kind of their own: they match an operator through the unifier, not through a
+result -- a bare `+` is a term, `_+_` in `group(R, _+_, 0, -_)`). Operator variables (`var ∘`
+with `notation _∘_`) are a kind of their own: they match an operator through the unifier, not through a
 hole, and take an operator whose result has their kind (`∘ := +`, `rel := sim` with a statement as its result); the
 kernel tells them by their declaration, for the fresh internal name of a stored formula by its
 origin (`origin_names`). The first version of the fix also took the hole away from the operator
@@ -1855,7 +1885,7 @@ junk, a statement about nothing). In Lean (todo 34, point 6) the objects are `ZF
 embedded; every rule must hold there, the `real` rules for the embedded reals.
 
 Extensionality must be written with elements of every sort. A copy restricted to the numbers,
-`(∀ c:real (c ∈ A ⇔ c ∈ B)) ⇒ A = B`, is false: `∅` and `{∅}` have the same numbers as elements
+`(∀ c (c ∈ A ⇔ c ∈ B)) ⇒ A = B` with `c` of sort `real`, is false: `∅` and `{∅}` have the same numbers as elements
 (none, `∅` not being one of the embedded reals) but are different -- so it proves `∅ = {∅}`, then
 `∅ ∈ ∅`, then `false`. Kurt's extensionality has `$c` of sort `set`, all objects; a fact `∀ x (x
 ∈ A ⇔ x ∈ B)` with `x` a number (in a file with `default real`) doesn't give `A = B`. That is what
@@ -2413,15 +2443,18 @@ also tested by a file that must be rejected.
    The oracle checks that in random small order-sorted models (1 to 3 objects, each sort a non-empty
    subset respecting the subsorts, the symbols at random). It is independent of both the search and
    the kernel's checks; on the code before 0ff9399 it finds the counterexample to "existsunique-intro"
-   over `any` and `real` (§8.42) by itself. It skips steps with `calc` and with `flat`/`sym` operators
-   other than the logical ones (their normal forms are laws, not modelled).
+   over `any` and `real` (§8.42) by itself. Since 2026-10-20 it checks steps with arithmetic,
+   the calculator's steps (`calc`, `calc-fact`) among them, in a model of exact arithmetic (the
+   rationals). It skips a quantifier over the numbers in a step with arithmetic, `flat`/`sym` operators
+   other than the logical ones and the calculator's (their normal forms are laws, not modelled), other
+   binders, vectors and matrices and complex numbers.
 
 ### 10.5 What is not checked (yet)
 
 - Non-empty sorts (condition 7) are assumed.
 - A sort without a constant is not warned about.
-- The oracle (§10.4, 6) checks the instances of the rules of logic only, in small models, and not
-  the steps with `calc` or with a `flat`/`sym` operator. The rules of the other theories are axioms
+- The oracle (§10.4, 6) checks the instances of the rules of logic and the calculator's steps
+  only, in small models, and not the steps it skips (§10.4, 6). The rules of the other theories are axioms
   (or proved in Lean); their instances follow by the same instantiation, which the oracle checks.
 - Incompleteness:
   - one use of a rule over two sorts (§10.3);
@@ -2447,7 +2480,7 @@ ones without a Lean proof); its table, 2026-10-20:
 | vectorspace | 0 | | 4 | 20 | -- |
 | modal | 27 | all | | 1 | -- |
 | field | 17 | all | | 24 | -- |
-| lambda | 24 | | | | 24 |
+| lambda (2026-11-26) | 24 | all | | | -- |
 
 How each kind is accounted for:
 
@@ -2463,7 +2496,7 @@ How each kind is accounted for:
     reflexive frame. All 27 rules of logic T are proved there (2026-10-20; before, all 27 were bare
     axioms), so the theory has a model and is sound for reflexive frames.
   - field holds in the reals (2026-10-20): `K` is the set of the reals embedded into the sets, `0`
-    and `1` the embedded ones, and the operations are Lean definitions (`lean + def ...`) that
+    and `1` the embedded ones, and the operations are Lean definitions (`lean _+_ def ...`) that
     decode their arguments (`k_dec`, the inverse of `k_emb`), compute in ℝ and embed the result --
     so `+` is associative and commutative and `·` associative on all objects, as field.kurt's `flat`
     and `sym` say. Lean proves all 17 axioms and checks the translation of the 24 theorems.
@@ -2475,8 +2508,16 @@ How each kind is accounted for:
     profile agrees with the real one on reals -- `+ - * /` by Mathlib's casts (`Complex.ofReal_add`,
     ...), `^` by its definition `k_cpow` (the real power `Real.rpow` on two reals, `cpow` otherwise;
     `cpow` alone would differ from `rpow` at a negative base). All 44 rules are proved there.
+  - lambda (2026-11-26, todo 98): the clauses of inductively defined relations, in two notations
+    (typing `Γ ⊢ M : A` / `has Γ M A`, beta reduction `↦`, evaluation `⇝`, `value`). In Lean
+    (`lean has inductive`, plain Lean, no Mathlib) each relation is an inductive predicate whose
+    constructors are exactly its clauses, so it is the least relation closed under them and every
+    clause is a theorem. The terms, types and contexts stay opaque constants, as in Kurt; a named
+    term `λ x M` is a constant applied to `fun x => M` (higher-order abstract syntax), and `sub x N
+    M` is that function applied to `N`. A `use` with the relation in a premise other than as an
+    atom (`¬`, `∨`) would be no constructor; lambda.kurt has none.
 
-  `tests/test_export_lean.py` (`THEORIES_WITH_A_MODEL`, `LOGIC_THEORIES`) fails if a rule loses its
+  `tests/test_export_lean.py` (`THEORIES_WITH_A_MODEL`, `LOGIC_THEORIES`, `PLAIN_LEAN_THEORIES`) fails if a rule loses its
   proof. Where Mathlib is set up, Lean checks the proofs too.
 - **Defined, not assumed** (`def`, checked conservative, doc/kurt-spec.md §7): group.kurt and, since
   2026-10-20, vectorspace.kurt. `vectorspace($V)` is the conjunction of three defined parts
@@ -2485,9 +2526,6 @@ How each kind is accounted for:
   translation of the and-eliminations from the twelve-part premise of "vectorspace-intro" runs out
   of time -- a limit of the translation, dev/todo.md 41; Kurt's kernel checks the proofs.)
 - **Axioms with a justification**, not proved:
-  - *lambda.kurt* (24): the clauses of inductively defined relations, in two notations: typing `Γ ⊢
-    M : A` / `has Γ M A`, beta reduction `↦`, evaluation `⇝`. An inductive definition is consistent
-    (the least relation closed under its clauses is a model), and the rules assert nothing else.
   - *integral.kurt* "integral-riemann": true (the Riemann sums of a continuous function on `[a, b]`
     converge to its integral), but not in Mathlib in this form; it stays an axiom
     (`STAY_AXIOMS` in tests/test_export_lean.py).

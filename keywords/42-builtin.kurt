@@ -1,9 +1,9 @@
-; 40-builtin.kurt
+; 42-builtin.kurt
 
 ; `builtin` gives a symbol a meaning that Kurt itself implements -- nothing has
 ; such a meaning by its name alone.  Two kinds:
 ;
-; - an operation of the calculator (41-calc.kurt): `builtin + add` makes `+`
+; - an operation of the calculator (43-calc.kurt): `builtin _+_ add` makes `+`
 ;   the calculator's addition, computed with `calc on`
 ; - a role of the engine: propositional.kurt says `builtin iff equivalence, or
 ;   disjunction, not negation, false falsum`, equality.kurt `builtin =
@@ -20,16 +20,17 @@ builtin
 ; role of the engine, since it changes what Kurt derives.  Our own `<=>`
 ; stays an ordinary relation:
 
-infix <=> 10 10
-prop <=> 0 1 2
+notation _<=>_ 10 10
+prop _<=>_ 0 1 2
 expect "EvalError" "can only be given by a theory that comes with Kurt"
-    builtin <=> equivalence
+    builtin _<=>_ equivalence
 
 ; A calculator operation, like an axiom, can be given here too (not with
-; `kurt --strict`): `plus` adds.
+; `kurt --strict`): `plus` adds.  The calculator only computes after `calc on`,
+; the keyword of the next lesson (43-calc.kurt).
 
 load equality
-infix plus 30 30
-builtin plus add
+notation _plus_ 30 30
+builtin _plus_ add
 calc on
 2 plus 3 = 5

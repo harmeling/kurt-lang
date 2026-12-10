@@ -5,14 +5,14 @@
 ; -- a complete proof of `false` without `use` or `todo`. Now the `def` is refused.
 load number
 const plus
-infix plus 60 60
-builtin plus add
+notation _plus_ 60 60
+builtin _plus_ add
 expect "EvalError"
     def c plus $x = 0
 
 ; so are the other ways to give an operator a meaning without a fact
 const tt
-infix tt 60 60
+notation _tt_ 60 60
 flat tt
 expect "EvalError"
     def d tt $x = 0
@@ -21,7 +21,7 @@ expect "EvalError"
 
 ; even an operator without earlier meaning is not safe here (a diagonal RHS can contradict it)
 const rel
-infix rel 50 50
+notation _rel_ 50 50
 expect "EvalError"
     def p rel $x iff $x = $x
 

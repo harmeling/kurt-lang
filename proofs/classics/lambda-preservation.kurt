@@ -19,16 +19,17 @@
 ; context (until 2026-10-23 the property had to be named by a `def`, doc/kurt-current-limits.md §5).
 load number, logic
 load analysis          ; for "sub-add-cancel": (n - 1) + 1 = n
+calc on
 
 sort tm, ty, cx
 const ix, lam, app, unit, base, arr, get, ins, shift, subst, has, ⇝
 arity ix 1, lam 2, app 2, arr 2, get 2, ins 3, shift 2, subst 3, has 3
-infix ⇝ 20 20
-prop has 0, ⇝ 0
-tm ix 0, lam 0 2, app 0 1 2, unit, shift 0 2, subst 0 2 3, has 2, ⇝ 1 2
-real ix 1, ins 1, shift 1, subst 1, get 2
-ty lam 1, base, arr 0 1 2, get 0, ins 2, has 3
-cx get 1, ins 0 3, has 1
+notation _⇝_ 20 20
+prop has___ 0, _⇝_ 0
+tm ix_ 0, lam__ 0 2, app__ 0 1 2, unit, shift__ 0 2, subst___ 0 2 3, has___ 2, _⇝_ 1 2
+real ix_ 1, ins___ 1, shift__ 1, subst___ 1, get__ 2
+ty lam__ 1, base, arr__ 0 1 2, get__ 0, ins___ 2, has___ 3
+cx get__ 1, ins___ 0 3, has___ 1
 
 var M, N, F, P, Q
 tm M, N, F, P, Q
@@ -73,7 +74,7 @@ use subst c N unit = unit                                               "subst-u
 ;; call-by-value steps, by recursion on the left side (`value`: an abstraction or unit)
 prop value
 arity value 1
-tm value 1
+tm value_ 1
 use value M  ⇔  (∃ A ∃ N (M = lam A N)) ∨ M = unit                      "value"
 use ¬(ix n ⇝ M)                                                         "step-var"
 use ¬(lam A M ⇝ N)                                                      "step-lam"
@@ -84,9 +85,7 @@ use app F N ⇝ M  ⇔  (∃ P (F ⇝ P ∧ M = app P N)) ∨ (value F ∧ ∃ P
 show c >= 0  ⇒  ins 0 B (ins c A Γ) = ins (c + 1) A (ins 0 B Γ)        "ins-ins"
 proof
     assume c >= 0
-        calc on
         0 < 1
-        calc off
         0 + c < 1 + c                                  ; lt-add
         c < c + 1
         0 < c + 1
@@ -147,9 +146,7 @@ qed
 show c >= 0  ⇒  c + 1 >= 0                                              "succ-nonneg"
 proof
     assume c >= 0
-        calc on
         0 < 1
-        calc off
         0 + c < 1 + c                                  ; lt-add
         c < c + 1
         0 < c + 1
@@ -174,9 +171,7 @@ proof
                     has (ins c D Γ) (shift c (ix n)) T
                 assume c <= n
                     shift c (ix n) = ix (n + 1)                        ; shift-var-above
-                    calc on
                     0 < 1
-                    calc off
                     0 + n < 1 + n                                      ; lt-add
                     n < n + 1
                     c < n + 1
@@ -251,9 +246,7 @@ proof
     ∀ Q ∀ Γ ∀ T ∀ c ∀ D (c >= 0 ∧ has Γ Q T  ⇒  has (ins c D Γ) (shift c Q) T)   ; weakening
     ∀ Γ ∀ T ∀ c ∀ D (c >= 0 ∧ has Γ N T  ⇒  has (ins c D Γ) (shift c N) T)
     assume has Γ N D
-        calc on
         0 >= 0
-        calc off
         0 >= 0 ∧ has Γ N D
         has (ins 0 A Γ) (shift 0 N) D
 qed
@@ -347,9 +340,7 @@ proof
     ∀ Q ∀ Γ ∀ T ∀ c ∀ D ∀ N (c >= 0 ∧ has (ins c D Γ) Q T ∧ has Γ N D  ⇒  has Γ (subst c N Q) T)   ; substitution
     ∀ Γ ∀ T ∀ c ∀ D ∀ N (c >= 0 ∧ has (ins c D Γ) M T ∧ has Γ N D  ⇒  has Γ (subst c N M) T)
     assume has (ins 0 A Γ) M T ∧ has Γ N A
-        calc on
         0 >= 0
-        calc off
         0 >= 0 ∧ has (ins 0 A Γ) M T ∧ has Γ N A
         has Γ (subst 0 N M) T
 qed

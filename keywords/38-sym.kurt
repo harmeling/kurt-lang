@@ -1,4 +1,4 @@
-; 36-sym.kurt
+; 38-sym.kurt
 
 ; `sym OP` declares an infix operator symmetric: its arguments may be swapped
 ; without changing the formula, as far as Kurt's matching is concerned.  This
@@ -6,11 +6,11 @@
 ; without it, `b + a` and `a + b` would be treated as unrelated formulas.
 ; This is fixed semantic behavior, so `sym` also declares `+` constant.
 
-infix "+" 20 20
+notation _+_ 20 20
 sym "+"
 
 ; `b + a` below is logged as `a + b`, a restatement of the axiom -- like an alias
-; (34-alias.kurt), a symmetric operator's argument order is normalised into a canonical form
+; (36-alias.kurt), a symmetric operator's argument order is normalised into a canonical form
 ; while parsing, so `b + a` ends up the exact same stored formula as `a + b`.
 ; Without `sym "+"` above, `b + a` would be a `ProofError` (can not derive).
 ; (With `var a, b` instead, `use a + b` would be a schema, and `b + a` an

@@ -9,6 +9,6 @@
 ; `load`ed it. Fixed by giving bracket characters their own always-single-char alternative in
 ; the scanner, matching how `(`/`)` already worked. Confirmed here with no workaround space --
 ; if this regresses, `true` below is silently never reached and the file fails to close.
-brackets { }
+notation {_}
 parse {0, 1, 2, ...}
 true

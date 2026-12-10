@@ -80,7 +80,7 @@ class TestTermsAndStatementsAcrossLoad(unittest.TestCase):
 class TestOneFileOneName(unittest.TestCase):
     def test_a_file_loaded_under_two_spellings_is_one_file(self):
         # `lib/op.kurt` and `lib/../lib/op.kurt`: "`opl` is declared in `op.kurt` and in `op.kurt`"
-        result = check({'lib/op.kurt': 'infix opl 50 50\nconst a\nuse a opl a "aa"\n',
+        result = check({'lib/op.kurt': 'notation _opl_ 50 50\nconst a\nuse a opl a "aa"\n',
                         'main.kurt': 'load lib/op\nload lib/../lib/op\nload ./lib/op\na opl a\n'}, 'main.kurt')
         self.assertTrue(result.ok, result.error)
         self.assertEqual(result.output.count('already loaded'), 2, result.output)
@@ -91,7 +91,7 @@ class TestSymlinks(unittest.TestCase):
         # `lib2 -> lib`: `load lib/op` and `load lib2/op` counted as two files ("declared in `op.kurt` and in `op.kurt`")
         with tempfile.TemporaryDirectory() as tmp:
             os.mkdir(os.path.join(tmp, 'lib'))
-            Path(tmp, 'lib', 'op.kurt').write_text('infix opl 50 50\nconst a\nuse a opl a "aa"\n', encoding='utf-8')
+            Path(tmp, 'lib', 'op.kurt').write_text('notation _opl_ 50 50\nconst a\nuse a opl a "aa"\n', encoding='utf-8')
             os.symlink(os.path.join(tmp, 'lib'), os.path.join(tmp, 'lib2'))
             Path(tmp, 'main.kurt').write_text('load lib/op\nload lib2/op\na opl a\n', encoding='utf-8')
             result = kurt.check_file(os.path.join(tmp, 'main.kurt'))

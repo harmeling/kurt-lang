@@ -2,12 +2,12 @@
 
 ; Kurt's grammar is not fixed in Python -- you declare operators yourself,
 ; from Kurt source, and the parser (a Pratt/TDOP parser) picks them up right
-; away.  `infix OP lbp rbp` declares `OP` as an infix operator with a left
-; and a right binding power, which together decide precedence and
-; associativity (`lbp > rbp` gives right-associativity, as `implies` already
-; does in `minimal.kurt`: `infix implies 13 12` -- note `13 > 12`).
+; away.  `infix OP lbp rbp` declares `OP` as an infix operator, written between
+; its two arguments, with a left and a right binding power, which together
+; decide precedence and associativity (`lbp > rbp` gives right-associativity,
+; as `implies` already does in `minimal.kurt`, with 13 and 12).
 
-infix "+" 20 20        ; left-associative: binding powers are equal
+infix + 20 20          ; left-associative: binding powers are equal
 
 var a, b
 parse a + b            ; (+ a b)
@@ -17,3 +17,6 @@ parse a + b            ; (+ a b)
 ; with `var`, see 06-var.kurt) -- it carries no meaning yet.  Giving it
 ; meaning is a separate step, e.g. `load number` (see `src/kurt/theories/
 ; number.kurt`) for real arithmetic, or your own `use` axioms.
+
+; `infix` alone lists the infix operators declared so far.
+infix

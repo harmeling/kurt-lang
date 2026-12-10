@@ -2,8 +2,8 @@
 
 ; `save` keeps what you did: it writes the lines that were accepted so far
 ; to a file. In the shell, that is your session without the lines that
-; failed, and without the ones that only showed something (`theory`,
-; `help`, ...) -- so you can try things out, and then keep what worked.
+; failed, and without the ones that only showed something -- so you can
+; try things out, and then keep what worked.
 ; In a file like this one, it is simply its lines so far.
 
 use A implies B "modus-ponens"

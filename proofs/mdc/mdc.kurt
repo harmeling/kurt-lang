@@ -1,0 +1,49 @@
+; Matrix differential calculus, purely syntactically: the rules for the differentials of
+; Magnus and Neudecker (Blue Note 142, rules 1-6 and 8), with the matrix algebra the examples need.
+; No numbers and no matrices are loaded: A, x, U, ... are terms, `d U` is the differential of U,
+; and every rule holds whenever the shapes of the matrices fit.
+load equality
+
+notation _+_ 50 50          ; the sum of matrices
+notation _*_ 60 60          ; the product of matrices (and of a scalar with a matrix)
+notation -_ 70              ; the negative
+notation _ᵀ 85              ; the transpose, typed `\T`
+notation d_ 75              ; the differential
+notation tr_ 75             ; the trace
+notation inv_ 75            ; the inverse
+flat +, *                   ; both associative
+sym +                       ; only the sum is commutative: `A * B` is not `B * A`
+
+; the facts the rules need about a term: it is constant, a scalar, a (column) vector
+notation constant_ 30
+notation scalar_ 30
+notation vector_ 30
+prop constant_ 0, scalar_ 0, vector_ 0
+
+; the matrix algebra
+use $A + 0 = $A                                    "add-zero"
+use $A + $A = 2 * $A                               "add-twice"
+use 0 * $A = 0                                     "mul-zero-l"
+use $A * 0 = 0                                     "mul-zero-r"
+use $A * ($B + $C) = $A * $B + $A * $C             "distrib-l"
+use ($A + $B) * $C = $A * $C + $B * $C             "distrib-r"
+use ($A * $B)ᵀ = $Bᵀ * $Aᵀ                         "transpose-mul"
+use ($A + $B)ᵀ = $Aᵀ + $Bᵀ                         "transpose-add"
+use $Aᵀᵀ = $A                                      "transpose-transpose"
+use tr ($A * $B) = tr ($B * $A)                    "trace-cyclic"
+use tr ($Aᵀ) = tr $A                               "trace-transpose"
+use tr ($A + $B) = tr $A + tr $B                   "trace-add"
+
+; the shapes: a scalar is its own transpose
+use scalar $s  implies  $sᵀ = $s                          "scalar-transpose"
+use vector $u and vector $v  implies  scalar ($uᵀ * $v)   "inner-scalar"
+use vector $v  implies  vector ($M * $v)                  "matrix-vector"
+use vector $v  implies  vector (d $v)                     "d-vector"
+
+; the differentials (Blue Note 142, rules 1-6 and 8)
+use constant $A  implies  d $A = 0                 "d-const"
+use d ($U + $V) = d $U + d $V                      "d-add"
+use d ($U * $V) = d $U * $V + $U * d $V            "d-mul"
+use d ($Uᵀ) = (d $U)ᵀ                              "d-transpose"
+use d (tr $U) = tr (d $U)                          "d-trace"
+use d (inv $U) = - inv $U * d $U * inv $U          "d-inverse"

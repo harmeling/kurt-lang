@@ -12,7 +12,8 @@ def sym(name: str) -> Token:
     return Token(label="SYMBOL", value=name)
 
 def app(op: str, *args: Expr) -> Expr:
-    return [sym(op), *args]
+    # a connective by its word, stored as its shape (`implies` as `_implies_`, todo 73)
+    return [sym(f'_{op}_' if op in ('implies', 'iff', 'and', 'or') else op), *args]
 
 def forall(x: str, body: Expr) -> Expr:
     return [sym("forall"), sym(x), body]
@@ -22,8 +23,8 @@ class TestBareBoolSchemaWarning(unittest.TestCase):
         self.kb = with_quantifiers(copy.deepcopy(initial_kb))
         # `iff` is an equivalence only with its role (propositional.kurt's `builtin iff equivalence`)
         self.kb.add_infix('iff', 10, 10)
-        self.kb.add_bool('iff', [0, 1, 2])
-        self.kb.bind_engine_role('iff', 'equivalence')
+        self.kb.add_bool('_iff_', [0, 1, 2])
+        self.kb.bind_engine_role('_iff_', 'equivalence')
 
     def test_bare_var_warns(self):
         # use %A

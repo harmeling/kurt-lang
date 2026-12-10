@@ -31,9 +31,9 @@ class TestExportedVariables(unittest.TestCase):
 
     def test_named_infix_operator_and_terms_stay_schematic_after_load(self):
         result = self.check_files(
-            'load equality\nvar x, y, op\ninfix op 55 55\n'
+            'load equality\nvar x, y, op\nnotation _op_ 55 55\n'
             'use x op y = y op x "commutative-variable-operator"\n',
-            'load schemas\nconst a, b, star\ninfix star 55 55\n'
+            'load schemas\nconst a, b, star\nnotation _star_ 55 55\n'
             'a star b = b star a\n',
         )
         self.assertTrue(result.ok, result.error)
@@ -48,15 +48,15 @@ class TestExportedVariables(unittest.TestCase):
 
     def test_named_prefix_operator_and_term_stay_schematic_after_load(self):
         result = self.check_files(
-            'load equality\nvar x, op\nprefix op 80\nuse op x = x "prefix-variable-operator"\n',
-            'load schemas\nconst a, neg\nprefix neg 80\nneg a = a\n',
+            'load equality\nvar x, op\nnotation op_ 80\nuse op x = x "prefix-variable-operator"\n',
+            'load schemas\nconst a, neg\nnotation neg_ 80\nneg a = a\n',
         )
         self.assertTrue(result.ok, result.error)
 
     def test_named_postfix_operator_and_term_stay_schematic_after_load(self):
         result = self.check_files(
-            'load equality\nvar x, op\npostfix op 80\nuse x op = x "postfix-variable-operator"\n',
-            'load schemas\nconst a, bang\npostfix bang 80\na bang = a\n',
+            'load equality\nvar x, op\nnotation _op 80\nuse x op = x "postfix-variable-operator"\n',
+            'load schemas\nconst a, bang\nnotation _bang 80\na bang = a\n',
         )
         self.assertTrue(result.ok, result.error)
 
@@ -64,7 +64,7 @@ class TestExportedVariables(unittest.TestCase):
         result = kurt.check_text(
             'load equality\n'
             'var x, y, ∘\n'
-            'infix ∘ 55 55\n'
+            'notation _∘_ 55 55\n'
             'use x ∘ y = y ∘ x "comm"\n'
         )
         self.assertTrue(result.ok, result.error)
@@ -88,7 +88,7 @@ class TestExportedVariables(unittest.TestCase):
         result = kurt.check_text(
             'load equality\n'
             'var x, ∘\n'
-            'infix ∘ 55 55\n'
+            'notation _∘_ 55 55\n'
             'use x ∘ $x = $x ∘ x "mixed"\n'
         )
         self.assertTrue(result.ok, result.error)
@@ -99,7 +99,7 @@ class TestExportedVariables(unittest.TestCase):
             'format source\n'
             'load equality\n'
             'var x, y, ∘\n'
-            'infix ∘ 55 55\n'
+            'notation _∘_ 55 55\n'
             'use x ∘ y = y ∘ x "comm"\n'
         )
         self.assertTrue(result.ok, result.error)
@@ -109,7 +109,7 @@ class TestExportedVariables(unittest.TestCase):
         result = kurt.check_text(
             'load equality\n'
             'var x, y, ∘\n'
-            'infix ∘ 55 55\n'
+            'notation _∘_ 55 55\n'
             'use x ∘ y = y ∘ x "comm"\n'
             'use\n'
         )

@@ -21,13 +21,14 @@ def ok(text: str) -> bool:
 
 class TestShapedOperators(unittest.TestCase):
     def test_the_shapes(self):
-        self.assertEqual(scanned('_+_ -_ _-_'), [('+', 'infix'), ('-', 'prefix'), ('-', 'infix')])
-        self.assertEqual(scanned('_∧_'), [('and', 'infix')])
-        self.assertEqual(scanned('_implies_'), [('implies', 'infix')])
+        # the token is the operator's shape, as its terms store it (todo 73)
+        self.assertEqual(scanned('_+_ -_ _-_'), [('_+_', 'infix'), ('-_', 'prefix'), ('_-_', 'infix')])
+        self.assertEqual(scanned('_∧_'), [('_and_', 'infix')])
+        self.assertEqual(scanned('_implies_'), [('_implies_', 'infix')])
 
     def test_other_underscores_are_left_alone(self):
         # the shapes of `arity`, a name that is no operator
-        self.assertEqual([shaped for _, shaped in scanned('arity g (_, _, _)') if shaped], [])
+        self.assertEqual([shaped for _, shaped in scanned('arity g (_,_,_)') if shaped], [])
         self.assertEqual([shaped for _, shaped in scanned('(_,_)') if shaped], [])
 
     def test_applied_it_is_the_operator_between_the_arguments(self):
@@ -47,6 +48,34 @@ class TestShapedOperators(unittest.TestCase):
         # (before 2026-11-01 `_+_` without `number` was a new constant of that name)
         result = kurt.Session().check_text('load group\nconst R\nuse group(R, _+_, 0, -_)\n')
         self.assertIn('`_+_` is `+` with its holes, but `+` is no operator here', ''.join(str(e) for e in result.errors))
+
+    def test_a_word_prefix_operator_with_its_hole(self):
+        # `not_`: the word and the `_` are separate tokens (before 2026-11-23 it was `not` applied to a name `_`)
+        self.assertEqual(scanned('not_'), [('not_', 'prefix')])
+        self.assertEqual(scanned('not_(a)')[0], ('not_', 'prefix'))
+        self.assertTrue(ok('const P\nshow (not P) implies not_(P)\nproof\n    assume not P\n        not P\n'))
+
+    def test_a_function_symbol_with_its_hole(self):
+        # `g_` is `g` for a function symbol with one argument (2026-12-04); with more arguments it is an error, the
+        # symbol is passed by its name (before 2026-11-23 `g_` was `g` applied to a name `_`, and accepted)
+        self.assertTrue(kurt.Session().check_text('load number, group\nconst g\narity g 1\n'
+                                                  '(group(ℝ, _+_, 0, g_)) iff (group(ℝ, _+_, 0, g))\n').ok)
+        result = kurt.Session().check_text('load number, group\nconst h\narity h 2\nuse group(ℝ, _+_, 0, h_)\n')
+        self.assertIn('`h_` has one hole, but the function symbol `h` takes 2 arguments -- pass it by its name, `h`',
+                      ''.join(str(e) for e in result.errors))
+
+    def test_printed_with_its_holes(self):
+        # an operator as a term is printed in the shape it was written in
+        line = lambda text: kurt.expr_normal(kurt.parse_expression(kurt.PeekableGenerator(kurt.scan_string(text, NUMBER_KB)), NUMBER_KB, 0), NUMBER_KB)
+        self.assertIn('(_+_, -_, _-_)', line('g(_+_, -_, _-_)'))
+
+    def test_the_old_form_in_round_brackets_is_an_error(self):
+        # `(+)` was the older form of `_+_` (until 2026-12-04): the error says the form with holes, both for `-`
+        for text, hole in (('g((*))', '`_*_`'), ('g((-))', '`_-_` or `-_`')):
+            with self.assertRaises(kurt.KurtException) as caught:
+                kurt.parse_expression(kurt.PeekableGenerator(kurt.scan_string(text, NUMBER_KB)), NUMBER_KB, 0)
+            self.assertIn('is no longer an operator as a term: write it with its holes, ' + hole, str(caught.exception))
+
 
 
 if __name__ == '__main__':

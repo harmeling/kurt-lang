@@ -1,7 +1,7 @@
 ; set theory
 ;
 ; covers: separation (`{$z ∈ $A | P($z)}`, the subset of `$A` of the elements with property P),
-; extensionality, empty set, intersection, union, subset, power set, ordered pairs and tuples
+; extensionality, empty set, intersection, difference, union, subset, power set, ordered pairs and tuples
 ; (`(a, b)`, `fst`, `snd`), Cartesian products (`A × B`), and mappings (`:`/`→`,
 ; `f : A → B` for "f is a function from A to B", as sets of pairs, with function extensionality) -- see
 ; proofs/mafi1/01-two-equal-sets.kurt for a real distributive-law proof and
@@ -25,20 +25,20 @@ sort set real
 ; mixes sets and numbers is checked by Lean in one model of both
 lean Obj ZFSet
                          ; -- a set, a number, or one of no sort (`term`); every place that must be a set is
-                         ; declared below (`set ∈ 2`). The default doesn't cross `load`: a student's `∀ x` is over
+                         ; declared below (`set _∈_ 2`). The default doesn't cross `load`: a student's `∀ x` is over
                          ; `term`; with `any x` (or `default any`) it is over all objects, as here (todo 35)
 
 ; syntax
-infix    in 25 25        ; element
-infix    |  10 10        ; separator for set comprehension
+notation _in_ 25 25      ; element
+notation _|_ 10 10       ; separator for set comprehension
 binder   |               ; `{ $z ∈ $A | P $z }` binds `$z`, like `∀ $z ∈ $A ...`
-infix    subset    18 18     ; subset
-infix    superset  18 18     ; superset: `A ⊃ B` is read as `B ⊂ A` (the `inline` below)
-infix    notin     25 25     ; not an element: `x ∉ A` is read as `not (x ∈ A)`
-infix    union     30 30     ; union
-infix    intersect 40 40     ; intersection
-prop     in 0
-prop     subset 0
+notation _subset_ 18 18      ; subset
+notation _superset_ 18 18    ; superset: `A ⊃ B` is read as `B ⊂ A` (the `inline` below)
+notation _notin_ 25 25       ; not an element: `x ∉ A` is read as `not (x ∈ A)`
+notation _union_ 30 30       ; union
+notation _intersect_ 40 40   ; intersection
+prop _in_ 0
+prop _subset_ 0
 ; the standard names of Kurt's theories are words, the symbols their aliases (doc/kurt-ref.md,
 ; `alias`): a line is printed as written, `A ∪ B` or `A union B`
 alias    ∈ in            ; `∈` inherits all properties of `in`
@@ -49,53 +49,56 @@ alias    ⊇ superset
 alias    ∉ notin
 alias    ∪ union
 alias    ∩ intersect
-brackets { }             ; curly brackets
+notation {_}             ; curly brackets
 ; sets written with braces: `{a, b, c}` by its elements, `{x ∈ A | P}` by a property (the
 ; set-builder), `{}` the empty set -- three different kinds of terms, so that the rule for `{$y}`
 ; ("singleton") reads neither a set-builder nor a list as one element
-builtin  { } setbrackets, | setbuilder
-; `A → B` is the *set* of all mappings from A to B; `f : A → B` reads as `f ∈ (A → B)` --
-; "f is a member of the set of A→B mappings" -- exactly like `∈` is already just an alias of
-; `in`
-infix    to 30 30        ; for mappings: `A → B`
-alias    → to
-alias    : in
+builtin { } setbrackets, _|_ setbuilder
+; `map A B` is the *set* of all mappings from A to B (in LaTeX `B^A`), and `f : A → B` says that `f` is
+; one of them: it is read as `f ∈ map A B` (the `inline` below). `:` and `→` are parts of this one
+; shape, no symbols of their own: `x : A` and `A → B` alone are errors (lambda.kurt's `M : A` is another shape, `_:_`)
+arity    map 2
+alias    → to            ; (the ASCII name: `f : A to B`)
+notation _:_→_ 25 25     ; as tightly as `∈`: `f : A → B ∧ g : B → C`, `g ∘ f : A → C`
 ; `calc on` decides `3 ∈ Nat` for a set that is bound to the calculator (natural.kurt's `calc Nat naturals`)
-builtin in element
-infix    cross 45 45     ; Cartesian product
+builtin _in_ element
+notation _cross_ 45 45   ; Cartesian product
 alias    × cross
 
 ; the sorts: the places that are sets -- the right of `∈`, both sides of `⊂`, the results of the
 ; set operations; not an element (the left of `∈`, the elements of `{a, b}`, the variable of a
 ; set-builder, the components of a pair), which may be any object
-set      in 2            ; `x ∈ A`: `A` a set, `x` anything (also `:` and `∉`, aliases)
-set      notin 2
-set      subset 1 2
-set      superset 1 2
-set      union 0 1 2
-set      intersect 0 1 2
-set      cross 0 1 2
-set      to 0 1 2
+set _in_ 2               ; `x ∈ A`: `A` a set, `x` anything (also `∉`, read as it)
+set _notin_ 2
+set _subset_ 1 2
+set _superset_ 1 2
+set _union_ 0 1 2
+set _intersect_ 0 1 2
+set _cross_ 0 1 2
+set      map__ 0 1 2
 set      Pow 0 1         ; the power set
 set      { 0             ; `{a, b}`, `{x ∈ A | P}`: a set, its elements anything
-set      | 0             ; the set-builder `{x ∈ A | P}`: a set, its variable anything
+set _|_ 0                ; the set-builder `{x ∈ A | P}`: a set, its variable anything
 set      ( 0             ; the pair `(a, b)`: a set (Kuratowski), its components anything
-; the elements of `A → B` and of `Pow(A)` are sets, but a fact or a position says nothing about the sort of
+; the elements of `map A B` and of `Pow(A)` are sets, but a fact or a position says nothing about the sort of
 ; an element (todo 35): a proof that needs `c ∈ Pow(A)` as a set says so, `set c`
+; (`map A B` with two arguments, not `map(A, B)`: so that its `A` and `B` are sets, as the places of a tuple are not)
 
 ; how `kurt --lean` writes them (doc/kurt-ref.md, `--lean`): in the sets of Mathlib's model of ZFC
 ; (`ZFSet`, set.kurt's `lean Obj ZFSet`) -- `∈` is its membership, `{z ∈ A | P}` its separation
-; (`ZFSet.sep`), `{a, b, c}` Lean's own, `(a, b)` the Kuratowski pair, `A → B` the set of the
+; (`ZFSet.sep`), `{a, b, c}` Lean's own, `(a, b)` the Kuratowski pair, `map A B` the set of the
 ; mappings (`ZFSet.funs`), and a mapping applied, `f(a)`, the `b` with `(a, b) ∈ f` (`k_apply`). Each
 ; rule below is a theorem of Mathlib: its proof is the `lean "label" ...` at the end of the file
-lean in $1 ∈ $2
-lean union $1 ∪ $2
+lean _in_ $1 ∈ $2
+lean _union_ $1 ∪ $2
 lean emptyset (∅ : Obj)
 lean Pow ZFSet.powerset $1
 lean , ZFSet.pair $1 $2
 lean , ZFSet.pair $1 (ZFSet.pair $2 $3)
-lean cross ZFSet.prod $1 $2
-lean to ZFSet.funs $1 $2
+lean _cross_ ZFSet.prod $1 $2
+lean map__ ZFSet.funs $1 $2
+tex map__ {$2}^{$1}
+lean _compose_ (ZFSet.sep (fun p_ => ∃ a_ b_ c_, p_ = ZFSet.pair a_ c_ ∧ ZFSet.pair a_ b_ ∈ $2 ∧ ZFSet.pair b_ c_ ∈ $1) (ZFSet.prod (ZFSet.sUnion (ZFSet.sUnion $2)) (ZFSet.sUnion (ZFSet.sUnion $1)))) ; `g ∘ f`: the pairs (a, c) of A × C, A and C the components of the pairs of f and g (⋃⋃)
 lean fst Classical.epsilon (fun a_ => ∃ b_, $1 = ZFSet.pair a_ b_)
 lean snd Classical.epsilon (fun b_ => ∃ a_, $1 = ZFSet.pair a_ b_)
 
@@ -117,6 +120,7 @@ use $a ∈ { $$z ∈ $A | %F }  ⇒  $a ∈ $A                            "separ
 def $a ⊂ $b ≡ ∀ $c  ($c ∈ $a implies $c ∈ $b)                    "subset"
 inline $a ⊃ $b  iff  $b ⊂ $a                                     ; one term: nothing to switch
 inline $x ∉ $A  iff  not ($x ∈ $A)
+inline $f : $A → $B  iff  $f ∈ map $A $B                           ; `f : A → B` is read as `f ∈ map A B`
 ; the same with a condition on the bound variable, as on the slides: `A ⊂ B ⇔ ∀ c ∈ A (c ∈ B)`
 show $a ⊂ $b  ≡  ∀ $c ∈ $a ($c ∈ $b)                               "subset-cond"
 proof
@@ -212,6 +216,19 @@ proof
     $x ∈ $A ∩ $B  ≡  $x ∈ $A ∧ $x ∈ $B
 qed
 
+; difference, by separation (`∖`, typed `\setminus`)
+notation _setminus_ 30 30
+alias    ∖ setminus
+set _setminus_ 0 1 2
+tex _setminus_ \setminus
+def $a ∖ $b = { $c ∈ $a | ¬($c ∈ $b) }                          "setminus"
+show $x ∈ $A ∖ $B  ≡  $x ∈ $A ∧ ¬($x ∈ $B)                      "in-setminus"
+proof
+    $x ∈ { $c ∈ $A | ¬($c ∈ $B) }  ≡  $x ∈ $A ∧ ¬($x ∈ $B)
+    $A ∖ $B = { $c ∈ $A | ¬($c ∈ $B) }
+    $x ∈ $A ∖ $B  ≡  $x ∈ $A ∧ ¬($x ∈ $B)
+qed
+
 ; ordered pairs and tuples: `(a, b)`, `(a, b, c)` -- a list in round brackets is a tuple of its
 ; own: `(a, b, c)` is a triple, `(a, (b, c))` a pair whose second component is a pair. Two tuples
 ; are equal if their components are.
@@ -234,15 +251,15 @@ use $p ∈ $A × $B  implies  $p = (fst $p, snd $p)                  "product-pa
 ; two mappings from A that agree on A are equal ("function-extensionality", from the
 ; extensionality of sets); only ∅ is a mapping from ∅. (Application `f(a)` is kurt's ordinary
 ; space-application, also written `f(a)`.)
-set $f, $g              ; mappings are sets: `f ∈ (A → B)` says nothing about the sort of `f` (a fact gives no sort, todo 35)
-use $f ∈ ($A → $B)  ≡  $f ⊂ $A × $B ∧ (∀ $a ∈ $A ∃ $b (($a, $b) ∈ $f)) ∧ ∀ $a ∀ $b ∀ $c (($a, $b) ∈ $f ∧ ($a, $c) ∈ $f  implies  $b = $c)   "function-space"
-use $f ∈ ($A → $B) ∧ ($a, $b) ∈ $f  implies  $f($a) = $b              "apply"
+set $f, $g              ; mappings are sets: `f : A → B` says nothing about the sort of `f` (a fact gives no sort, todo 35)
+use $f : $A → $B  ≡  $f ⊂ $A × $B ∧ (∀ $a ∈ $A ∃ $b (($a, $b) ∈ $f)) ∧ ∀ $a ∀ $b ∀ $c (($a, $b) ∈ $f ∧ ($a, $c) ∈ $f  implies  $b = $c)   "function-space"
+use $f : $A → $B ∧ ($a, $b) ∈ $f  implies  $f($a) = $b              "apply"
 
 ; the pair of a and f a is in f, and f a ∈ B
-show $f ∈ ($A → $B) ∧ $a ∈ $A  implies  ($a, $f($a)) ∈ $f ∧ $f($a) ∈ $B     "apply-in"
+show $f : $A → $B ∧ $a ∈ $A  implies  ($a, $f($a)) ∈ $f ∧ $f($a) ∈ $B     "apply-in"
 proof
-    assume $f ∈ ($A → $B) ∧ $a ∈ $A
-        $f ∈ ($A → $B)
+    assume $f : $A → $B ∧ $a ∈ $A
+        $f : $A → $B
         $a ∈ $A
         $f ⊂ $A × $B ∧ (∀ $x ∈ $A ∃ $y (($x, $y) ∈ $f)) ∧ ∀ $x ∀ $y ∀ $z (($x, $y) ∈ $f ∧ ($x, $z) ∈ $f  implies  $y = $z)
         $f ⊂ $A × $B
@@ -261,11 +278,11 @@ proof
 qed
 
 ; two mappings from A to B that agree on A are equal
-show $f ∈ ($A → $B) ∧ $g ∈ ($A → $B) ∧ (∀ $a ∈ $A ($f($a) = $g($a)))  implies  $f = $g     "function-extensionality"
+show $f : $A → $B ∧ $g : $A → $B ∧ (∀ $a ∈ $A ($f($a) = $g($a)))  implies  $f = $g     "function-extensionality"
 proof
-    assume $f ∈ ($A → $B) ∧ $g ∈ ($A → $B) ∧ (∀ $a ∈ $A ($f($a) = $g($a)))
-        $f ∈ ($A → $B)
-        $g ∈ ($A → $B)
+    assume $f : $A → $B ∧ $g : $A → $B ∧ (∀ $a ∈ $A ($f($a) = $g($a)))
+        $f : $A → $B
+        $g : $A → $B
         ∀ $a ∈ $A ($f($a) = $g($a))
         $f ⊂ $A × $B ∧ (∀ $x ∈ $A ∃ $y (($x, $y) ∈ $f)) ∧ ∀ $x ∀ $y ∀ $z (($x, $y) ∈ $f ∧ ($x, $z) ∈ $f  implies  $y = $z)
         $g ⊂ $A × $B ∧ (∀ $x ∈ $A ∃ $y (($x, $y) ∈ $g)) ∧ ∀ $x ∀ $y ∀ $z (($x, $y) ∈ $g ∧ ($x, $z) ∈ $g  implies  $y = $z)
@@ -313,6 +330,112 @@ proof
         $f = $g                                        ; eq-def
 qed
 
+; the composition of two mappings, `g ∘ f` ("g after f": first f, then g; `∘` is typed `\circ`):
+; the pairs (a, c) with (a, b) in f and (b, c) in g, for any two sets of pairs. Two axioms, not a
+; `def`: separation needs a set to take the pairs from, and set.kurt has no domain and range (in
+; Lean they are theorems)
+notation _compose_ 70 70 ; stronger than `∈` and `_:_→_`: `g ∘ f : A → C` is `(g ∘ f) : A → C`
+alias    ∘ compose
+set _compose_ 0 1 2
+tex _compose_ \circ
+use ($a, $c) ∈ $g ∘ $f  ≡  ∃ $b (($a, $b) ∈ $f ∧ ($b, $c) ∈ $g)        "in-compose"
+use $p ∈ $g ∘ $f  implies  ∃ $a ∃ $c ($p = ($a, $c))                     "compose-pairs"
+
+; g ∘ f takes x to g(f(x)) ...
+show $f : $A → $B ∧ $g : $B → $C ∧ $x ∈ $A  implies  ($x, $g($f($x))) ∈ $g ∘ $f    "compose-pair"
+proof
+    assume $f : $A → $B ∧ $g : $B → $C ∧ $x ∈ $A
+        $f : $A → $B
+        $g : $B → $C
+        $x ∈ $A
+        ($x, $f($x)) ∈ $f ∧ $f($x) ∈ $B                ; apply-in
+        ($x, $f($x)) ∈ $f
+        $f($x) ∈ $B
+        ($f($x), $g($f($x))) ∈ $g ∧ $g($f($x)) ∈ $C    ; apply-in
+        ($f($x), $g($f($x))) ∈ $g
+        ($x, $f($x)) ∈ $f ∧ ($f($x), $g($f($x))) ∈ $g
+        ∃ b (($x, b) ∈ $f ∧ (b, $g($f($x))) ∈ $g)
+        ($x, $g($f($x))) ∈ $g ∘ $f                     ; in-compose
+qed
+
+; ... and is a mapping from A to C
+show $f : $A → $B ∧ $g : $B → $C  implies  $g ∘ $f : $A → $C     "compose-mapping"
+proof
+    assume $f : $A → $B ∧ $g : $B → $C
+        $f : $A → $B
+        $g : $B → $C
+        $f ⊂ $A × $B ∧ (∀ $x ∈ $A ∃ $y (($x, $y) ∈ $f)) ∧ ∀ $x ∀ $y ∀ $z (($x, $y) ∈ $f ∧ ($x, $z) ∈ $f  implies  $y = $z)
+        $g ⊂ $B × $C ∧ (∀ $x ∈ $B ∃ $y (($x, $y) ∈ $g)) ∧ ∀ $x ∀ $y ∀ $z (($x, $y) ∈ $g ∧ ($x, $z) ∈ $g  implies  $y = $z)
+        $f ⊂ $A × $B
+        $g ⊂ $B × $C
+        ∀ $c ($c ∈ $f  implies  $c ∈ $A × $B)
+        ∀ $c ($c ∈ $g  implies  $c ∈ $B × $C)
+        ∀ $x ∀ $y ∀ $z (($x, $y) ∈ $f ∧ ($x, $z) ∈ $f  implies  $y = $z)
+        ∀ $x ∀ $y ∀ $z (($x, $y) ∈ $g ∧ ($x, $z) ∈ $g  implies  $y = $z)
+        ; the pairs of g ∘ f are in A × C
+        let p
+            assume p ∈ $g ∘ $f
+                ∃ a ∃ c (p = (a, c))                   ; compose-pairs
+                pick a with ∃ c (p = (a, c))
+                    pick c with p = (a, c)
+                        (a, c) ∈ $g ∘ $f
+                        ∃ b ((a, b) ∈ $f ∧ (b, c) ∈ $g)    ; in-compose
+                        pick b with (a, b) ∈ $f ∧ (b, c) ∈ $g
+                            (a, b) ∈ $f
+                            (b, c) ∈ $g
+                            (a, b) ∈ $A × $B
+                            a ∈ $A ∧ b ∈ $B            ; product
+                            a ∈ $A
+                            (b, c) ∈ $B × $C
+                            b ∈ $B ∧ c ∈ $C
+                            c ∈ $C
+                            (a, c) ∈ $A × $C
+                            p ∈ $A × $C
+                        p ∈ $A × $C
+                    p ∈ $A × $C
+                p ∈ $A × $C
+        ∀ $c ($c ∈ $g ∘ $f  implies  $c ∈ $A × $C)
+        $g ∘ $f ⊂ $A × $C
+        ; one pair for each x of A
+        let x ∈ $A
+            (x, $g($f(x))) ∈ $g ∘ $f                   ; compose-pair
+            ∃ y ((x, y) ∈ $g ∘ $f)
+        ∀ x ∈ $A ∃ y ((x, y) ∈ $g ∘ $f)
+        ; and only one
+        let x, y, z
+            assume (x, y) ∈ $g ∘ $f ∧ (x, z) ∈ $g ∘ $f
+                (x, y) ∈ $g ∘ $f
+                (x, z) ∈ $g ∘ $f
+                ∃ b ((x, b) ∈ $f ∧ (b, y) ∈ $g)        ; in-compose
+                ∃ b ((x, b) ∈ $f ∧ (b, z) ∈ $g)        ; in-compose
+                pick b with (x, b) ∈ $f ∧ (b, y) ∈ $g
+                    pick d with (x, d) ∈ $f ∧ (d, z) ∈ $g
+                        (x, b) ∈ $f ∧ (x, d) ∈ $f
+                        b = d                          ; f is a mapping
+                        (b, z) ∈ $g
+                        (b, y) ∈ $g ∧ (b, z) ∈ $g
+                        y = z                          ; g is a mapping
+                    y = z
+                y = z
+        ∀ x ∀ y ∀ z ((x, y) ∈ $g ∘ $f ∧ (x, z) ∈ $g ∘ $f  implies  y = z)
+        $g ∘ $f ⊂ $A × $C ∧ (∀ x ∈ $A ∃ y ((x, y) ∈ $g ∘ $f)) ∧ ∀ x ∀ y ∀ z ((x, y) ∈ $g ∘ $f ∧ (x, z) ∈ $g ∘ $f  implies  y = z)
+        $g ∘ $f : $A → $C                            ; function-space
+qed
+
+show $f : $A → $B ∧ $g : $B → $C ∧ $x ∈ $A  implies  ($g ∘ $f)($x) = $g($f($x))    "compose-apply"
+proof
+    assume $f : $A → $B ∧ $g : $B → $C ∧ $x ∈ $A
+        $g ∘ $f : $A → $C                            ; compose-mapping
+        ($x, $g($f($x))) ∈ $g ∘ $f                     ; compose-pair
+        ($g ∘ $f)($x) = $g($f($x))                     ; apply
+qed
+
+; the axiom of choice, defined but not assumed: a file that wants it says `use AC`, and
+; `kurt --foundation` then names that line for every result that rests on it (doc/kurt-ref.md,
+; "an axiom to opt into"). For every set F of nonempty sets there is a mapping h on F that picks an
+; element of each A ∈ F.
+def AC  ⇔  ∀ $F ((∀ $A ∈ $F ∃ $x ($x ∈ $A))  ⇒  ∃ $B ∃ $h ($h : $F → $B ∧ ∀ $A ∈ $F ($h($A) ∈ $A)))   "axiom-of-choice"
+
 ;; the rules as theorems of Mathlib (see the `lean` declarations above): the sets are those of
 ;; Mathlib's model of ZFC, so every rule is a theorem there -- separation too, for every property;
 ;; the tactics don't name the variables (`intros`): Kurt orders them its own way
@@ -332,6 +455,32 @@ lean "snd" have key : ∀ a b : Obj, Classical.epsilon (fun b_ => ∃ a_, ZFSet.
 lean "snd"   (ZFSet.pair_inj.mp (Classical.epsilon_spec (p := fun b_ => ∃ a_, ZFSet.pair a b = ZFSet.pair a_ b_) ⟨b, a, rfl⟩).choose_spec).2.symm
 lean "snd" intros; apply key
 lean "product" intros; exact ZFSet.pair_mem_prod
+lean "in-compose" have key : ∀ g f a c : Obj, ZFSet.pair a c ∈ (ZFSet.sep (fun p_ => ∃ a_ b_ c_, p_ = ZFSet.pair a_ c_ ∧ ZFSet.pair a_ b_ ∈ f ∧ ZFSet.pair b_ c_ ∈ g) (ZFSet.prod (ZFSet.sUnion (ZFSet.sUnion f)) (ZFSet.sUnion (ZFSet.sUnion g)))) ↔ ∃ b, ZFSet.pair a b ∈ f ∧ ZFSet.pair b c ∈ g := by
+lean "in-compose"   intro g f a c
+lean "in-compose"   have left : ∀ (h x y : Obj), ZFSet.pair x y ∈ h → x ∈ ZFSet.sUnion (ZFSet.sUnion h) := by
+lean "in-compose"     intro h x y hp
+lean "in-compose"     rw [ZFSet.mem_sUnion]
+lean "in-compose"     refine ⟨{x}, ZFSet.mem_sUnion.mpr ⟨ZFSet.pair x y, hp, ?_⟩, ZFSet.mem_singleton.mpr rfl⟩
+lean "in-compose"     simp [ZFSet.pair]
+lean "in-compose"   have right : ∀ (h x y : Obj), ZFSet.pair x y ∈ h → y ∈ ZFSet.sUnion (ZFSet.sUnion h) := by
+lean "in-compose"     intro h x y hp
+lean "in-compose"     rw [ZFSet.mem_sUnion]
+lean "in-compose"     refine ⟨{x, y}, ZFSet.mem_sUnion.mpr ⟨ZFSet.pair x y, hp, ?_⟩, ?_⟩
+lean "in-compose"     · simp [ZFSet.pair]
+lean "in-compose"     · simp
+lean "in-compose"   rw [ZFSet.mem_sep]
+lean "in-compose"   constructor
+lean "in-compose"   · rintro ⟨_, a', b', c', he, h1, h2⟩
+lean "in-compose"     obtain ⟨rfl, rfl⟩ := ZFSet.pair_injective he
+lean "in-compose"     exact ⟨b', h1, h2⟩
+lean "in-compose"   · rintro ⟨b, h1, h2⟩
+lean "in-compose"     exact ⟨ZFSet.pair_mem_prod.mpr ⟨left f a b h1, right g b c h2⟩, a, b, c, rfl, h1, h2⟩
+lean "in-compose" intros; exact key _ _ _ _
+lean "compose-pairs" have key : ∀ g f p : Obj, p ∈ (ZFSet.sep (fun p_ => ∃ a_ b_ c_, p_ = ZFSet.pair a_ c_ ∧ ZFSet.pair a_ b_ ∈ f ∧ ZFSet.pair b_ c_ ∈ g) (ZFSet.prod (ZFSet.sUnion (ZFSet.sUnion f)) (ZFSet.sUnion (ZFSet.sUnion g)))) → ∃ a c, p = ZFSet.pair a c := by
+lean "compose-pairs"   intro g f p hp
+lean "compose-pairs"   obtain ⟨_, a, b, c, he, _, _⟩ := ZFSet.mem_sep.mp hp
+lean "compose-pairs"   exact ⟨a, c, he⟩
+lean "compose-pairs" intros; apply key; assumption
 lean "product-pairs" have key : ∀ p A B : Obj, p ∈ ZFSet.prod A B → p = ZFSet.pair (Classical.epsilon (fun a_ => ∃ b_, p = ZFSet.pair a_ b_)) (Classical.epsilon (fun b_ => ∃ a_, p = ZFSet.pair a_ b_)) := by
 lean "product-pairs"   intro p A B h
 lean "product-pairs"   obtain ⟨a, _, b, _, rfl⟩ := ZFSet.mem_prod.mp h

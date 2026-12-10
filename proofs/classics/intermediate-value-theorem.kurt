@@ -7,6 +7,7 @@
 ; completeness of the numbers is analysis.kurt's "sup-upper" and "sup-least", continuity its ε-δ
 ; definition "cont-def" (continuity.kurt) -- axioms of the theories; no axiom here.
 load continuity
+calc on
 default real
 
 ; what abs(x) < e says about x
@@ -36,9 +37,7 @@ proof
         abs($x) >= 0                                   ; abs-ge-zero
         0 <= abs($x)
         0 < $e
-        calc on
         -1 < 0
-        calc off
         0 * (-1) > $e * (-1)                           ; lt-mul-neg
         0 * (-1) = 0
         $e * (-1) = -$e                                ; mul-neg-one
@@ -61,7 +60,7 @@ proof
 qed
 
 ; f: an operator variable (`var f`), the function -- the theorem is a schema, for every function
-; symbol (an operator is no object, doc/kurt-ref.md §5.3: it can't be quantified, so the theorem is
+; symbol (an operator is not an object, doc/kurt-ref.md §5.3: it can't be quantified, so the theorem is
 ; "for every f" as a schema, like the rules of group.kurt). a, b: `$a`, `$b`.
 var f
 arity f 1
@@ -95,9 +94,7 @@ proof
             $a <= c ∧ c <= $b
             cont y c (f y)
             ∀ e > 0 ∃ d > 0 ∀ y (abs(y - c) < d  ⇒  abs(f y - f c) < e)     ; cont-def
-            calc on
             -1 < 0
-            calc off
             f c < 0 ∨ f c = 0 ∨ f c > 0                    ; trichotomy
             ; f(c) < 0: then f < 0 a little right of c, which is in the set or beyond b
             case f c < 0
@@ -107,9 +104,7 @@ proof
                 -(f c) > 0
                 ∃ d > 0 ∀ y (abs(y - c) < d  ⇒  abs(f y - f c) < -(f c))
                 pick d with d > 0 ∧ ∀ y (abs(y - c) < d  ⇒  abs(f y - f c) < -(f c))
-                    calc on
                     2 > 0
-                    calc off
                     d / 2 > 0                              ; div-pos
                     0 + d / 2 < d / 2 + d / 2              ; lt-add
                     d / 2 < d / 2 + d / 2
@@ -174,9 +169,7 @@ proof
             case f c > 0
                 ∃ d > 0 ∀ y (abs(y - c) < d  ⇒  abs(f y - f c) < f c)
                 pick d with d > 0 ∧ ∀ y (abs(y - c) < d  ⇒  abs(f y - f c) < f c)
-                    calc on
                     2 > 0
-                    calc off
                     d / 2 > 0                              ; div-pos
                     0 + d / 2 < d / 2 + d / 2              ; lt-add
                     d / 2 < d / 2 + d / 2

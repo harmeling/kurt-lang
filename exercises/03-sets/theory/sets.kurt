@@ -35,7 +35,7 @@
 load set
 
 
-infix - 35 35
+notation _-_ 35 35
 def $A - $B = { $x ∈ $A | $x ∉ $B }                         "difference"
 show $x ∈ $A - $B ⇔ $x ∈ $A ∧ $x ∉ $B                       "in-difference"
 proof

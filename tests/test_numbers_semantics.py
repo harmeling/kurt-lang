@@ -29,7 +29,7 @@ class TestNumberTheorySemantics(unittest.TestCase):
                 return values[expr.value]
             raise UndefinedArithmetic(expr.value)
 
-        op = expr[0].value
+        op = kurt.op_token_of(expr[0].value)     # (a head is stored as its shape, `_+_`: todo 73)
         # Short circuit implication/conjunction/disjunction. Besides matching their semantics,
         # this avoids evaluating an undefined consequent such as (-1)! when its guard is false.
         if op == 'implies':
@@ -79,7 +79,7 @@ class TestNumberTheorySemantics(unittest.TestCase):
         for formula in kb.all_theory():
             if os.path.basename(formula.filename) != 'number.kurt' or formula.is_proven():
                 continue
-            if {token.value for token in kurt.get_token_set(formula.expr)} & {'in', 'subset', 'Real', 'Int', 'Rat'}:
+            if {kurt.op_token_of(token.value) for token in kurt.get_token_set(formula.expr) if isinstance(token.value, str)} & {'in', 'subset', 'Real', 'Int', 'Rat'}:
                 continue                     # (about the sets of numbers `Real`, `Int`, `Rat`, not about arithmetic)                     # (a theorem of number.kurt, proved from the axioms: the kernel checked it)
             variables = sorted({token.value for token in kurt.get_token_set(formula.expr)
                                 if isinstance(token.value, str) and token.value.startswith('$')})

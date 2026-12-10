@@ -1,0 +1,22 @@
+load natural, divisibility
+
+var n, N, p, a, b
+use n ∈ Nat  ⇒  n! + 1 ∈ Nat ∧ 2 <= n! + 1                   "factorial-plus-one"
+use N ∈ Nat ∧ 2 <= N  ⇒  ∃ p (p ∈ Nat ∧ prime p ∧ p divides N)     "prime-divisor"
+use n ∈ Nat ∧ p ∈ Nat ∧ prime p ∧ p <= n  ⇒  p divides n!          "factorial-divisors"
+use n ∈ Nat ∧ prime p ∧ p divides n!  ⇒  ¬(p divides n! + 1)             "no-common-divisor"
+use ¬(a <= b)  ⇒  b < a                                      "not-le"
+
+show ∀ n ∈ Nat ∃ p (p ∈ Nat ∧ prime p ∧ n < p)
+proof
+    let n ∈ Nat
+        n! + 1 ∈ Nat ∧ 2 <= n! + 1
+        ∃ p (p ∈ Nat ∧ prime p ∧ p divides n! + 1)
+        pick p with p ∈ Nat ∧ prime p ∧ p divides n! + 1
+            assume p <= n
+                p divides n!
+                ¬(p divides n! + 1)
+                false
+            n < p
+            ∃ q (q ∈ Nat ∧ prime q ∧ n < q)
+qed

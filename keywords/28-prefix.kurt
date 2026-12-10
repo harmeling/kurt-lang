@@ -1,16 +1,24 @@
 ; 28-prefix.kurt
 
-; `prefix OP rbp` declares `OP` as a prefix operator (applied in front of its
-; single argument) with a right binding power controlling how much it grabs.
+; `prefix OP rbp` declares `OP` as a prefix operator, applied in front of its
+; single argument, with one binding power that controls how much it grabs.
 
-prefix "-" 100
+prefix - 100
 
 var a
 parse -a               ; (- a)
 
 ; Space (function application, built into `minimal.kurt`) already lets you
-; write `f a` for "f applied to a" -- `prefix` is for when you want a
-; *different* binding power than space's: without `prefix`, `- f a` is `-`
-; applied to `f` and `a`, `(- f a)`; with `prefix "-" 50` it is the negation of
-; `f a`, `(- (f a))`, since space (90) binds more tightly than 50 (see
+; write `f a` for "f applied to a" -- a prefix operator is for when you want a
+; *different* binding power than space's: without a declaration of `-`, `- f a`
+; is `-` applied to `f` and `a`, `(- f a)`; with `prefix - 50` it is the negation
+; of `f a`, `(- (f a))`, since space (90) binds more tightly than 50 (see
 ; `dev/dev-notes.md`, "difference between prefix and function").
+
+; One token may be both a prefix and an infix operator, `-_` and `_-_`, two
+; symbols with laws of their own (number.kurt: negation and subtraction).
+infix - 60 60
+parse a - -a           ; (- a (- a))
+
+; `prefix` alone lists the prefix operators declared so far.
+prefix

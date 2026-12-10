@@ -2,7 +2,9 @@ Kurt keywords -- lesson plan
 ============================
 
 Each lesson is a single `.kurt` file that teaches exactly one keyword (or,
-for `true`/`implies`/`and`, one core built-in symbol).  Lessons are numbered
+for `true`/`implies`/`and`, one core built-in symbol): 52 lessons, one for each
+of the 49 keywords and the three core symbols.  Options of the command line
+have no lesson of their own.  Lessons are numbered
 consecutively (the sections below are just for orientation), and are meant to
 be read and run in numeric order: a lesson only uses keywords that were
 already introduced in an earlier lesson (plus whatever `minimal.kurt`
@@ -10,7 +12,7 @@ hard-codes for free: `true`, `implies`, `and`, brackets, comma, space),
 except where the lesson says so (07-show uses `proof`/`qed`, 08-proof `qed`).
 
 House style of the lessons: a mapping is applied as `f(a)`, an operator passed as an argument is written with its holes (`_+_`, `-_`;
-`(+)` stays valid), a label names the law (`"add-identity"`) -- the lessons are changed to it when they are edited anyway.
+the older `(+)` is an error), a label names the law (`"add-identity"`) -- the lessons are changed to it when they are edited anyway.
 
 Run a lesson with:
 
@@ -53,54 +55,53 @@ SYNTAX -- extending Kurt's grammar from Kurt source
 ------------------------------------------------------
     24-tokenize  see how a string turns into tokens
     25-parse     see how tokens turn into a term
-    26-syntax    inspect all currently declared syntax
-    27-infix     declaring infix operators (with binding powers)
-    28-prefix    declaring prefix operators
-    29-postfix   declaring postfix operators
-    30-brackets  declaring bracket pairs
-    31-arity     declaring a symbol's number of arguments
-    32-binder    declaring variable-binding operators (`forall`, `exists`, ...)
-    33-chain     declaring chains of mixed (in)equalities, e.g. `a = b < c`
+    26-syntax    inspect the declared syntax; which theories are loaded and what each exports
+                 (`syntax`, `load` and `const` alone, `theory`)
+    27-infix     declaring infix operators, `infix + 60 60` (short for `notation _+_ 60 60`)
+    28-prefix    declaring prefix operators, `prefix - 72` (short for `notation -_ 72`)
+    29-postfix   declaring postfix operators, `postfix ! 82` (short for `notation _! 82`)
+    30-brackets  declaring bracket pairs, `brackets [ ]` (short for `notation [_]`)
+    31-arity     a symbol's number of arguments, `arity f 2` (short for `notation f__`)
+    32-notation  the general form: a shape with holes (`g(_,_)`, `mysum_(_,_)_`), `notation` alone
+    33-binder    declaring variable-binding operators (`forall`, `exists`, ...)
+    34-nested    a binder over several variables at once: `∀ x, y P` is `∀ x ∀ y P`
+    35-chain     declaring chains of mixed (in)equalities, e.g. `a = b < c`
 
 SUGAR -- syntactic convenience
 ---------------------------------
-    34-alias     giving a symbol an extra name (e.g. Unicode for ASCII)
-    35-flat      an infix operator that doesn't need explicit nesting
-    36-sym       an infix operator whose arguments may be swapped
+    36-alias     giving a symbol an extra name (e.g. Unicode for ASCII)
+    37-flat      an infix operator that doesn't need explicit nesting
+    38-sym       an infix operator whose arguments may be swapped
 
 MISC -- REPL/output behaviour and self-documentation
 --------------------------------------------------------
-    37-format    how formulas are printed (`normal`, `sexpr`, `source`)
-    38-help      list of all keywords, straight from Kurt itself
-    39-hint      toggle: hints for the next input (shell only)
+    39-format    how formulas are printed (`normal`, `sexpr`, `source`)
+    40-help      list of all keywords, straight from Kurt itself
+    41-hint      toggle: hints for the next input (shell only)
 
 MEANINGS BUILT INTO KURT
 ------------------------
-    40-builtin   a calculator operation (`builtin + add`) or a role of the engine (`builtin iff equivalence`)
-    41-calc      computing with numbers: `builtin + add`, `builtin < lt`, ...; `calc on`/`off`
+    42-builtin   a calculator operation (`builtin _+_ add`) or a role of the engine (`builtin _iff_ equivalence`)
+    43-calc      computing with numbers: `builtin _+_ add`, `builtin _<_ lt`, ...; `calc on` (once, at the top level)
 
 TRUST -- certificates
 ---------------------
-    42-cert      `cert N`: the certificate of a line, checked by the kernel;
+    44-cert      `cert N`: the certificate of a line, checked by the kernel;
                  `.kurtc` files and `kurt --deps`
 
 DEBUGGING
 ---------
-    43-breakpoint  stop in a file and continue in the shell with its state
-    44-list        which theories are loaded, and what each one exports
+    45-breakpoint  stop in a file and continue in the shell with its state;
+                   where a proof is slow (`kurt --profile`, an option, not a keyword)
 
 OPTIONAL SORTS
 --------------
-    45-sort        sorts: kinds of objects below `any`, subsorts, the first sorted use is final
-    46-default     the sort of the new symbols of a file: at the first appearance, unless the line says otherwise
+    46-sort        sorts: kinds of objects below `any`, subsorts, the first sorted use is final
+    47-default     the sort of the new symbols of a file: at the first appearance, unless the line says otherwise
 
 NOTATION
 --------
-    47-inline      a definition applied while reading (`x > 0` is `0 < x`), and why not every `def` is one
-
-SPEED
------
-    48-profile     `kurt --profile`: where a proof is slow (the slowest lines; the heat map in the editor)
+    48-inline      a definition applied while reading (`x > 0` is `0 < x`), and why not every `def` is one
 
 ABOUT SYMBOLS AND THE OUTPUT FORMATS
 ------------------------------------

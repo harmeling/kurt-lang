@@ -25,10 +25,10 @@ class TestDeepLogicEncodings(unittest.TestCase):
     def test_deep_language_can_own_pretty_logic_glyphs(self):
         result = kurt.check_text(
             'sort formula\n'
-            'prefix ¬ 70\n'
-            'infix ∧ 50 50, ∨ 40 40\n'
+            'notation ¬_ 70\n'
+            'notation _∧_ 50 50, _∨_ 40 40\n'
             'const ¬, ∧, ∨\n'
-            'formula ¬ 0 1, ∧ 0 1 2, ∨ 0 1 2\n'
+            'formula ¬_ 0 1, _∧_ 0 1 2, _∨_ 0 1 2\n'
             'const P, Q\nformula P, Q\n'
         )
         self.assertTrue(result.ok, result.error)
@@ -51,8 +51,9 @@ class TestDeepLogicEncodings(unittest.TestCase):
         self.assertEqual(kb.get_alias('⊢'), 'proves')     # the word is the standard name (todo 61)
         self.assertTrue(kb.is_prefix('proves'))
         self.assertTrue(kb.is_infix('proves'))
-        self.assertTrue(kb.is_const('proves'))
-        self.assertEqual(kb.bool_sig('proves'), [0])
+        for shape in ('proves_', '_proves_'):     # (two shapes of one token, todo 73: each a constant, with its statement place)
+            self.assertTrue(kb.is_const(shape))
+            self.assertEqual(kb.bool_sig(shape), [0])
 
     def test_necessitation_and_empty_context_bridge(self):
         result = kurt.check_text(

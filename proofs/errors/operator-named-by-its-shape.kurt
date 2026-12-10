@@ -1,0 +1,45 @@
+; a declaration about an existing operator names it by its shape (`lean _+_ ...`, `builtin -_ negate`): the token alone is
+; an error that says the shape -- `-` is two operators, `_-_` and `-_` (doc/kurt-ref.md §4.1)
+notation _plus_ 60 60, minus_ 72, _minus_ 60 60, _bang 82
+arity f 1
+
+expect "EvalError" "`_plus_`, not by its token `plus`"
+    tex plus \oplus
+expect "EvalError" "`_plus_`, not by its token `plus`"
+    lean plus $1 + $2
+expect "EvalError" "`_minus_` or `minus_`"
+    prop minus 0
+expect "EvalError" "`_bang`, not by its token `bang`"
+    builtin bang add
+sort set real
+real c
+expect "EvalError" "`_plus_`"
+    real plus 0 1 2
+
+; by the shape: each of the two operators of `minus` on its own
+tex _plus_ $1 \oplus $2
+lean minus_ -$1
+lean _minus_ $1 - $2
+real _minus_ 0 1 2, minus_ 0 1
+tex f_ f($1)                ; a function symbol by its shape too
+expect "EvalError" "`f_`, not by its name `f`"
+    tex f f($1)
+
+; a function symbol with a shape of its arguments is named as it is declared, `g(_,_)` (todo 73, step 4)
+notation g(_,_), sum3_(_,_)_
+tex g(_,_) g($1)
+lean g(_,_) foo $1
+prop g(_,_) 0
+tex sum3_(_,_)_ \sum_{$1=$2} $3
+expect "EvalError" "`g(_,_)`, not `g_`"
+    tex g_ g($1)
+expect "EvalError" "`g(_,_)`, not `g`"
+    lean g foo $1
+expect "EvalError" "`g(_,_)`, not `g_`"
+    prop g_ 0
+expect "EvalError" "but `g` is declared `notation g(_,_)`"
+    tex g(_,(_,_)) g($1)
+expect "ParseError" "name it so, `g(_,_)`"
+    prop g(_,(_,_)) 0
+expect "EvalError" "`notation h_`"
+    notation h(_)

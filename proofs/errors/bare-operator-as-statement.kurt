@@ -11,12 +11,12 @@ expect "TypeError" "`P` is an operator without its arguments -- apply it to its 
     use ¬ P
 expect "TypeError" "`Q` is an operator without its arguments"
     use A ⇒ Q
-; an infix operator, in brackets to be written alone
-expect "TypeError" "`=` is an operator without its arguments -- write it between its arguments, e.g. `a = b`"
-    use A ∧ (=)
+; an infix operator alone, written with its holes
+expect "TypeError" "`_=_` is an operator without its arguments -- write it between its arguments, e.g. `a = b`"
+    use A ∧ _=_
 ; inside an operator that is itself an expression
-expect "TypeError" "`=` is an operator without its arguments"
-    use ((¬ (=)) a) b
+expect "TypeError" "`_=_` is an operator without its arguments"
+    use ((¬ _=_) a) b
 ; an equivalence of two predicates is stated for their arguments
 expect "TypeError" "`Q` is an operator without its arguments"
     use Q ⇔ Q

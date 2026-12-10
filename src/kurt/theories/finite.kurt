@@ -1,7 +1,7 @@
 ; finite sets and their numbers of elements
 ;
 ; covers: injective, surjective and bijective mappings (`bijection(f, A, B)`, set.kurt's mappings:
-; sets of pairs), their composition, the difference of two sets (`A ∖ B`), the numbers below n
+; sets of pairs; their composition is set.kurt's `∘`), the numbers below n
 ; (`below(n)` = {0, ..., n - 1}, the counting set of Lean's `Fin n`), "A has n elements"
 ; (`hassize(A, n)`: n ∈ Nat and a bijection from below(n) onto A) and `finite(A)` -- with the
 ; basic facts, each a theorem proved here: ∅ has 0 elements, {a} has 1; adding a new element adds
@@ -23,6 +23,7 @@
 ; theorem in the model of the Lean export (Nat is the set of the embedded natural numbers there),
 ; see the `lean "nat-number"` at the end. Everything else here is a `def` or a theorem.
 load propositional, equality, logic, set, number, natural, interval
+calc on
 
 ; the sorts of the variables (a fact gives no sort, doc/kurt-ref.md §5.2): mappings and sets are
 ; sets, sizes are numbers, an element (also of a set of pairs, `c ∈ {(n, a)}`) is any object
@@ -33,12 +34,13 @@ real $n, $k, $i, $j   ; numbers (the sizes)
 ; a natural number is a number (see above)
 use $x ∈ Nat  ⇒  ∃ $k ($k = $x)                                          "nat-number"
 
-; injective, surjective and bijective mappings (of set.kurt: `f ∈ (A → B)`, applied `f(x)`) -- each
+; injective, surjective and bijective mappings (of set.kurt: `f : A → B`, applied `f(x)`) -- each
 ; of a tuple (`arity`: in Lean a function of its components)
-arity injective (_, _), surjective (_, _, _), bijection (_, _, _), hassize (_, _), below 1, finite 1
+notation injective(_,_), surjective(_,_,_), bijection(_,_,_), hassize(_,_)
+arity below 1, finite 1
 def injective($m, $A)  ⇔  ∀ x ∈ $A ∀ y ∈ $A ($m x = $m y  ⇒  x = y)                 "injective"
 def surjective($m, $A, $B)  ⇔  ∀ y ∈ $B ∃ x ∈ $A ($m x = y)                          "surjective"
-def bijection($m, $A, $B)  ⇔  $m ∈ ($A → $B) ∧ injective($m, $A) ∧ surjective($m, $A, $B)   "bijection"
+def bijection($m, $A, $B)  ⇔  $m : $A → $B ∧ injective($m, $A) ∧ surjective($m, $A, $B)   "bijection"
 
 ; the numbers below n, "A has n elements", "A is finite"
 def below($n) = {k ∈ Nat | k < $n}                                   "below"
@@ -52,9 +54,7 @@ qed
 
 show $n < $n + 1                                                      "lt-succ"
 proof
-    calc on
     0 < 1
-    calc off
     0 + $n < 1 + $n                                    ; lt-add
     $n < $n + 1
 qed
@@ -150,90 +150,16 @@ proof
             $x ∈ below($n) ∨ $x = $n
 qed
 
-; the composition of two mappings, x ↦ g(f(x)), as a set of pairs
-arity comp (_, _, _, _)
-def comp($v, $u, $X, $Z) = {p ∈ $X × $Z | snd p = $v ($u (fst p))}   "comp"
-
-show $u ∈ ($X → $Y) ∧ $v ∈ ($Y → $Z) ∧ $x ∈ $X  ⇒  ($x, $v ($u $x)) ∈ comp($v, $u, $X, $Z)   "comp-pair"
-proof
-    assume $u ∈ ($X → $Y) ∧ $v ∈ ($Y → $Z) ∧ $x ∈ $X
-        $u ∈ ($X → $Y)
-        $v ∈ ($Y → $Z)
-        $x ∈ $X
-        ($x, $u $x) ∈ $u ∧ $u $x ∈ $Y                  ; apply-in
-        $u $x ∈ $Y
-        ($u $x, $v ($u $x)) ∈ $v ∧ $v ($u $x) ∈ $Z     ; apply-in
-        $v ($u $x) ∈ $Z
-        ($x, $v ($u $x)) ∈ $X × $Z                     ; product
-        fst ($x, $v ($u $x)) = $x                      ; fst
-        snd ($x, $v ($u $x)) = $v ($u $x)              ; snd
-        snd ($x, $v ($u $x)) = $v ($u (fst ($x, $v ($u $x))))
-        ($x, $v ($u $x)) ∈ $X × $Z ∧ snd ($x, $v ($u $x)) = $v ($u (fst ($x, $v ($u $x))))
-        ($x, $v ($u $x)) ∈ {p ∈ $X × $Z | snd p = $v ($u (fst p))}     ; separation
-        ($x, $v ($u $x)) ∈ comp($v, $u, $X, $Z)
-qed
-
-; a pair of comp(v, u, A, C) is (x, v(u(x)))
-show ($x, $y) ∈ comp($v, $u, $X, $Z)  ⇒  $x ∈ $X ∧ $y ∈ $Z ∧ $y = $v ($u $x)   "comp-pair-elim"
-proof
-    assume ($x, $y) ∈ comp($v, $u, $X, $Z)
-        ($x, $y) ∈ {p ∈ $X × $Z | snd p = $v ($u (fst p))}
-        ($x, $y) ∈ $X × $Z ∧ snd ($x, $y) = $v ($u (fst ($x, $y)))     ; separation
-        ($x, $y) ∈ $X × $Z
-        $x ∈ $X ∧ $y ∈ $Z                              ; product
-        $x ∈ $X
-        snd ($x, $y) = $v ($u (fst ($x, $y)))
-        fst ($x, $y) = $x                              ; fst
-        snd ($x, $y) = $y                              ; snd
-        $y = $v ($u $x)
-        $y ∈ $Z
-        $x ∈ $X ∧ $y ∈ $Z ∧ $y = $v ($u $x)
-qed
-
-show $u ∈ ($X → $Y) ∧ $v ∈ ($Y → $Z)  ⇒  comp($v, $u, $X, $Z) ∈ ($X → $Z)   "comp-mapping"
-proof
-    assume $u ∈ ($X → $Y) ∧ $v ∈ ($Y → $Z)
-        $u ∈ ($X → $Y)
-        $v ∈ ($Y → $Z)
-        let c
-            assume c ∈ comp($v, $u, $X, $Z)
-                c ∈ {p ∈ $X × $Z | snd p = $v ($u (fst p))}
-                c ∈ $X × $Z                            ; separation-in
-        comp($v, $u, $X, $Z) ⊂ $X × $Z
-        let x ∈ $X
-            (x, $v ($u x)) ∈ comp($v, $u, $X, $Z)   ; comp-pair
-            ∃ y ((x, y) ∈ comp($v, $u, $X, $Z))
-        ∀ x ∈ $X ∃ y ((x, y) ∈ comp($v, $u, $X, $Z))
-        let x, y, z
-            assume (x, y) ∈ comp($v, $u, $X, $Z) ∧ (x, z) ∈ comp($v, $u, $X, $Z)
-                x ∈ $X ∧ y ∈ $Z ∧ y = $v ($u x)        ; comp-pair-elim
-                x ∈ $X ∧ z ∈ $Z ∧ z = $v ($u x)        ; comp-pair-elim
-                y = $v ($u x)
-                z = $v ($u x)
-                y = z
-        ∀ x ∀ y ∀ z ((x, y) ∈ comp($v, $u, $X, $Z) ∧ (x, z) ∈ comp($v, $u, $X, $Z)  ⇒  y = z)
-        comp($v, $u, $X, $Z) ⊂ $X × $Z ∧ (∀ x ∈ $X ∃ y ((x, y) ∈ comp($v, $u, $X, $Z))) ∧ ∀ x ∀ y ∀ z ((x, y) ∈ comp($v, $u, $X, $Z) ∧ (x, z) ∈ comp($v, $u, $X, $Z)  ⇒  y = z)
-        comp($v, $u, $X, $Z) ∈ ($X → $Z)            ; function-space
-qed
-
-show $u ∈ ($X → $Y) ∧ $v ∈ ($Y → $Z) ∧ $x ∈ $X  ⇒  comp($v, $u, $X, $Z) $x = $v ($u $x)   "comp-apply"
-proof
-    assume $u ∈ ($X → $Y) ∧ $v ∈ ($Y → $Z) ∧ $x ∈ $X
-        comp($v, $u, $X, $Z) ∈ ($X → $Z)            ; comp-mapping
-        ($x, $v ($u $x)) ∈ comp($v, $u, $X, $Z)     ; comp-pair
-        comp($v, $u, $X, $Z) $x = $v ($u $x)        ; apply
-qed
-
-; two bijections comp to a bijection
-show bijection($u, $X, $Y) ∧ bijection($v, $Y, $Z)  ⇒  bijection(comp($v, $u, $X, $Z), $X, $Z)   "comp-bijection"
+; two bijections compose to a bijection (set.kurt's `∘`)
+show bijection($u, $X, $Y) ∧ bijection($v, $Y, $Z)  ⇒  bijection($v ∘ $u, $X, $Z)   "compose-bijection"
 proof
     assume bijection($u, $X, $Y) ∧ bijection($v, $Y, $Z)
         bijection($u, $X, $Y)
         bijection($v, $Y, $Z)
-        $u ∈ ($X → $Y) ∧ injective($u, $X) ∧ surjective($u, $X, $Y)
-        $v ∈ ($Y → $Z) ∧ injective($v, $Y) ∧ surjective($v, $Y, $Z)
-        $u ∈ ($X → $Y)
-        $v ∈ ($Y → $Z)
+        $u : $X → $Y ∧ injective($u, $X) ∧ surjective($u, $X, $Y)
+        $v : $Y → $Z ∧ injective($v, $Y) ∧ surjective($v, $Y, $Z)
+        $u : $X → $Y
+        $v : $Y → $Z
         injective($u, $X)
         injective($v, $Y)
         surjective($u, $X, $Y)
@@ -242,13 +168,13 @@ proof
         ∀ x ∈ $Y ∀ y ∈ $Y ($v x = $v y  ⇒  x = y)
         ∀ y ∈ $Y ∃ x ∈ $X ($u x = y)
         ∀ y ∈ $Z ∃ x ∈ $Y ($v x = y)
-        comp($v, $u, $X, $Z) ∈ ($X → $Z)            ; comp-mapping
+        ($v ∘ $u) : $X → $Z            ; compose-mapping
         ; injective
         let x ∈ $X
             let y ∈ $X
-                assume comp($v, $u, $X, $Z) x = comp($v, $u, $X, $Z) y
-                    comp($v, $u, $X, $Z) x = $v ($u x)      ; comp-apply
-                    comp($v, $u, $X, $Z) y = $v ($u y)      ; comp-apply
+                assume ($v ∘ $u) x = ($v ∘ $u) y
+                    ($v ∘ $u) x = $v ($u x)      ; compose-apply
+                    ($v ∘ $u) y = $v ($u y)      ; compose-apply
                     $v ($u x) = $v ($u y)
                     (x, $u x) ∈ $u ∧ $u x ∈ $Y                 ; apply-in
                     $u x ∈ $Y
@@ -260,22 +186,22 @@ proof
                     ∀ b ∈ $X ($u x = $u b  ⇒  x = b)
                     $u x = $u y  ⇒  x = y
                     x = y
-        ∀ x ∈ $X ∀ y ∈ $X (comp($v, $u, $X, $Z) x = comp($v, $u, $X, $Z) y  ⇒  x = y)
-        injective(comp($v, $u, $X, $Z), $X)
+        ∀ x ∈ $X ∀ y ∈ $X (($v ∘ $u) x = ($v ∘ $u) y  ⇒  x = y)
+        injective($v ∘ $u, $X)
         ; surjective
         let z ∈ $Z
             ∃ y ∈ $Y ($v y = z)
             pick y with y ∈ $Y ∧ $v y = z
                 ∃ x ∈ $X ($u x = y)
                 pick x with x ∈ $X ∧ $u x = y
-                    comp($v, $u, $X, $Z) x = $v ($u x)      ; comp-apply
+                    ($v ∘ $u) x = $v ($u x)      ; compose-apply
                                               = $v y
                                               = z
-                    ∃ w ∈ $X (comp($v, $u, $X, $Z) w = z)
-        ∀ z ∈ $Z ∃ w ∈ $X (comp($v, $u, $X, $Z) w = z)
-        surjective(comp($v, $u, $X, $Z), $X, $Z)
-        comp($v, $u, $X, $Z) ∈ ($X → $Z) ∧ injective(comp($v, $u, $X, $Z), $X) ∧ surjective(comp($v, $u, $X, $Z), $X, $Z)
-        bijection(comp($v, $u, $X, $Z), $X, $Z)
+                    ∃ w ∈ $X (($v ∘ $u) w = z)
+        ∀ z ∈ $Z ∃ w ∈ $X (($v ∘ $u) w = z)
+        surjective($v ∘ $u, $X, $Z)
+        ($v ∘ $u) : $X → $Z ∧ injective($v ∘ $u, $X) ∧ surjective($v ∘ $u, $X, $Z)
+        bijection($v ∘ $u, $X, $Z)
 qed
 
 ; a bijection keeps the number of elements
@@ -289,7 +215,7 @@ proof
         ∃ $m bijection($m, below($n), $X)
         pick f with bijection(f, below($n), $X)
             bijection(f, below($n), $X) ∧ bijection($u, $X, $Y)
-            bijection(comp($u, f, below($n), $Y), below($n), $Y)      ; comp-bijection
+            bijection($u ∘ f, below($n), $Y)      ; compose-bijection
             ∃ $m bijection($m, below($n), $Y)
             $n ∈ Nat ∧ ∃ $m bijection($m, below($n), $Y)
             hassize($Y, $n)
@@ -316,7 +242,7 @@ proof
             y = z
     ∀ x ∀ y ∀ z ((x, y) ∈ ∅ ∧ (x, z) ∈ ∅  ⇒  y = z)
     ∅ ⊂ below(0) × ∅ ∧ (∀ x ∈ below(0) ∃ y ((x, y) ∈ ∅)) ∧ ∀ x ∀ y ∀ z ((x, y) ∈ ∅ ∧ (x, z) ∈ ∅  ⇒  y = z)
-    ∅ ∈ (below(0) → ∅)                                 ; function-space
+    ∅ : below(0) → ∅                                 ; function-space
     let x ∈ below(0)
         ¬(x ∈ below(0))                                ; below-zero
         ⊥
@@ -329,7 +255,7 @@ proof
         ∃ x ∈ below(0) (∅ x = y)
     ∀ y ∈ ∅ ∃ x ∈ below(0) (∅ x = y)
     surjective(∅, below(0), ∅)
-    ∅ ∈ (below(0) → ∅) ∧ injective(∅, below(0)) ∧ surjective(∅, below(0), ∅)
+    ∅ : below(0) → ∅ ∧ injective(∅, below(0)) ∧ surjective(∅, below(0), ∅)
     bijection(∅, below(0), ∅)
     ∃ $m bijection($m, below(0), ∅)
     0 ∈ Nat                                            ; nat-zero
@@ -344,7 +270,7 @@ proof
         0 ∈ Nat ∧ ∃ $m bijection($m, below(0), $X)       ; hassize
         ∃ $m bijection($m, below(0), $X)
         pick f with bijection(f, below(0), $X)
-            f ∈ (below(0) → $X) ∧ injective(f, below(0)) ∧ surjective(f, below(0), $X)
+            f : below(0) → $X ∧ injective(f, below(0)) ∧ surjective(f, below(0), $X)
             surjective(f, below(0), $X)
             ∀ y ∈ $X ∃ x ∈ below(0) (f(x) = y)
             let c
@@ -374,8 +300,8 @@ proof
         $n ∈ Nat
         ∃ $m bijection($m, below($n), $X)
         pick f with bijection(f, below($n), $X)
-            f ∈ (below($n) → $X) ∧ injective(f, below($n)) ∧ surjective(f, below($n), $X)
-            f ∈ (below($n) → $X)
+            f : below($n) → $X ∧ injective(f, below($n)) ∧ surjective(f, below($n), $X)
+            f : below($n) → $X
             0 < $n                                     ; nat-pos
             0 ∈ Nat                                    ; nat-zero
             0 ∈ Nat ∧ 0 < $n
@@ -433,8 +359,8 @@ proof
         $a ∈ $X ∨ $a ∈ {$a}
         $a ∈ $X ∪ {$a}                                 ; union
         pick f with bijection(f, below($n), $X)
-            f ∈ (below($n) → $X) ∧ injective(f, below($n)) ∧ surjective(f, below($n), $X)
-            f ∈ (below($n) → $X)
+            f : below($n) → $X ∧ injective(f, below($n)) ∧ surjective(f, below($n), $X)
+            f : below($n) → $X
             injective(f, below($n))
             surjective(f, below($n), $X)
             ∀ x ∈ below($n) ∀ y ∈ below($n) (f(x) = f(y)  ⇒  x = y)      ; injective
@@ -541,7 +467,7 @@ proof
                     y = z
             ∀ x ∀ y ∀ z ((x, y) ∈ f ∪ {($n, $a)} ∧ (x, z) ∈ f ∪ {($n, $a)}  ⇒  y = z)
             f ∪ {($n, $a)} ⊂ below($n + 1) × ($X ∪ {$a}) ∧ (∀ x ∈ below($n + 1) ∃ y ((x, y) ∈ f ∪ {($n, $a)})) ∧ ∀ x ∀ y ∀ z ((x, y) ∈ f ∪ {($n, $a)} ∧ (x, z) ∈ f ∪ {($n, $a)}  ⇒  y = z)
-            f ∪ {($n, $a)} ∈ (below($n + 1) → ($X ∪ {$a}))       ; function-space
+            f ∪ {($n, $a)} : below($n + 1) → ($X ∪ {$a})       ; function-space
             ; its values
             let x ∈ below($n)
                 (x, f(x)) ∈ f ∪ {($n, $a)}
@@ -606,25 +532,14 @@ proof
                 ∃ w ∈ below($n + 1) ((f ∪ {($n, $a)}) w = y)
             ∀ y ∈ $X ∪ {$a} ∃ w ∈ below($n + 1) ((f ∪ {($n, $a)}) w = y)
             surjective(f ∪ {($n, $a)}, below($n + 1), $X ∪ {$a})
-            f ∪ {($n, $a)} ∈ (below($n + 1) → ($X ∪ {$a})) ∧ injective(f ∪ {($n, $a)}, below($n + 1)) ∧ surjective(f ∪ {($n, $a)}, below($n + 1), $X ∪ {$a})
+            f ∪ {($n, $a)} : below($n + 1) → ($X ∪ {$a}) ∧ injective(f ∪ {($n, $a)}, below($n + 1)) ∧ surjective(f ∪ {($n, $a)}, below($n + 1), $X ∪ {$a})
             bijection(f ∪ {($n, $a)}, below($n + 1), $X ∪ {$a})
             ∃ $m bijection($m, below($n + 1), $X ∪ {$a})
             $n + 1 ∈ Nat ∧ ∃ $m bijection($m, below($n + 1), $X ∪ {$a})
             hassize($X ∪ {$a}, $n + 1)
 qed
 
-; the difference of two sets
-infix setminus 30 30
-alias ∖ setminus
-set setminus 0 1 2
-def $A ∖ $B = {x ∈ $A | ¬(x ∈ $B)}                                   "setminus"
-
-show $x ∈ $X ∖ $Y  ⇔  $x ∈ $X ∧ ¬($x ∈ $Y)                            "in-setminus"
-proof
-    $x ∈ {z ∈ $X | ¬(z ∈ $Y)}  ⇔  $x ∈ $X ∧ ¬($x ∈ $Y)                 ; separation
-    $X ∖ $Y = {z ∈ $X | ¬(z ∈ $Y)}
-qed
-
+; the difference of two sets, `A ∖ B`, is set.kurt's ("in-setminus")
 show $x ∈ $X ∧ $x ≠ $a  ⇒  $x ∈ $X ∖ {$a}                              "in-remove"
 proof
     assume $x ∈ $X ∧ $x ≠ $a
@@ -652,7 +567,7 @@ proof
 qed
 
 ; the mapping of "hassize-remove": u below n, except at j, where it is u(n)
-arity cut (_, _, _, _)
+notation cut(_,_,_,_)
 def cut($u, $t, $n, $Y) = {p ∈ below($n) × $Y | p ∈ $u ∨ p = ($t, $u $n)}   "cut"
 
 ; removing an element removes one: f counts X with n + 1, f(j) = a; g is f below n, except that
@@ -668,8 +583,8 @@ proof
         $n ∈ below($n + 1)                             ; below-top
         ¬($n ∈ below($n))                              ; below-irrefl
         pick f with bijection(f, below($n + 1), $X)
-            f ∈ (below($n + 1) → $X) ∧ injective(f, below($n + 1)) ∧ surjective(f, below($n + 1), $X)
-            f ∈ (below($n + 1) → $X)
+            f : below($n + 1) → $X ∧ injective(f, below($n + 1)) ∧ surjective(f, below($n + 1), $X)
+            f : below($n + 1) → $X
             injective(f, below($n + 1))
             surjective(f, below($n + 1), $X)
             ∀ x ∈ below($n + 1) ∀ y ∈ below($n + 1) (f(x) = f(y)  ⇒  x = y)      ; injective
@@ -795,7 +710,7 @@ proof
                         y = z
                 ∀ x ∀ y ∀ z ((x, y) ∈ cut(f, j, $n, $X ∖ {$a}) ∧ (x, z) ∈ cut(f, j, $n, $X ∖ {$a})  ⇒  y = z)
                 cut(f, j, $n, $X ∖ {$a}) ⊂ below($n) × ($X ∖ {$a}) ∧ (∀ x ∈ below($n) ∃ y ((x, y) ∈ cut(f, j, $n, $X ∖ {$a}))) ∧ ∀ x ∀ y ∀ z ((x, y) ∈ cut(f, j, $n, $X ∖ {$a}) ∧ (x, z) ∈ cut(f, j, $n, $X ∖ {$a})  ⇒  y = z)
-                cut(f, j, $n, $X ∖ {$a}) ∈ (below($n) → ($X ∖ {$a}))      ; function-space
+                cut(f, j, $n, $X ∖ {$a}) : below($n) → ($X ∖ {$a})      ; function-space
                 ; (5) its values
                 let x ∈ below($n)
                     assume x ≠ j
@@ -894,7 +809,7 @@ proof
                         ∃ w ∈ below($n) (cut(f, j, $n, $X ∖ {$a}) w = y)
                 ∀ y ∈ $X ∖ {$a} ∃ w ∈ below($n) (cut(f, j, $n, $X ∖ {$a}) w = y)
                 surjective(cut(f, j, $n, $X ∖ {$a}), below($n), $X ∖ {$a})
-                cut(f, j, $n, $X ∖ {$a}) ∈ (below($n) → ($X ∖ {$a})) ∧ injective(cut(f, j, $n, $X ∖ {$a}), below($n)) ∧ surjective(cut(f, j, $n, $X ∖ {$a}), below($n), $X ∖ {$a})
+                cut(f, j, $n, $X ∖ {$a}) : below($n) → ($X ∖ {$a}) ∧ injective(cut(f, j, $n, $X ∖ {$a}), below($n)) ∧ surjective(cut(f, j, $n, $X ∖ {$a}), below($n), $X ∖ {$a})
                 bijection(cut(f, j, $n, $X ∖ {$a}), below($n), $X ∖ {$a})
                 ∃ $m bijection($m, below($n), $X ∖ {$a})
                 $n ∈ Nat ∧ ∃ $m bijection($m, below($n), $X ∖ {$a})
@@ -924,9 +839,7 @@ proof
     ∀ c (c ∈ ∅ ∪ {$a}  ⇔  c ∈ {$a})
     ∅ ∪ {$a} = {$a}                                    ; extensionality
     hassize({$a}, 0 + 1)
-    calc on
     0 + 1 = 1
-    calc off
     hassize({$a}, 1)
 qed
 
@@ -1352,11 +1265,11 @@ proof
                 finite($Y)
 qed
 
-show finite($X) ∧ $u ∈ ($X → $Y) ∧ injective($u, $X) ∧ surjective($u, $X, $Y)  ⇒  finite($Y)    "finite-bijection"
+show finite($X) ∧ $u : $X → $Y ∧ injective($u, $X) ∧ surjective($u, $X, $Y)  ⇒  finite($Y)    "finite-bijection"
 proof
-    assume finite($X) ∧ $u ∈ ($X → $Y) ∧ injective($u, $X) ∧ surjective($u, $X, $Y)
+    assume finite($X) ∧ $u : $X → $Y ∧ injective($u, $X) ∧ surjective($u, $X, $Y)
         finite($X)
-        $u ∈ ($X → $Y) ∧ injective($u, $X) ∧ surjective($u, $X, $Y)
+        $u : $X → $Y ∧ injective($u, $X) ∧ surjective($u, $X, $Y)
         bijection($u, $X, $Y)
         ∃ $n hassize($X, $n)                             ; finite
         pick n with hassize($X, n)
@@ -1435,14 +1348,12 @@ proof
 qed
 
 ; how `kurt --latex` writes them
-tex below \{0, \ldots, $1 - 1\}
-tex hassize \left|$1\right| = $2
-tex finite $1 \text{ finite}
-tex bijection $1\colon $2 \xrightarrow{\sim} $3
-tex injective $1 \text{ injective on } $2
-tex surjective $1\colon $2 \to $3 \text{ onto}
-tex comp $1 \circ $2
-tex setminus \setminus
+tex below_ \{0, \ldots, $1 - 1\}
+tex hassize(_,_) \left|$1\right| = $2
+tex finite_ $1 \text{ finite}
+tex bijection(_,_,_) $1\colon $2 \xrightarrow{\sim} $3
+tex injective(_,_) $1 \text{ injective on } $2
+tex surjective(_,_,_) $1\colon $2 \to $3 \text{ onto}
 
 ;; the axiom as a theorem of Mathlib: `Nat` is the set of the embedded natural numbers there
 ;; (`k_numset`, natural.kurt's `lean Nat member ...`), so each of its elements is an embedded number

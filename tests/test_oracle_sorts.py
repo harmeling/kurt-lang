@@ -56,7 +56,7 @@ class TestOracleSorts(unittest.TestCase):
         self.assertTrue(instance_valid(text, 'leibniz'))
 
     def test_a_set_by_its_elements_is_a_set(self):
-        # `{x}` is no object applied to `x` (as `f c` of a mapping is): its value is a set of the
+        # `{x}` is not an object applied to `x` (as `f c` of a mapping is): its value is a set of the
         # model, so a binder over the sets reaches it (the instance of "forall-cond-elim" in
         # proofs/logic-encodings/second-order-leibniz.kurt, refuted by the oracle of f761f0e)
         text = 'load set\nconst x, A\nuse ((∀ X ∈ Pow(A) (x ∈ X)) ∧ {x} ∈ Pow(A)) ⇒ x ∈ {x}  "inst"\n'

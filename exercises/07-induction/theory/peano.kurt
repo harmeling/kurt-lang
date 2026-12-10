@@ -34,8 +34,8 @@ load propositional, logic, equality
 
 const s
 arity s 1
-infix + 50 50
-infix · 60 60
+notation _+_ 50 50
+notation _·_ 60 60
 const +, ·
 
 ; 0 is no successor, and the successor is injective

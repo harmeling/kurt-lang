@@ -2,7 +2,7 @@
 ; the places of the arguments are $1 to $N, and `lean Obj TYPE` names a type, no places
 load number
 lean ⊕ $1 ⊕ $2
-lean - opaque $1
+lean -_ opaque $1
 expect "EvalError" "the places of the arguments are $1 to $2"
     lean f g $2
 expect "EvalError" "the places of the arguments are $1 to $3"

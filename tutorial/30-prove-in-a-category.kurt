@@ -10,10 +10,10 @@
 ; The full demo, with more theorems, is proofs/category-theory/categories.kurt.
 load propositional, equality, logic
 
-infix ∘ 70 70
+notation _∘_ 70 70
 arity id 1
-arity hom (_, _, _)
-arity iso (_, _, _, _)
+notation hom(_,_,_)
+notation iso(_,_,_,_)
 
 use hom(id $A, $A, $A)                                                           "identity-morphism"
 use hom($f, $A, $B) ∧ hom($g, $B, $C)  ⇒  hom($g ∘ $f, $A, $C)                  "composition-typed"

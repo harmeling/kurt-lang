@@ -24,8 +24,28 @@ class TestInfo(unittest.TestCase):
         self.assertTrue(result.ok, result.error)
         self.assertIn('nothing known about `nonexistent`', result.output)
 
-    def test_info_requires_a_symbol(self):
-        result = kurt.check_text('info\n')
+    def test_info_alone_is_syntax_and_theory(self):
+        # todo 73, step 4: `info` alone shows every declaration and every fact (before, an error)
+        result = kurt.check_text('prop A\nuse A "a"\ninfo\n')
+        self.assertTrue(result.ok, result.error)
+        listing = result.output.split('\n', 3)[-1]          # (after the lines of `prop A` and `use A`)
+        self.assertIn('prop A ', listing)
+        self.assertIn('notation _and_ 16 16', listing)
+        self.assertIn('; proof.kurt:2', listing)
+
+    def test_info_and_theory_find_every_shape_of_a_token(self):
+        # `info -` and `theory -` find the facts with `_-_` and with `-_` (the heads are stored as shapes), `theory f` those
+        # with `f_`; before, `info -` found none
+        text = 'load number\narity f 1\nuse f 1 = 2 "a"\nuse - 1 = 0 "c"\ninfo -\ntheory f\n'
+        result = kurt.check_text(text)
+        self.assertTrue(result.ok, result.error)
+        self.assertIn('"double-negation"', result.output)
+        self.assertIn('"sub-inverse"', result.output)
+        self.assertIn('"c"', result.output)
+        self.assertIn('(f 1) = 2 "a"', result.output)
+
+    def test_info_with_two_arguments_is_an_error(self):
+        result = kurt.check_text('info a b\n')
         self.assertFalse(result.ok)
         self.assertIn('wrong arguments', result.error or '')
 

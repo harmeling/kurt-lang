@@ -9,7 +9,7 @@
 ; n and n + 1; the well-ordering principle (from induction); how `Nat` sits in the other sets of
 ; number.kurt (`Nat ⊂ Real`, an integer is a natural number or the negative of one, a positive
 ; integer is a natural number, a rational is a fraction of an integer and a natural number, a
-; positive one of two natural numbers, cancelling a common factor). Even and odd numbers, `∣` and
+; positive one of two natural numbers, cancelling a common factor). Even and odd numbers, `divides` and
 ; `coprime` are in divisibility.kurt, the sets `{a, ..., c}` and the intervals in interval.kurt.
 ;
 ; arithmetic and the sets `Real`, `Int`, `Rat` come from number.kurt: natural numbers are real
@@ -18,6 +18,7 @@ load propositional, equality
 load set
 load number
 load logic
+calc on
 default real              ; every symbol of this file is a number, except where said otherwise:
 
 ;; inference rules
@@ -49,17 +50,13 @@ use ((sub $x 0 %A) ∧ (∀ $n ∈ Nat  (sub $x $n %A  ⇒  sub $x ($n+1) %A))) 
 show 1 ∈ Nat     "nat-one"
 proof
     0 + 1 ∈ Nat
-    calc on
     1 ∈ Nat
-    calc off
 qed
 
 show 2 ∈ Nat     "nat-two"
 proof
     1 + 1 ∈ Nat
-    calc on
     2 ∈ Nat
-    calc off
 qed
 
 ; 0 is no successor (Peano)
@@ -68,10 +65,8 @@ proof
     assume $n ∈ Nat
         0 <= $n
         0 + 1 <= $n + 1
-        calc on
         1 <= $n + 1
         0 < 1
-        calc off
         0 < $n + 1
         0 ≠ $n + 1
 qed
@@ -285,9 +280,7 @@ proof
             ⊥
             1 <= $d
         case 0 + 1 <= $d
-            calc on
             1 <= $d
-            calc off
         1 <= $d
         $d >= 1
         1 ∈ Nat
@@ -302,9 +295,7 @@ proof
         case 1 + 1 <= $d
             1 + 1 <= $d
         1 + 1 <= $d
-        calc on
         2 <= $d
-        calc off
 qed
 
 ; multiplying by a number of at least 2 makes a positive number larger
@@ -323,9 +314,7 @@ proof
         1 * $b = $b                                    ; mul-identity
         $b + $b = 1 * $b + 1 * $b
                 = (1 + 1) * $b
-        calc on
         $b + $b = 2 * $b
-        calc off
         $b < $b + $b
         $b < 2 * $b
         $b < $d * $b
@@ -400,9 +389,7 @@ show $z ∈ Int  ⇒  $z ∈ Rat     "rat-int"
 proof
     assume $z ∈ Int
         1 ∈ Nat
-        calc on
         1 ≠ 0
-        calc off
         $z = $z / 1                                    ; div-identity
         $z ∈ Int ∧ 1 ∈ Nat ∧ 1 ≠ 0 ∧ $z = $z / 1
         ∃ $n ($z ∈ Int ∧ $n ∈ Nat ∧ $n ≠ 0 ∧ $z = $z / $n)
@@ -476,7 +463,7 @@ lean "induction" exact all n
 
 ;; the theorems Kurt proves above, as theorems of Mathlib too: a proof that loads this file cites them,
 ;; and its export proves them in Lean then, instead of taking them as axioms (this file's own export
-;; translates the proofs above) -- those about `⊂`, `even`, `odd`, `∣`, `coprime` too: the export
+;; translates the proofs above) -- those about `⊂`, `even`, `odd`, `divides`, `coprime` too: the export
 ;; makes the `def`s of the symbols in what a proof cites Lean `def`s (`coprime($a, $b)`, a `def`
 ;; over a pair, is `coprime a b`, a function of two arguments), so the proofs below unfold them
 lean "nat-one" exact (k_mem_Nat _).mpr ⟨1, by simp⟩

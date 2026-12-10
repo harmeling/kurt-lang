@@ -244,7 +244,7 @@ class TestFoundationLeftovers(unittest.TestCase):
         self.assertEqual([os.path.basename(f) for f in calc['bound_in']], ['number.kurt'])
         self.assertIn('(`+` add, `=` eq of number.kurt)', calc['text'])
         # a symbol bound in the file itself: that file
-        own = kurt.Session().check_text('load number\ninfix == 40 40\nbuiltin == eq\ncalc on\n1 + 1 == 2 "two"\n', 'own.kurt', foundation=True)
+        own = kurt.Session().check_text('load number\nnotation _==_ 40 40\nbuiltin _==_ eq\ncalc on\n1 + 1 == 2 "two"\n', 'own.kurt', foundation=True)
         self.assertTrue(own.ok, own.error)
         calc = entry_of(own, 'two')['rests_on'][0]
         self.assertEqual(calc['bound_in'], ['own.kurt'])

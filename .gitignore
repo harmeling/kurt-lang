@@ -51,3 +51,6 @@ trash/
 
 # the reference site (scripts/build_reference_site.py; generated, never committed)
 site/
+
+# other stuff
+tmp/

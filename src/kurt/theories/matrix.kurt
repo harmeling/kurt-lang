@@ -13,17 +13,17 @@
 ; file only). This theory computes with literals and has no laws for matrices written with
 ; variables; for those, see proofs/mafi1/matrices.kurt (matrices over a field).
 load equality
-brackets [ ]
-infix + 60 60
-infix - 60 60
-prefix - 72
-infix times 70 70
+notation [_]
+notation _+_ 60 60
+notation _-_ 60 60
+notation -_ 72
+notation _times_ 70 70
 alias · times
-infix / 70 70
+notation _/_ 70 70
 arity transpose 1, det 1
 flat +, times
 sym +
 
 builtin [ ] matrixbrackets
-builtin + add, - subtract, - negate, times multiply, / divide, transpose transpose, det determinant
-builtin = eq
+builtin _+_ add, _-_ subtract, -_ negate, _times_ multiply, _/_ divide, transpose_ transpose, det_ determinant
+builtin _=_ eq

@@ -3,7 +3,7 @@
 ; definition only names the term, so it stays conservative; the left side keeps exactly one new
 ; symbol, and the right side no other variables
 load equality
-brackets ⟨ ⟩
+notation ⟨_⟩
 const b
 def q = ⟨b, b⟩
 q = ⟨b, b⟩

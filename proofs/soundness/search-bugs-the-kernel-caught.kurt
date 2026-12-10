@@ -29,9 +29,9 @@ use ∀ ($y > 0) S $y
 ∀ $y (($y > 0) ⇒ S $y)
 
 ; an operator variable matched a binder (`max`), with its bound variable as an argument
-var ∘
-infix ∘ 70 70
-use ($a = $b) ⇒ (($a ∘ $d) = ($b ∘ $d))   "congruence"
+var ⋆
+notation _⋆_ 70 70
+use ($a = $b) ⇒ (($a ⋆ $d) = ($b ⋆ $d))   "congruence"
 const f
 arity f 1
 expect "ProofError"

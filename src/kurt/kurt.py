@@ -51,7 +51,7 @@ from queue import Queue
 import threading   # debounced LSP checks and serialized access to session globals
 import uuid        # the id of a run (`RunState.run_id`)
 from dataclasses import dataclass, field
-from typing import IO, TYPE_CHECKING, AbstractSet, Any, ParamSpec, Protocol, Sequence, TypeAlias, TypeGuard, Literal, Callable, TypeVar, Generic, Iterable, Iterator, Optional, get_args
+from typing import IO, TYPE_CHECKING, AbstractSet, Any, NamedTuple, ParamSpec, Protocol, Sequence, TypeAlias, TypeGuard, Literal, Callable, TypeVar, Generic, Iterable, Iterator, Optional, get_args
 from pathlib import Path
 from fractions import Fraction   # exact numbers for `calc`: `0.1` is 1/10
 from importlib import resources
@@ -64,7 +64,7 @@ except ImportError:      # exotic/stripped-down Python builds lack the C extensi
     hashlib = None
 
 # config: general information
-version        = '0.13.1'     # the only place of the version (pyproject.toml reads it from here)
+version        = '0.14.0'     # the only place of the version (pyproject.toml reads it from here)
 made_by        = 'made by Stefan Harmeling, 2016-2026'
 
 def file_fingerprint() -> str:
@@ -94,14 +94,14 @@ proof_indent   =  4       # how much to indent for a `proof` block
 tab_indent     =  4       # tabs get converted to four spaces
 
 # config: the basic symbols of the kurt language as constants
-AND_SYMBOL   = 'and'         # conjunction (used for premises and conclusions)
-OR_SYMBOL    = 'or'          # disjunction (used by n-ary case elimination)
-IMPL_SYMBOL  = 'implies'     # implication 
+AND_SYMBOL   = '_and_'         # conjunction (used for premises and conclusions)
+OR_SYMBOL    = '_or_'          # disjunction (used by n-ary case elimination)
+IMPL_SYMBOL  = '_implies_'     # implication
 SUB_SYMBOL   = 'sub'         # substitution
 ANY_SORTS: frozenset[str] = frozenset({'any'})   # the sorts of a binder or variable over all objects
 CORE_SORTS = ('prop', 'any')      # the sorts every file knows: `any` the supersort of all, and of every symbol without a sort (todo 35), `prop` the judgment
 BOUND_SYMBOL = 'bound:'      # a binder's condition with its variable, `[bound:, x, x > 0]` (see `mark_bound_variables`)
-NOT_SYMBOL   = 'not'         # negation
+NOT_SYMBOL   = 'not_'         # negation
 TRUE_SYMBOL  = 'true'        # true
 FALSE_SYMBOL = 'false'       # false
 COMMA_SYMBOL = ','           # listing stuff
@@ -115,11 +115,40 @@ def is_ellipsis(e: 'Expr') -> bool:
 SPACE_SYMBOL = ' '           # function application
 LOCAL_SYMBOL = 'local'       # marks a label (and its formula/def) as not exported by `load`
 
+# An operator is stored by its shape (todo 73): `a + b` is `[_+_, a, b]`, `- a` is `[-_, a]`, `n !` is `[_!, n]`, as a
+# mixfix term `f : A → B` is `[_:_→_, f, A, B]`. The parser reads the token (`+`), the term names the shape, so the
+# prefix and the infix `-` are two symbols. Application (the space) and the comma of lists and tuples are no shapes:
+# `f x` is `[f, x]`, `(a, b)` is `[(,), [,, a, b]]`.
+UNSHAPED_INFIXES = (SPACE_SYMBOL, COMMA_SYMBOL)
+
+def infix_shape(op: str) -> str:
+    return op if op in UNSHAPED_INFIXES else f'_{op}_'
+
+def prefix_shape(op: str) -> str:
+    return f'{op}_'
+
+def postfix_shape(op: str) -> str:
+    return f'_{op}'
+
+def op_token_of(symbol: str) -> str:
+    # the token of an operator's shape, `_+_` -> `+` (to write it in Kurt source, in a label); another symbol as it is
+    return shape_kind_token(symbol)[1]
+
+def shape_kind_token(shape: str) -> tuple[str, str]:
+    # the kind and the token of the shape of an operator, `_+_` -> ('infix', '+'), `-_` -> ('prefix', '-'); else ('', shape)
+    if len(shape) >= 3 and shape[0] == '_' and shape[-1] == '_' and '_' not in shape[1:-1]:
+        return 'infix', shape[1:-1]
+    if len(shape) >= 2 and shape[-1] == '_' and shape[0] != '_' and '_' not in shape.rstrip('_'):
+        return 'prefix', shape.rstrip('_')     # (also a function symbol, `g__`)
+    if len(shape) >= 2 and shape[0] == '_' and '_' not in shape[1:]:
+        return 'postfix', shape[1:]
+    return '', shape
+
 # not basic, but still necessary for our implementation of forall-intro and exists-intro
 FORALL_SYMBOL = 'forall'     # universal quantification
 EXISTS_SYMBOL = 'exists'     # existential quantification
-EQUAL_SYMBOL  = '='          # equality
-IFF_SYMBOL    = 'iff'        # equivalence
+EQUAL_SYMBOL  = '_=_'          # equality
+IFF_SYMBOL    = '_iff_'        # equivalence
 
 # symmetric operators whose arguments are never sorted, since `def` requires LHS and RHS to be in
 # a certain order
@@ -136,7 +165,7 @@ CALCULATOR_OPERATIONS = ('add', 'subtract', 'negate', 'multiply', 'divide', 'pow
 # a bracket pair bound to `matrixbrackets` makes literals of vectors and matrices (matrix.kurt's
 # `builtin [ ] matrixbrackets`): `[1, 2, 3]` a row, `[[1, 2], [3, 4]]` rows, `[[1], [3]]` a column --
 # computed exactly by the operations; a role of a bracket pair is given with both brackets of a
-# declared pair (`brackets [ ]`), and a bracket pair takes no other role
+# declared pair (`notation [_]`), and a bracket pair takes no other role
 MATRIX_BRACKETS = 'matrixbrackets'
 CALCULATOR_LITERALS = (MATRIX_BRACKETS,)
 BRACKET_ROLES = CALCULATOR_LITERALS + ('setbrackets',)
@@ -182,7 +211,8 @@ BUILTIN_ROLES = CALCULATOR_ROLES + tuple(ENGINE_ROLES)
 
 def shown_builtin_symbol(symbol: str) -> str:
     # a bracket pair is stored as `[$$$]` (its terms), and written as both brackets, `[ ]`
-    return symbol.replace('$$$', ' ') if '$$$' in symbol else symbol
+    # (an operator by its token, `_+_` as `+`)
+    return symbol.replace('$$$', ' ') if '$$$' in symbol else op_token_of(symbol) if '_' in symbol else symbol
 
 # `_EMBEDDED_THEORIES` is populated (from `theories/*.kurt`) only in the generated single-file
 # bundle produced by `scripts/build_standalone.py` -- empty here, in the real source file. It
@@ -251,6 +281,7 @@ class RunState:
     strict_mode: bool = False
     trusted_paths: list = field(default_factory=lambda: [])   # the `-p`/`--path` directories, e.g. with a teacher's theories
     untrusted_names: set[str] = field(default_factory=lambda: set())   # the names of texts being checked (`check_text`, the shell): never trusted
+    theory_text_names: set[str] = field(default_factory=lambda: set())   # ... but a text that is a theory of Kurt, word for word, is trusted as it (`theory_of_text`)
     source_overlays: dict[str, str] = field(default_factory=lambda: {})   # absolute file names whose current text comes from an editor
     kurtc_enabled: bool = False   # write and use `.kurtc` files (`kurt` on the command line does)
     generating_enumeration: bool = False   # reading the rules of `generate_enumeration_rules` (they contain sets themselves)
@@ -277,7 +308,7 @@ class RunState:
     # position -> sort, with how they got it), which `commit_line_sorts` stores when the line is checked
     line_var_sorts: dict[str, frozenset[str]] = field(default_factory=lambda: {})
     line_var_placed: set[str] = field(default_factory=lambda: set())
-    allowed_bare_operators: set[int] = field(default_factory=lambda: set())   # (ids of `(+)` at an operator parameter, `allowed_bare_operators`)
+    allowed_bare_operators: set[int] = field(default_factory=lambda: set())   # (ids of `_+_` at an operator parameter, `allowed_bare_operators`)
     qed_preferred: 'Optional[Formula]' = None     # the last line of the proof `qed` closes: tried first (`eval_qed`)
     applied_variables: set[str] = field(default_factory=lambda: set())   # (the variables a line applies, `R(x, x)`: relations, no statements)
     operator_parameters_facts: dict = field(default_factory=lambda: {})        # (`operator_parameters`, the places of each fact, by operator and fact)
@@ -304,6 +335,7 @@ class RunState:
     _checked_exports: 'dict[tuple, tuple[ExportBundle, list[tuple[str, Optional[str]]], list[tuple]]]' = field(default_factory=lambda: {})
     _load_resolutions: list[list[tuple]] = field(default_factory=lambda: [])
     event_sink: Optional[list[dict]] = None
+    held_output: Optional[list[tuple[Optional[dict], str]]] = None   # what `log` writes while a line is evaluated (`held_back`)
     shell_start: list[Optional[tuple]] = field(default_factory=lambda: [None])
     current_lexer_state: list[Optional['LexerState']] = field(default_factory=lambda: [None])
     used_symbols: set[str] = field(default_factory=lambda: set())
@@ -313,6 +345,7 @@ class RunState:
     ignore_sorts: list[int] = field(default_factory=lambda: [0])   # `ignoring_sorts`: a diagnostic-only retry, never the live search (todo 38)
     place_links: bool = False     # `formula_place` as a Markdown link to the file and line (the editors' hover)
     line_numbers: bool = True     # the number of a source line in front of its output (`log`)
+    all_lines: bool = False       # the empty lines and the lines with only a comment too, as written (`--all-lines`)
     var_counter: int = 0          # the fresh variables (`new_var_name`)
     bool_var_counter: int = 0     # ... and formula variables (`new_bool_var_name`)
     all_errors: bool = False      # after an error in the main file, go on checking (`--all-errors`, the editors)
@@ -375,6 +408,8 @@ def is_trusted_file(fname: str) -> bool:
     # trust comes from where a file was read, never from the name of a text
     if fname in run_state.untrusted_names or source_name(fname) in run_state.untrusted_names or fname in ('<stdin>', '<shell>'):
         return False
+    if fname in run_state.theory_text_names:
+        return True
     if fname.startswith('<embedded>/') or fname.startswith('<chain transitivity') or fname.startswith(ENUMERATION_SOURCE):
         return True
     packaged = packaged_theory_file(os.path.basename(fname))
@@ -396,7 +431,7 @@ def check_not_frozen(ops: list[str], keyword: str, filename: str, kb: 'Knowledge
         return
     for op in ops:
         if kb.is_frozen(op):
-            raise KurtException(f'EvalError: `{keyword}` can not be declared for `{op}`, it would change the meaning of `{op}`, which comes with a theory of Kurt')
+            raise KurtException(f'EvalError: `{keyword}` can not be declared for `{out_symbol(op, kb)}`, it would change the meaning of `{out_symbol(op, kb)}`, which comes with a theory of Kurt')
 
 def check_chain_not_frozen(chain: list[str], filename: str, kb: 'KnowledgeBase') -> None:
     # a chain generates `$a op_i $b and $b op_j $c implies $a op_k $c`, with `op_k` the later
@@ -534,7 +569,6 @@ REPLACEMENTS: dict[str, str] = {
     '\\to':       '→',     # mapping arrow
     '\\times':    '×',     # Cartesian product
     '\\cdot':     '·',     # a product, e.g. `λ · x` for a scalar times a vector
-    '\\mid':      '∣',     # divides, e.g. `2 ∣ n` (not the `|` of `{ x ∈ A | ... }`)
     '\\langle':   '⟨',     # angle brackets, e.g. for a scalar product `⟨a, b⟩`
     '\\rangle':   '⟩',
     '\\perp':     '⟂',     # perpendicular, e.g. `u ⟂ v` (not the falsum `⊥` of `\\bottom`)
@@ -543,6 +577,7 @@ REPLACEMENTS: dict[str, str] = {
     '\\prec':     '≺',     # e.g. an order `a ≺ b`
     '\\preceq':   '≼',
     '\\inv':      '⁻¹',    # the inverse, e.g. `a⁻¹` -- one symbol of two characters
+    '\\T':        'ᵀ',     # the transpose, e.g. `Aᵀ` (a modifier letter, but a symbol of its own: `xᵀ` is `x` and `ᵀ`)
 
     # numbers
     '\\leq': '≤',          # less than or equal
@@ -727,32 +762,32 @@ keywords: dict[str, str] = {
     'format':      'choose print representation, i.e. one of "sexpr", "normal", "source"',
     'summary':     'print where the proof is: the open blocks, the claims still to prove, the latest facts, what could come next',
     'load':        'load file(s), e.g. load propositional, number or load foo.kurt',
-    'list':        'list loaded files, or retained content by category and source, e.g. list natural or list const natural',
     'save':        'save the lines accepted so far (in the shell: without the ones that failed) as a `.kurt` file, e.g. save session.kurt or save "session.kurt" (path is relative to the current working directory)',
 
-    'syntax':      'print the current syntax',
-    'info':        'print everything known about one symbol: its declarations, its `def` (if any), and the theory facts that mention it, e.g. info four',
-    'prefix':      'add prefix operator with right binding power',
-    'infix':       'add infix operator with left/right binding powers (lbp, rbp), note: lbp > rbp means right associative',
-    'postfix':     'add postfix operator with left binding power',
-    'brackets':    'declare brackets (the delimiter symbols become constants)',
-    'arity':       'set arity of a symbol (without it, a symbol takes any number of arguments, unchecked)',
-    'binder':      'declare a constant binding operator',
+    'syntax':      'print the declarations of how symbols are read: all, or those of a symbol (`syntax -`: both of its shapes, `syntax _-_` the infix one), with its `tex` and `lean`',
+    'info':        'print everything known about one symbol: its declarations, its `def` (if any), and the theory facts that mention it, e.g. info four; alone: `syntax` and `theory`',
+    'notation':    'declare how an operator is written, by its shape with a power for each hole at an end: `notation _+_ 60 60` (infix; lbp > rbp means right associative), `notation -_ 72` (prefix), `notation _! 82` (postfix), `notation (_)` (brackets), `notation _:_→_ 25 25` (mixfix), `notation f__` (`arity f 2`), `notation g(_,_)` (one argument, a pair), `notation sum_(_,_)_ 65` (a binder\'s arguments, the power of its body); a shape is written without spaces; alone: every notation',
+    'prefix':      'declare a prefix operator by its token, `prefix - 72` (the same as `notation -_ 72`); alone: the prefix operators',
+    'infix':       'declare an infix operator by its token, `infix + 60 60` (the same as `notation _+_ 60 60`); alone: the infix operators',
+    'postfix':     'declare a postfix operator by its token, `postfix ! 82` (the same as `notation _! 82`); alone: the postfix operators',
+    'brackets':    'declare a pair of brackets, `brackets [ ]` (the same as `notation [_]`; the delimiter symbols become constants); alone: the brackets',
+    'arity':       'declare a function symbol by its number of arguments, `arity f 2` (the same as `notation f__`; without it, a symbol takes any number of arguments, unchecked); alone: the function symbols',
+    'binder':      'declare a function symbol a binder: it binds the variable of its first argument, its body (the last) is read with the power of its notation, e.g. notation sum_(_,_)_ 65, then binder sum',
     'flat':        'declare a constant infix operator to be flat',
     'nested':      'declare binders whose variable may be a list, `forall x, y P` is `forall x forall y P`',
     'sym':         'declare a constant infix operator to be symmetric',
     'sort':        'declare optional term sorts, and subsorts as a chain: `sort set real int` (`int ⊂ real ⊂ set`: a `real` fits where a `set` is required); each sort name then declares positional signatures like `prop`; alone: the sorts and subsorts',
-    'default':     'the sort of the symbols of this file that get none otherwise, from this line on: `default real` (after `sort real`; not across `load`; alone: the default in force)',
-    'prop':        'declare statements: `prop P` (a statement), `prop even 0` (`even n` is a statement), `prop ∧ 0 1 2` (the places that take statements) -- statements are no sort, no object',
-    'calc':        'switch calculation on/off: `calc on` computes the symbols bound to the calculator (see `builtin`)',
-    'builtin':     'give a constant symbol a meaning built into Kurt: a calculator operation (`builtin + add`) or a role of the engine (`builtin iff equivalence`)',
+    'default':     'the sort of the symbols of this file that get none otherwise, from this line on: `default real` (after `sort real`; once, at the top level; not across `load`; alone: the default in force)',
+    'prop':        'declare statements: `prop P` (a statement), `prop even 0` (`even n` is a statement), `prop _∧_ 0 1 2` (the places that take statements; an operator by its shape) -- statements are not a sort and not objects',
+    'calc':        '`calc on`: from this line on, a step may follow by computing the symbols bound to the calculator (see `builtin`) -- once, at the top level, like a `use` of the true equations of numbers (no `calc off`); `calc` alone: the setting',
+    'builtin':     'give a constant symbol a meaning built into Kurt: a calculator operation (`builtin _+_ add`) or a role of the engine (`builtin _iff_ equivalence`); an operator by its shape',
     'chain':       'declare constant relations (at most three, each with a statement as its result) as a chain, with automatic transitivity -- with `--strict`, its rules must be proved before it',
     'var':         'declare symbols as variable',
     'const':       'declare symbols as fresh constants, i.e., they have not been used or declared before',
     'alias':       'add some aliases for a symbol',
     'local':       'mark a label (on `use`/`show`/`def`) as local: the labelled formula/symbol is not exported when this file is `load`ed elsewhere, e.g. `use %A implies %A local "restatement"`; at the end of a declaration, keeps the symbols in the file: `const helper local`',
 
-    'theory':      'print all formulas, or print formulas that have a certain top level symbol',
+    'theory':      'print all formulas, or those in which a symbol appears (`theory +`, like grep)',
     'cert':        'show the certificates of a line in long form, as checked by the kernel, e.g. `cert 17`; without a number, of the last line with a step',
 
     # formulas
@@ -760,7 +795,7 @@ keywords: dict[str, str] = {
     'def':         'define new constant symbol using an equation or equivalence',
     'inline':      'a definition applied while reading: `inline $a > $b iff $b < $a` reads `x > 0` as `0 < x`',
     'tex':         'how a symbol is written in LaTeX (`kurt --latex`): `tex alpha \\alpha`, `tex sum \\sum_{$1=$2}^{$3} $4` ($1, ... the places of its arguments)',
-    'lean':        'how a symbol is written in Lean with Mathlib (`kurt --lean`): `lean + $1 + $2`, `lean pi Real.pi`, `lean Obj ZFSet` (the type of the objects), `lean real ℝ` (the type of a sort), `lean complex ^ k_cpow $1 $2` (the `complex` profile of an overloaded operator), `lean - opaque $1` (no Lean meaning), `lean Nat member $1 ∈ S` (what `x ∈ Nat` means); `lean "add-eq" intros; ring` a line of the proof in Lean of the fact "add-eq" (raw to the end of the line)',
+    'lean':        'how a symbol is written in Lean with Mathlib (`kurt --lean`): `lean _+_ $1 + $2` (an operator by its shape), `lean pi Real.pi`, `lean Obj ZFSet` (the type of the objects), `lean real ℝ` (the type of a sort), `lean complex _^_ k_cpow $1 $2` (the `complex` profile of an overloaded operator), `lean -_ opaque $1` (no Lean meaning), `lean Nat member $1 ∈ S` (what `x ∈ Nat` means); `lean "add-eq" intros; ring` a line of the proof in Lean of the fact "add-eq" (raw to the end of the line)',
 
     'show':        'plan to prove a formula',
     'proof':       'start a proof block to prove the last planned formula',
@@ -782,6 +817,101 @@ keywords: dict[str, str] = {
     # inspection for files
     'breakpoint':  'stop checking the file here and continue in the shell (at a terminal, or with `kurt -i`), otherwise show the state',
     }
+
+# `help KEYWORD`: examples, each explained by the comment on its line (todo 73, step 4); tests/test_help_examples.py checks
+# that each is accepted (in the context its test gives it)
+KEYWORD_EXAMPLES: dict[str, list[str]] = {
+    'theory': [
+        'theory                    ; every fact: the axioms, definitions and theorems so far',
+        'theory +                  ; every fact in which `+` appears, `_+_` or `+_` (like grep)',
+        'theory _-_                ; every fact in which the infix `-` appears',
+        'theory Int                ; every fact about `Int`',
+    ],
+    'syntax': [
+        'syntax                    ; every declaration of how a symbol is read',
+        'syntax -                  ; everything about the token `-`: its shapes `_-_` and `-_`, their powers',
+        'syntax _-_                ; everything about the infix `-`: power, flat, sym, chain, prop, sort, tex, lean',
+        'syntax c                  ; what `c` is: a constant, a variable, an object without notation, ...',
+    ],
+    'info': [
+        'info                      ; `syntax` and `theory`: every declaration and every fact',
+        'info +                    ; `syntax +` and `theory +`: all that is known about `+`',
+        'info Int                  ; how `Int` is declared, the facts about it',
+    ],
+    'notation': [
+        'notation _+_ 60 60        ; infix, left and right power (left > right: right associative)',
+        'notation -_ 72            ; prefix, with the power of its argument',
+        'notation _! 82            ; postfix',
+        'notation [_]              ; brackets, no power',
+        'notation _:_→_ 25 25      ; mixfix: a power for each hole at an end',
+        'notation f__              ; a function symbol of two arguments, `f a b` (`arity f 2`)',
+        'notation g(_,_)           ; a function symbol of one argument, a pair: `g(a, b)`',
+        'notation sum_(_,_)_ 65    ; a binder\'s arguments, its body with power 65: `sum i (1, n) i * i`',
+        'notation                  ; alone: every notation',
+    ],
+    'infix': [
+        'infix + 60 60             ; the same as `notation _+_ 60 60`',
+        'infix                     ; alone: the infix operators, as `notation` lines',
+    ],
+    'prefix': [
+        'prefix - 72               ; the same as `notation -_ 72`',
+        'prefix                    ; alone: the prefix operators, as `notation` lines',
+    ],
+    'postfix': [
+        'postfix ! 82              ; the same as `notation _! 82`',
+        'postfix                   ; alone: the postfix operators, as `notation` lines',
+    ],
+    'brackets': [
+        'brackets [ ]              ; the same as `notation [_]`',
+        'brackets                  ; alone: the brackets, as `notation` lines',
+    ],
+    'arity': [
+        'arity f 2                 ; the same as `notation f__`: `f a b`',
+        'arity                     ; alone: the function symbols, as `notation` lines',
+    ],
+    'binder': [
+        'binder sum                ; `sum` binds its first argument; its body, the last, with the power of its notation',
+        'binder sum_(_,_)_         ; the same, the symbol named by its shape (as `flat _+_`)',
+    ],
+    'flat': [
+        'flat +                    ; `a + (b + c)` is `(a + b) + c`, the same as `flat _+_`',
+    ],
+    'sym': [
+        'sym +                     ; `a + b` is `b + a`, the same as `sym _+_`',
+    ],
+    'chain': [
+        'chain = <= <              ; `a = b`, `b <= c` give `a <= c`, and so on',
+    ],
+    'prop': [
+        'prop P, Q                 ; two statements',
+        'prop even_ 0              ; `even n` is a statement (a function symbol by its shape)',
+        'prop _&_ 0 1 2            ; `A & B`: a statement of two statements',
+        'prop _<_ 0                ; `a < b` is a statement of two terms',
+    ],
+    'tex': [
+        'tex alpha \\alpha           ; a constant',
+        'tex _+_ $1 + $2           ; an operator, by its shape',
+        'tex f_ f($1)              ; a function symbol, by its shape',
+        'tex g(_,_) g($1)          ; a function symbol of a pair, by its notation',
+    ],
+    'lean': [
+        'lean _+_ $1 + $2          ; an operator, by its shape',
+        'lean f_ f $1              ; a function symbol, by its shape',
+        'lean pi Real.pi           ; a constant',
+    ],
+    'builtin': [
+        'builtin _+_ add           ; the calculator adds with `+` (after `calc on`)',
+        'builtin -_ negate         ; the prefix `-`, by its shape',
+    ],
+    'use': [
+        'use 0 < 1                 ; a fact without proof, an axiom',
+        'use $a + 0 = $a "zero"    ; a rule, `$a` any term, with a label',
+    ],
+    'load': [
+        'load number               ; a theory of Kurt',
+        'load mytheory.kurt        ; a file next to this one',
+    ],
+}
 helper_keywords = ['with']     # for keyword `pick`, e.g., `pick y with F(y)`
 
 keywords_with_parsing = ['use', 'show', 'def', 'inline', 'assume', 'case', 'let', 'todo', 'parse']
@@ -802,11 +932,12 @@ class Token:
         return f'{self.value}'
 
     def clone(self, new_value: Value) -> Token:
+        # the same place with another value: the spelling (`origin`) only if the symbol stays (`⇔` is not written for `_implies_`)
         return Token(
             label  = self.label,
             value  = new_value,
             column = self.column,
-            origin = self.origin
+            origin = self.origin if new_value == self.value else None
         )
     
     def __eq__(self, other: object) -> bool:
@@ -842,6 +973,7 @@ class Reason:
     label: str = ''
     admitted: bool = False        # the line rests on an admission: a `todo`, or a line admitted after an error (`Formula.admitted`)
     certificates: 'tuple[Certificate, ...]' = field(default=(), compare=False, repr=False)   # a step: the certificates behind it (not printed; `foundation` walks them)
+    cites: list[str] = field(default_factory=list)   # a step that cites an instance by its rule (`equal-elim(A-succ-zero(13), 14)`): all it cites, flat (`unused_lines`)
 
     def __str__(self) -> str:
         # the text Kurt prints -- the only place where a reason becomes text (with `render_step`)
@@ -857,12 +989,16 @@ class Reason:
             fields['rule'], fields['uses'] = self.steps[0][0], list(self.steps[0][1])
             if len(self.steps) > 1:
                 fields['steps'] = [{'rule': rule, 'uses': list(uses)} for rule, uses, _ in self.steps]
+        if self.cites:
+            fields['cites'] = list(self.cites)
         return fields
 
 def step_reason(certs: 'list[Certificate]', filename: str, line_id: str, label: str = '',
                 own_lines: bool = False) -> Reason:
     # the reason of a checked line: its number and the step(s) of its certificate(s)
-    return Reason(line_id, '', 'step', [c.step(filename, own_lines) for c in certs], label, admitted=rests_on_admission(certs), certificates=tuple(certs))
+    cites = [r for c in certs for r in c.cited(filename)] if any(f.instance_step for c in certs for f in certificate_uses(c)) else []
+    return Reason(line_id, '', 'step', [c.step(filename, own_lines) for c in certs], label, admitted=rests_on_admission(certs),
+                  certificates=tuple(certs), cites=cites)
 
 def certificate_uses(cert: 'Certificate') -> list['Formula']:
     # the facts a certificate uses: for a `pick` block the existential it picks from, its rule (for
@@ -882,6 +1018,16 @@ def rests_on_admission(certs: 'list[Certificate]') -> bool:
 
 def render_step(rule: str, uses: list[str], parens: bool) -> str:
     return f'by {rule}({", ".join(uses)})' if parens else f'by {rule}'
+
+def cite(f: 'Formula', filename: str) -> str:
+    # how a step names a fact it uses: by `line_ref` -- an instance of a rule that a rewriting step
+    # needs (`Formula.instance_step`, not printed) by its rule, with the lines of its premise:
+    # `equal-elim(A-succ-zero(13), 14)`, `equal-elim(A-zero, 10)` (a part computed, `calc`, isn't named)
+    if f.instance_step and isinstance(f.reason, Reason) and len(f.reason.certificates) == 1:
+        rule, uses, _ = f.reason.certificates[0].step(filename)
+        uses = [u for u in uses if u != 'calc']
+        return f'{rule}({", ".join(uses)})' if uses else rule
+    return line_ref(f, filename)
 
 def line_ref(f: 'Formula', filename: str, quoted: bool = False) -> str:
     # how a reason names a fact: its label, or its line -- with the file, for a line of another
@@ -913,6 +1059,7 @@ class Formula:
         self._heads: Optional[dict] = None              # its subterms by the symbol at their top (`formula_heads`)
         self._arg_heads: Optional[tuple] = None         # the symbols at the top of its arguments (`arg_heads`)
         self.written: Optional[Expr] = None             # the formula as written, in the order of the operands of its `sym` operators (only for showing it)
+        self.instance_step: bool = False                # the instance of a rule that a rewriting step uses (`conditional_rewrite`): not printed, cited by its rule (`cite`)
         written = run_state.written_expr
         if written is not None and written is not expr and symmetrize_all(written, kb) == expr:
             self.written = written
@@ -1308,7 +1455,7 @@ def gaussian_expr(value: Gaussian, kb: 'KnowledgeBase') -> Optional[Expr]:
 
 Matrix: TypeAlias = list[list[Fraction]]
 
-# the shape of the arguments of a function (`arity g (_, _)`, `arity sum _ (_, _) _`): one entry per
+# the shape of the arguments of a function (`arity g (_,_)`, `arity sum_(_,_)_`): one entry per
 # argument, `None` for any term (`_`), a tuple of shapes for a tuple of that length
 Shape: TypeAlias = tuple[Any, ...]
 
@@ -1326,11 +1473,29 @@ def inline_text(entry: Optional['Inline']) -> Optional[str]:
         return p if isinstance(p, str) else '(' + ', '.join(param(x) for x in p) + ')'
     return f'{" ".join(param(p) for p in entry[0])} := {text(entry[1])}'
 
+def shape_notation(name: str, shape: Shape) -> str:
+    # the notation of a function symbol with a shape of arguments, written without spaces: `g(_,_)`, `sum_(_,_)_` (todo 73, step 4)
+    return f'{name}{shape_str(shape)}'
+
 def shape_str(shape: Shape) -> str:
-    # `(None, (None, None))` is written `_ (_, _)`
+    # `(None, (None, None))` is written `_(_,_)`
     def one(s: Any) -> str:
-        return '_' if s is None else f'({", ".join(one(x) for x in s)})'
-    return ' '.join(one(s) for s in shape)
+        return '_' if s is None else f'({",".join(one(x) for x in s)})'
+    return ''.join(one(s) for s in shape)
+
+# a function symbol with the shape of its arguments, written without spaces: `g(_,_)`, `sum_(_,_)_` (a tuple in it; `f__` is none)
+TUPLE_SHAPE = re.compile(r'([^\s_(),]+)([_(),]*\([_(),]*)')
+
+def parse_tuple_shape(text: str, keyword_token: Token) -> tuple[str, Shape]:
+    # `sum_(_,_)_` -> `('sum', (None, (None, None), None))`; `g(_)` is `g_` (a tuple has at least two elements)
+    m = TUPLE_SHAPE.fullmatch(text)
+    assert m is not None, f'BUG: `{text}` is no tuple shape'
+    name, rest = m.group(1), m.group(2)
+    if rest == '(_)':
+        raise KurtException(f'EvalError: `notation {name}(_)` is `notation {name}_`, a function symbol with one argument '
+                            f'(a tuple has at least two elements, `notation {name}(_,_)`)', keyword_token.column)
+    tokens: list[Expr] = [Token('SYMBOL', COMMA_SYMBOL if c == ',' else c) for c in rest]
+    return name, parse_shape(tokens, keyword_token)
 
 def comma_items(e: Expr) -> list[Expr]:
     # the elements of a list `a, b, c`, `(, a b c)` -- one node: the parser collects a list into
@@ -1531,6 +1696,7 @@ class ExportBundle:
     postfix: dict[str, int]
     prefix: dict[str, int]
     brackets: dict[str, str]
+    mixfix: dict[str, tuple[list[str], Optional[int], Optional[int], str]]
     arity: dict[str, int]
     arity_shape: dict[str, 'Shape']
     inline: dict[str, 'Inline']
@@ -1570,7 +1736,7 @@ class ExportBundle:
     sort_how: dict[str, tuple[str, str, int]] = field(default_factory=dict)   # how its symbols got their sorts (inferred, default, ...)
 
 # the fields of `ExportBundle` that are symbol-keyed attributes of `KnowledgeBase`, of this level only
-EXPORTED_SYMBOL_ATTRS = ('infix', 'postfix', 'prefix', 'brackets', 'arity', 'arity_shape', 'inline', 'tex', 'lean', 'binder', 'binder_power', 'nested', 'flat', 'sym', 'alias',
+EXPORTED_SYMBOL_ATTRS = ('infix', 'postfix', 'prefix', 'brackets', 'mixfix', 'arity', 'arity_shape', 'inline', 'tex', 'lean', 'binder', 'binder_power', 'nested', 'flat', 'sym', 'alias',
                          'used', 'lbp', 'rbp', 'nud', 'led', 'const', 'prop', 'builtins', 'roles', 'frozen', 'declared_in')
 
 def exported_formulas_and_symbols(child: 'KnowledgeBase') -> tuple[list['Formula'], set[str]]:
@@ -1606,6 +1772,18 @@ def exported_formulas_and_symbols(child: 'KnowledgeBase') -> tuple[list['Formula
     for rbracket, lbracket in child.brackets.items():
         if f'{lbracket}$$${rbracket}' in symbols:
             symbols |= {lbracket, rbracket}
+    # a mixfix shape, `_:_→_`, is the head of its terms; its parser entries are keyed by its fixed tokens
+    for shape, (parts, _, _, _) in child.mixfix.items():
+        if shape in symbols:
+            symbols |= {part for part in parts if part != '_'}
+    # ... and an operator's shape, `_+_`, its parser entries by its token, `+`
+    for shape in (*child.infix, *child.prefix, *child.postfix):
+        if shape in symbols:
+            symbols.add(op_token_of(shape))
+        elif op_token_of(shape) in symbols and op_token_of(shape) in child.vocabulary:
+            symbols.add(shape)              # (a declared operator of the file, `infix ++` with no fact: its shape, too)
+    # ... and a function symbol's shape, `abs_`, its arity by its name, `abs`
+    symbols |= {base for s in symbols if (base := child.function_base(s)) is not None}
     # aliases are pure syntax sugar for an existing symbol -- axioms are written with the
     # canonical name (e.g. `not`), so an alias (`¬`) never itself "occurs" in a formula: pull in
     # any alias whose target is exported, to a fixed point in case aliases chain
@@ -1613,7 +1791,8 @@ def exported_formulas_and_symbols(child: 'KnowledgeBase') -> tuple[list['Formula
     while changed:
         changed = False
         for alias_name, target in child.alias.items():
-            if target in symbols and alias_name not in symbols:
+            shapes = {target, infix_shape(target), prefix_shape(target), postfix_shape(target), child.function_shape(target) or target}
+            if shapes & symbols and alias_name not in symbols:
                 symbols.add(alias_name)
                 changed = True
     return exported, symbols
@@ -1649,7 +1828,7 @@ def compute_exports(child: 'KnowledgeBase') -> ExportBundle:
     sorts = set(child.sorts) | set(sort_sigs) | schema_sorts
     chains = [list(c) for c in child.chain if all(op in symbols for op in c)]
     origin_keys: dict[str, set[str]] = {}
-    for keyword in ('infix', 'postfix', 'prefix', 'brackets', 'arity', 'binder', 'nested', 'flat', 'sym',
+    for keyword in ('infix', 'postfix', 'prefix', 'brackets', 'mixfix', 'arity', 'binder', 'nested', 'flat', 'sym',
                     'alias', 'const', 'prop', 'builtins'):
         value = selected[keyword]
         origin_keys[keyword] = set(value)
@@ -1727,6 +1906,16 @@ Nud: TypeAlias = Callable[[PeekableGenerator, "KnowledgeBase", Token], Expr]
 Led: TypeAlias = Callable[[PeekableGenerator, "KnowledgeBase", Expr, Token], Expr]
 Mode: TypeAlias = tuple[str, list[Expr]]  # where the str is one of ['root', 'sandbox', 'proof', 'assume', 'case', 'let', 'pick', 'expect']
 
+class ShapeEntry(NamedTuple):
+    # a shape in the forest of the parser (`KnowledgeBase.shape_forest`, todo 73): what follows its first token
+    shape: str                     # `_:_→_` as stored (`_:_to_`), `_+_`, `-_`, `_!`
+    kind: str                      # 'infix', 'prefix', 'postfix' or 'mixfix'
+    rest: tuple[str, ...]          # the parts after its first token: `('_', 'to', '_')`, holes `_`
+    shown_rest: tuple[str, ...]    # ... as written (`→`)
+    shown: str                     # the shape as written, `_:_→_`
+    lbp: Optional[int]             # the power of a hole before the first token
+    rbp: Optional[int]             # the power of a hole at the end
+
 # `is_var`, `is_const`, `is_binder`, `is_flat`, `is_sym` are asked millions of times and look up
 # the levels each time; each level remembers its answers until anything changes what they depend
 # on (`var`, `const`, `binder`, `flat`, `sym`, the fixed variables of any level, a `load`) -- each
@@ -1741,6 +1930,7 @@ class KnowledgeBase:
         # general
         self.parent: Optional[KnowledgeBase] = parent
         self._symbol_memory: tuple = (-1, {}, {}, {}, {}, {})   # see `symbol_version`
+        self._shape_memory: tuple = (-1, None)                  # see `shape_forest`
         self._theory_index: Optional[tuple[tuple, dict[str, list[int]]]] = None      # see `theory_candidates`
         self.declared_in: dict[str, str] = {}        # the file that declared each operator, see `declare_origin`
         self.property_origins: dict[str, dict[str, tuple[str, int]]] = {}  # exact source of each listed property
@@ -1772,17 +1962,18 @@ class KnowledgeBase:
         self.postfix:  dict[str, int]            = {}     # left binding power of postfix operator
         self.prefix:   dict[str, int]            = {}     # right binding power of prefix operator
         self.brackets: dict[str, str]            = {}     # keys are right brackets, values are left brackets
+        self.mixfix:   dict[str, tuple[list[str], Optional[int], Optional[int], str]] = {}   # `notation _:_→_ 25 25`: the shape's parts, its outer powers, the shape as written (`_:_→_`)
         self.arity:    dict[str, int]            = {}     # for non-zero arities
-        self.arity_shape: dict[str, Shape]       = {}     # `arity g (_, _)`: the shape of each argument, if not all `_`
+        self.arity_shape: dict[str, Shape]       = {}     # `arity g (_,_)`: the shape of each argument, if not all `_`
         self.inline:   dict[str, Inline]         = {}     # `inline $a > $b iff $b < $a`: the parameters and the right side
         self.tex:      dict[str, str]            = {}     # `tex sum \sum_{$1=$2}^{$3} $4`: how a symbol is written in LaTeX
         self.lean:     dict[str, dict[int, str]] = {}     # `lean + $1 + $2`: how a symbol is written in Lean, per number of arguments (never changed, replaced)
-        self.vocabulary: set[str]                = set()  # the symbols a top-level declaration of the file names (`const pi`, `infix ++ 50 50`): exported (todo 28)
+        self.vocabulary: set[str]                = set()  # the symbols a top-level declaration of the file names (`const pi`, `notation _++_ 50 50`): exported (todo 28)
         self.local_vocabulary: set[str]          = set()  # ... declared with `local` at the end (`const helper local`): not exported, so no exported fact may need them
         self.chain:    list[list[str]]           = []     # for chaining operators, i.e., 18 = 1+17 <= 20 < 21
         self.binder:   set[str]                  = set()  # set for variable binding operators
         self.nested:   set[str]                  = set()  # `nested forall, exists`: the binders whose variable may be a list (`forall x, y P`)
-        self.binder_power: dict[str, int]        = {}      # `binder forall 17`: the binding power of the body of a binder (none: one tight argument, as `f x`)
+        self.binder_power: dict[str, int]        = {}      # `notation forall__ 17`: the power of the last argument, the body of a binder (none: one tight argument, as `f x`)
         self.flat:     set[str]                  = set()  # set for declaring a flat operator, i.e., ($a + $b) + $c = $a + $b + $c
         self.sym:      set[str]                  = set()  # set for declaring a symmetric operator, i.e., $a + $b = $b + $a
         self.frozen:   set[str]                  = set()  # symbols declared by a trusted theory, see `is_trusted_file`
@@ -1886,7 +2077,7 @@ class KnowledgeBase:
         if role in BINDER_ROLES and not (self.is_binder(symbol) and self.get_arity(symbol) == 2):
             raise KurtException(f'EvalError: the role `{role}` needs a binder with two arguments (`arity {symbol} 2`, `binder {symbol}`)')
         if role == 'setbuilder' and not (self.is_infix(symbol) and self.is_binder(symbol)):
-            raise KurtException(f'EvalError: the role `setbuilder` needs an infix binder (`infix {symbol} ...`, `binder {symbol}`)')
+            raise KurtException(f'EvalError: the role `setbuilder` needs an infix binder (`notation _{symbol}_ ...`, `binder {symbol}`)')
         if role == 'setbuilder' and self.role_symbol('setbrackets') is None:
             raise KurtException('EvalError: the role `setbuilder` needs the brackets of sets first (`builtin { } setbrackets`)')
         if self.bool_sig(symbol) != needed:
@@ -1964,42 +2155,50 @@ class KnowledgeBase:
         lines = self.parent._loaded_files_lines() if self.parent is not None else []
         return lines + [f'load {lib:<{run_state.comment_indent}}; level {self.level}' for lib in self.libs]
 
-    def _entry_str(self, keyword:str, key:str, value:str|int|tuple[int,int]|list[int]|list[str]|None = None) -> str:
-        if   keyword == 'prefix':   return f'prefix {key} {value}'
+    def _entry_str(self, keyword:str, key:str, value:str|int|tuple[int,int]|list[int]|list[str]|tuple[list[str], Optional[int], Optional[int], str]|None = None) -> str:
+        shown = out_symbol(key, self) if isinstance(key, str) else key      # (an operator by its token)
+        if   keyword == 'prefix':   return f'notation {key} {value}'         # (todo 73: the declaration by its shape, `notation -_ 72`)
         elif keyword == 'infix':    
             assert isinstance(value, tuple) and len(value) == 2, f'BUG!  Unexpected value for `infix`, got {value}'
-            if key == ' ':
-                return f'infix " " {value[0]} {value[1]}'
+            if key in UNSHAPED_INFIXES:
+                return f'notation "_{key}_" {value[0]} {value[1]}'
             else:
-                return f'infix {key} {value[0]} {value[1]}'
-        elif keyword == 'postfix':  return f'postfix {key} {value}'
-        elif keyword == 'brackets': return f'brackets {value} {key}'
-        elif keyword == 'chain':    return f'chain {" ".join(key)}'
-        elif keyword == 'arity':    return f'arity {key} {shape_str(self.arity_shape[key]) if key in self.arity_shape else value}'
-        elif keyword == 'flat':     return f'flat {key}'
-        elif keyword == 'nested':   return f'nested {key}'
-        elif keyword == 'sym':      return f'sym {key}'
+                return f'notation {key} {value[0]} {value[1]}'
+        elif keyword == 'postfix':  return f'notation {key} {value}'
+        elif keyword == 'brackets': return f'notation {value}_{shown}'
+        elif keyword == 'chain':    return f'chain {" ".join(out_symbol(k, self) for k in key)}'
+        elif keyword == 'arity':                                             # (todo 73: as a `notation`, `notation f__`, `notation g(_,_)`)
+            power = f' {self.binder_power[key]}' if key in self.binder_power else ''      # (of its last argument, a binder's body)
+            if key in self.arity_shape:
+                shape = self.arity_shape[key]
+                return f'notation {shape_notation(shown, shape)}{power}'
+            return f'notation {shown}{"_" * value}{power}' if isinstance(value, int) and value > 0 else f'arity {shown} {value}'
+        elif keyword == 'mixfix':
+            # `notation _:_→_ 25 25`: as it was written (the user's `→`, not the canonical `to`), with a power for each hole at an end
+            assert isinstance(value, tuple) and len(value) == 4, f'BUG!  Unexpected value for `mixfix`, got {value}'
+            _, lbp, rbp, written = value
+            return ' '.join(['notation', written] + [str(p) for p in (lbp, rbp) if p is not None])
+        elif keyword == 'flat':     return f'flat {shown}'
+        elif keyword == 'nested':   return f'nested {shown}'
+        elif keyword == 'sym':      return f'sym {shown}'
         elif keyword == 'binder':
-            power = self.get_binder_power(key)
-            return f'binder {key}' if power is None else f'binder {key} {power}'    # (as `binder forall 17`: read back it declares the same)
-        elif keyword == 'sort':     return f'sort {key}'
+            return f'binder {shown}'           # (its power is a part of its notation, `notation forall__ 17`)
+        elif keyword == 'sort':     return f'sort {shown}'
         elif keyword == 'prop':
             assert isinstance(value, list), f'BUG!  Unexpected value for `prop`, got {value}'
             # A bool declaration written for a left bracket is stored on the combined internal
             # bracket operator (`[$$$]`), just like its calculator binding. Print the source
             # spelling so listings and `save` output can be read back.
-            shown_key = key.split('$$$', 1)[0] if '$$$' in key else key
-            return f'prop {shown_key} {" ".join(map(str, value))}'.rstrip()
+            return f'prop {declared_name(key, self)} {" ".join(map(str, value))}'.rstrip()
         elif self.is_sort_name(keyword):
             assert isinstance(value, list), f'BUG! Unexpected signature for sort `{keyword}`, got {value}'
-            shown_key = key.split('$$$', 1)[0] if '$$$' in key else key
-            return f'{keyword} {shown_key} {" ".join(map(str, value))}'.rstrip()
-        elif keyword == 'var':      return f'var {key}'
+            return f'{keyword} {declared_name(key, self)} {" ".join(map(str, value))}'.rstrip()
+        elif keyword == 'var':      return f'var {shown}'
         elif keyword == 'const':
             if key == ' ':
                 return 'const " "'
             else:
-                return f'const {key}'
+                return f'const {shown}'
         elif keyword == 'alias':    return f'alias {key} {value}'
         else: 
             assert False, f'BUG: unknown keyword, got {keyword}'
@@ -2030,13 +2229,20 @@ class KnowledgeBase:
         return f', {shown}:{line}'
 
     def dict_or_set_str(self, keyword: str, key: Optional[str]=None,
-                        ambiguous: Optional[set[str]]=None, source: Optional[str]=None) -> str:
+                        ambiguous: Optional[set[str]]=None, source: Optional[str]=None, plain: bool=False) -> str:
+        # plain: for `arity` alone, only the plain function symbols (`notation f__`), not the tuple shapes `notation g(_,_)`
         some_dict_or_set: dict[str, str|int|tuple[int,int]|list[int]|list[str]]|set[str] = getattr(self, keyword)
+        base = self.function_base(key) if key is not None else None
         def select(k: str) -> bool:
+            if plain and k in self.arity_shape:
+                return False
             if key is None:
                 return True
-            else:
-                return key == k
+            if keyword == 'mixfix':
+                # a mixfix shape is found by itself and by each of its fixed tokens (`syntax :`, `syntax →`)
+                parts, _, _, written = self.mixfix[k]
+                return key in (k, written) or (key in parts + (mixfix_parts(written) or []) and key != '_')
+            return key == k or (isinstance(k, str) and out_symbol(k, self) == key) or k == base      # (`syntax +` finds `_+_`, `f__` the `arity f 2`)
         if isinstance(some_dict_or_set, dict):
             lines = [(self._entry_str(keyword, k, some_dict_or_set[k]), k)
                      for k in some_dict_or_set if select(k)
@@ -2058,13 +2264,13 @@ class KnowledgeBase:
             ambiguous = self._ambiguous_origin_basenames()
         lines = [f'{line:<{run_state.comment_indent}}; level {self.level}{self._property_origin_str(keyword, entry_key, ambiguous)}'
                  for line, entry_key in lines]
-        lines.sort()
+        lines = sorted(set(lines))      # (one line for the shapes of a token, `const -` for `_-_` and `-_`)
         return '\n'.join(lines)
 
-    def dict_or_set_str_all_levels(self, keyword: str, source: Optional[str]=None) -> str:
+    def dict_or_set_str_all_levels(self, keyword: str, source: Optional[str]=None, plain: bool=False) -> str:
         levels = list(reversed(list(self.levels())))
         ambiguous = self._ambiguous_origin_basenames()
-        return '\n'.join(node.dict_or_set_str(keyword, ambiguous=ambiguous, source=source) for node in levels)
+        return '\n'.join(node.dict_or_set_str(keyword, ambiguous=ambiguous, source=source, plain=plain) for node in levels)
 
     def sort_names_str_all_levels(self, source: Optional[str] = None) -> str:
         ambiguous = self._ambiguous_origin_basenames()
@@ -2090,7 +2296,7 @@ class KnowledgeBase:
         lines: list[str] = []
         for node in reversed(list(self.levels())):
             signatures = node.sort_sigs.get(sort, {})
-            for symbol in sorted(signatures):
+            for symbol in sorted(signatures, key=lambda symbol: (out_symbol(symbol, node), symbol)):     # (by name: `: ` among the others)
                 origin = node.property_origins.get(sort, {}).get(node._property_key(symbol))
                 if source is not None and (origin is None or origin[0] != source):
                     continue
@@ -2118,7 +2324,7 @@ class KnowledgeBase:
         sections = []
         for node in reversed(list(self.levels())):
             all_syntax = [node.dict_or_set_str(keyword, key, ambiguous, source) for keyword in
-                          ('prefix', 'infix', 'postfix', 'arity', 'chain', 'binder', 'brackets',
+                          ('prefix', 'infix', 'postfix', 'arity', 'mixfix', 'chain', 'binder', 'brackets',
                            'nested', 'flat', 'sym', 'alias', 'var', 'const', 'prop')]
             if key is None:
                 sort_lines = []
@@ -2129,8 +2335,8 @@ class KnowledgeBase:
                 all_syntax.append('\n'.join(sort_lines))
             for sort, signatures in sorted(node.sort_sigs.items()):
                 lines = []
-                for symbol, positions in sorted(signatures.items()):
-                    if key is not None and key != symbol:
+                for symbol, positions in sorted(signatures.items(), key=lambda item: (out_symbol(item[0], node), item[0])):
+                    if key is not None and key != symbol and out_symbol(symbol, node) != key:
                         continue
                     origin = node.property_origins.get(sort, {}).get(node._property_key(symbol))
                     if source is not None and (origin is None or origin[0] != source):
@@ -2149,35 +2355,68 @@ class KnowledgeBase:
         files = self.parent.loaded_files() if self.parent is not None else []
         return files + [lib for lib in self.libs if lib not in files]
 
-    def resolve_loaded_file(self, selector: str) -> str:
-        normalized = os.path.normpath(selector)
-        has_directory = os.path.dirname(normalized) not in ('', '.')
-        matches = []
-        for filename in self.loaded_files():
-            candidate = os.path.normpath(filename)
-            basename = os.path.basename(candidate)
-            stem = basename[:-5] if basename.endswith('.kurt') else basename
-            if candidate == normalized \
-                    or (has_directory and candidate.endswith(os.sep + normalized)) \
-                    or (not has_directory and selector in (basename, stem)):
-                if filename not in matches:
-                    matches.append(filename)
-        if len(matches) == 1:
-            return matches[0]
-        if len(matches) > 1:
-            choices = ', '.join(matches)
-            raise KurtException(f'EvalError: `{selector}` names more than one loaded file: {choices} -- use a path')
-        available = ', '.join(os.path.basename(f) for f in self.loaded_files()) or 'none'
-        raise KurtException(f'EvalError: `{selector}` is not a loaded file; loaded files: {available}')
+    # The fixity tables are keyed by the shape (`_+_`, `-_`, `_!`). A question about a shape asks for that symbol; a
+    # question about a token (`+`, `-`) asks whether the token has a shape of that kind (the parser, a declaration).
+    def _has_fixity(self, attr: str, s: str) -> bool:
+        return any(s in getattr(node, attr) for node in self.levels())
+
+    def is_shape(self, s: str) -> bool:
+        # a declared shape of an operator (infix, prefix, postfix or mixfix), not a token
+        return (any(s in node.infix or s in node.prefix or s in node.postfix or s in node.mixfix for node in self.levels())
+                and s not in UNSHAPED_INFIXES) or self.function_base(s) is not None
 
     def is_infix(self, s: str) -> bool:
-        return s in self.infix   or (self.parent is not None and self.parent.is_infix(s))
+        return self._has_fixity('infix', s) or (not self.is_shape(s) and self._has_fixity('infix', infix_shape(s)))
 
     def is_prefix(self, s: str) -> bool:
-        return s in self.prefix  or (self.parent is not None and self.parent.is_prefix(s))
+        return self._has_fixity('prefix', s) or (not self.is_shape(s) and self._has_fixity('prefix', prefix_shape(s)))
 
     def is_postfix(self, s: str) -> bool:
-        return s in self.postfix or (self.parent is not None and self.parent.is_postfix(s))
+        return self._has_fixity('postfix', s) or (not self.is_shape(s) and self._has_fixity('postfix', postfix_shape(s)))
+
+    def symbols_named(self, name: str) -> frozenset[str]:
+        # the symbols a query names (`theory -`, `info f`, todo 73, step 4): the name itself, the shapes of the token (`-` ->
+        # `_-_`, `-_`), the shape of a function symbol (`f` -> `f_`), the mixfix shapes it is a part of (`:` -> `_:_→_`)
+        names = {name, *self.operator_shapes(name)}
+        function = self.function_shape(name)
+        if function is not None:
+            names.add(function)
+        for node in self.levels():
+            for shape, (parts, _, _, written) in node.mixfix.items():
+                if name in (shape, written) or (name in parts and name != '_'):
+                    names.add(shape)
+        return frozenset(names)
+
+    def operator_shapes(self, token: str) -> list[str]:
+        # the shapes of the token `token` (`-` -> `_-_`, `-_`), in the order infix, prefix, postfix
+        if self.is_shape(token):
+            return []
+        return [shape for attr, shape in (('infix', infix_shape(token)), ('prefix', prefix_shape(token)), ('postfix', postfix_shape(token)))
+                if self._has_fixity(attr, shape)]
+
+    def symbol_of(self, name: str, nargs: Optional[int] = None) -> str:
+        # the symbol a declaration names by `name`: a shape as it is, a token of one operator its shape (`flat +` -> `_+_`),
+        # of two (`-`) the one with `nargs` arguments; anything else as it is
+        function = self.function_shape(name)
+        if function is not None:
+            return function
+        shapes = self.operator_shapes(name)
+        if not shapes or name in UNSHAPED_INFIXES:
+            return name
+        if len(shapes) == 1 or nargs is None:
+            return shapes[0]
+        for shape in shapes:
+            kind = shape_kind_token(shape)[0]
+            if (kind == 'infix') == (nargs == 2):
+                return shape
+        return shapes[0]
+
+    def symbols_of(self, name: str) -> list[str]:
+        # the symbols a declaration that doesn't say how many arguments names by `name`: each shape of a token of two
+        # (`const proves` for `proves_` and `_proves_`), else the one of `symbol_of`
+        if self.function_shape(name) is None and name not in UNSHAPED_INFIXES and len(shapes := self.operator_shapes(name)) > 1:
+            return list(shapes)
+        return [self.symbol_of(name)]
 
     def is_binder(self, s: str) -> bool:
         memory = self._symbol_memory
@@ -2262,8 +2501,10 @@ class KnowledgeBase:
             return s in self.const   or (self.parent is not None and self.parent.is_const(s))
 
     def is_chainable(self, s: str) -> bool:
+        # (a shape, `_<_`, or the token at the start of a continuation line, `<`)
+        shape = infix_shape(s)
         for c in self.all_chains():
-            if s in c:
+            if s in c or shape in c:
                 return True
         return False
 
@@ -2282,9 +2523,10 @@ class KnowledgeBase:
             max_op: Optional[Token] = None
             for op in chain_so_far:
                 assert isinstance(op.value, str)
-                if op.value in c:
-                    if c.index(op.value) >= max_index:     # e.g. `a = b < c = d` gives `a < d`
-                        max_index = c.index(op.value)
+                value = op.value if op.value in c else infix_shape(op.value)      # (a token of a continuation line)
+                if value in c:
+                    if c.index(value) >= max_index:     # e.g. `a = b < c = d` gives `a < d`
+                        max_index = c.index(value)
                         max_op = op
                 else:
                     max_index = -1
@@ -2303,7 +2545,7 @@ class KnowledgeBase:
                 if op in other_c:
                     idx = other_c.index(op)     # might raise ValueError
                     if idx <= current:
-                        raise KurtException(f'EvalError: chain `{" ".join(c)}` is in conflict with `{" ".join(other_c)}`, creates a cycle')
+                        raise KurtException(f'EvalError: chain `{" ".join(map(op_token_of, c))}` is in conflict with `{" ".join(map(op_token_of, other_c))}`, creates a cycle')
                     current = idx
 
     def is_frozen(self, s: str) -> bool:
@@ -2493,7 +2735,7 @@ class KnowledgeBase:
         return self.is_lbracket(left) and self.is_rbracket(right)
 
     def is_declared(self, s: str) -> bool:
-        # declared in some way before its first use, e.g. by `prop A`, `arity f 1`, `infix + 60 60`
+        # declared in some way before its first use, e.g. by `prop A`, `arity f 1`, `notation _+_ 60 60`
         return (self.is_var(s) or self.is_const(s) or any(self.sort_sig(sort, s) for sort in self.all_sort_names()) or self.is_arity_set(s)
                 or self.is_operator(s) or self.is_binder(s) or self.is_alias(s))
 
@@ -2508,7 +2750,7 @@ class KnowledgeBase:
         return None
 
     def is_imported_operator(self, s: str) -> bool:
-        # an operator that a loaded file declared (`∘` of `group.kurt`), not this one: used on its own, as `(∘)` at the operator
+        # an operator that a loaded file declared (`∘` of `group.kurt`), not this one: used on its own, as `_∘_` at the operator
         # parameter of `group`, it is no new constant (a constant is no operator parameter: a second such line failed)
         here = run_state.current_line[0]
         if here is None:
@@ -2549,28 +2791,61 @@ class KnowledgeBase:
                 return table[s]
         return None
 
-    def get_infix(self, s: str) -> Optional[tuple[int, int]]:   return self.lookup('infix', s)
-    def get_prefix(self, s: str) -> Optional[int]:              return self.lookup('prefix', s)
-    def get_postfix(self, s: str) -> Optional[int]:             return self.lookup('postfix', s)
+    def get_infix(self, s: str) -> Optional[tuple[int, int]]:
+        return self.lookup('infix', s) if self._has_fixity('infix', s) or self.is_shape(s) else self.lookup('infix', infix_shape(s))
+    def get_prefix(self, s: str) -> Optional[int]:
+        return self.lookup('prefix', s) if self._has_fixity('prefix', s) or self.is_shape(s) else self.lookup('prefix', prefix_shape(s))
+    def get_postfix(self, s: str) -> Optional[int]:
+        return self.lookup('postfix', s) if self._has_fixity('postfix', s) or self.is_shape(s) else self.lookup('postfix', postfix_shape(s))
     def get_lbracket(self, s: str) -> Optional[str]:            return self.lookup('brackets', s)
+    def get_mixfix(self, s: str) -> Optional[tuple[list[str], Optional[int], Optional[int], str]]: return self.lookup('mixfix', s)
 
     def is_known(self, s: str) -> bool:
-        # whether `s` is declared or used somewhere on this level or above
-        return any(s in node.declared_symbols() or s in node.used or s in node.brackets.values() for node in self.levels())
+        # whether `s` is declared or used somewhere on this level or above (a token also by its shapes, `union` by `_union_`)
+        names = {s, *self.operator_shapes(s)}
+        function = self.function_shape(s)
+        if function is not None:
+            names.add(function)
+        return any(not names.isdisjoint(node.declared_symbols()) or not names.isdisjoint(node.used) or s in node.brackets.values()
+                   for node in self.levels())
+
+    def _arity_raw(self, fun: str) -> Optional[int]:
+        for node in self.levels():
+            if fun in node.arity:
+                return node.arity[fun]
+        return None
+
+    def function_base(self, s: str) -> Optional[str]:
+        # the function symbol whose shape `s` is: `g__` -> `g` for `arity g 2` (a binder, `sum`, has no shape); else None
+        if not s.endswith('_') or s.startswith('_') or s.startswith(('$', '%')):
+            return None
+        base = s.rstrip('_')
+        if not base:
+            return None
+        arity = self._arity_raw(base)
+        if arity is None or arity != len(s) - len(base) or self.is_binder(base):
+            return None
+        return base
+
+    def function_shape(self, token: str) -> Optional[str]:
+        # the shape of the function symbol `token`, `f_` for `arity f 1`, `g__` for `arity g 2`; None for anything else
+        arity = self._arity_raw(token)
+        if not arity or self.is_binder(token):
+            return None
+        return token + '_' * arity
 
     def get_arity(self, fun: str) -> int:
-        if fun in self.arity:
-            return self.arity[fun]
-        elif self.parent is not None:
-            return self.parent.get_arity(fun)
-        else:
-            return 0
+        arity = self._arity_raw(fun)
+        if arity is None:
+            base = self.function_base(fun)
+            arity = self._arity_raw(base) if base is not None else None
+        return arity or 0
 
     def is_arity_set(self, fun: str) -> bool:
         # unlike `get_arity(fun) > 0`, this also correctly reports symbols explicitly
         # declared with arity 0, and is what "already declared" guards must use --
         # `fun in self.arity` alone only checks the *current* level, not ancestors
-        return fun in self.arity or (self.parent is not None and self.parent.is_arity_set(fun))
+        return self._arity_raw(fun) is not None or self.function_base(fun) is not None
 
     def get_alias(self, s: str) -> Optional[str]:
         if s in self.alias:
@@ -2613,13 +2888,33 @@ class KnowledgeBase:
         return found
 
     def get_arity_shape(self, fun: str) -> Optional[Shape]:
-        if fun in self.arity_shape:
-            return self.arity_shape[fun]
-        return self.parent.get_arity_shape(fun) if self.parent is not None else None
+        for node in self.levels():
+            if fun in node.arity_shape:
+                return node.arity_shape[fun]
+        base = self.function_base(fun)
+        return self.get_arity_shape(base) if base is not None else None
 
-    def add_arity(self, fun: str, a: int, shape: Optional[Shape] = None) -> None:
+    def object_sort(self, symbol: str) -> Optional[str]:
+        # the sort a declaration without places gave `symbol` while it was no operator (`set f`):
+        # it declared an object of that sort -- an `arity`, `prefix`, ... afterwards would make that
+        # object a function symbol (todo: `set f` then `arity f 1`, 2026-11-27)
+        if self.is_operator(symbol) or self.is_arity_set(symbol):
+            return None
+        return next((sort for sort in sorted(self.all_sort_names())
+                     if sort != 'prop' and self.sort_sig(sort, symbol) == [0]), None)
+
+    def refuse_operator_after_object(self, symbol: str, kind: str) -> None:
+        sort = self.object_sort(symbol)
+        if sort is not None:
+            what = 'a function symbol' if kind == 'arity' else f'an {kind} operator' if kind == 'infix' else f'a {kind} operator'
+            first = f'`arity {symbol} N`' if kind == 'arity' else f'`{kind} {symbol} ...`'
+            raise KurtException(f'EvalError: `{sort} {symbol}` declared `{symbol}` an object of sort `{sort}`, so it can not also be {what} -- '
+                                f'for {what} whose values are of sort `{sort}`, declare {first} first, then `{sort} {symbol} 0`')
+
+    def add_arity(self, fun: str, a: int, shape: Optional[Shape] = None, power: Optional[int] = None) -> None:
         if self.is_used(fun):
             raise KurtException(f'EvalError: symbol `{fun}` has been already used in a formula, declaring it now would change what that formula means')
+        self.refuse_operator_after_object(fun, 'arity')
         if self.is_prefix(fun):
             raise KurtException('EvalError: arity of prefix operators is one and can not be set')
         if self.is_postfix(fun):
@@ -2632,8 +2927,12 @@ class KnowledgeBase:
             raise KurtException(f'EvalError: arity of symbol `{fun}` has been already set to {self.get_arity(fun)}')
         self.check_bool_sig_max(fun, a)
         self.arity[fun] = a
+        if a > 0:
+            self.move_to_shape(fun, fun + '_' * a)
         if shape is not None and any(x is not None for x in shape):
             self.arity_shape[fun] = shape
+        if power is not None:
+            self.binder_power[fun] = power     # (`notation sum_(_,_)_ 65`: the power of its last argument, a binder's body)
         self.record_property_origin('arity', fun)
         self.declare_origin(fun)
 
@@ -2651,59 +2950,96 @@ class KnowledgeBase:
         for sort in self.all_sort_names():
             signature = self.sort_sig(sort, op)
             if signature and max(signature) > nargs:
-                raise KurtException(f'EvalError: existing `{sort}` signature of `{op}` has more than {nargs} arg(s)')
+                raise KurtException(f'EvalError: existing `{sort}` signature of `{out_symbol(op, self)}` has more than {nargs} arg(s)')
+
+    def move_to_shape(self, token: str, shape: str) -> None:
+        # a token declared before its fixity (`var ⋆`, then `notation _⋆_ 70 70`): the declaration is one of the shape now --
+        # also of a second shape of the token (`prefix proves`, then `infix proves`: the first one took it already)
+        siblings = [other for other in self.operator_shapes(token) if other != shape]
+        def source(table: Any) -> Optional[str]:
+            return token if token in table else next((other for other in siblings if other in table), None)
+        for table in (self.var, self.const):
+            found = source(table)
+            if found is not None:
+                table.discard(token)
+                table.add(shape)
+                symbols_changed()
+        found = source(self.prop)
+        if found is not None:
+            self.prop[shape] = list(self.prop.pop(token) if found == token else self.prop[found])
+        # (and how it is written, `lean fst ...`, `tex abs ...`, before `arity fst 1`: also a profile, `lean complex - ...`)
+        for key in [k for k in self.lean if k == token or k.startswith(token + LEAN_PROFILE)]:
+            self.lean[shape + key[len(token):]] = self.lean.pop(key)
+        if token in self.tex:
+            self.tex[shape] = self.tex.pop(token)
+        for signatures in self.sort_sigs.values():
+            found = source(signatures)
+            if found is not None:
+                signatures[shape] = list(signatures.pop(token) if found == token else signatures[found])
+        for origins in self.property_origins.values():      # (where each was declared: `const fst ; set.kurt:237`)
+            found = source(origins)
+            if found is not None:
+                origins[shape] = origins.pop(token) if found == token else origins[found]
 
     def add_prefix(self, op: str, rbp: int) -> None:
         if self.is_used(op):
-            raise KurtException(f'EvalError: symbol `{op}` has been already used in a formula, declaring it now would change what that formula means')
+            raise KurtException(f'EvalError: symbol `{out_symbol(op, self)}` has been already used in a formula, declaring it now would change what that formula means')
+        self.refuse_operator_after_object(op, 'prefix')
         if self.is_arity_set(op):
-            raise KurtException(f'EvalError: symbol `{op}` already has explicit arity {self.get_arity(op)} and can not also be prefix')
+            raise KurtException(f'EvalError: symbol `{out_symbol(op, self)}` already has explicit arity {self.get_arity(op)} and can not also be prefix')
         if self.is_operator(op) and not self.is_infix(op):    # infix and prefix at the same time is allowed
-            raise KurtException(f'EvalError: symbol `{op}` already exists as {self._find_symbol(op)}')
-        if self.is_binder(op):
-            raise KurtException(f'EvalError: binding operator `{op}` can not also be prefix')
-        if self.is_flat(op):
-            # A prefix and infix occurrence have the same AST head. Flattening would erase a
-            # unary prefix around an infix expression: `f (a f b)` became `a f b`.
-            raise KurtException(f'EvalError: flat infix operator `{op}` can not also be prefix')
+            raise KurtException(f'EvalError: symbol `{out_symbol(op, self)}` already exists as {self._find_symbol(op)}')
+        if self.is_binder(op) or self.is_binder(infix_shape(op)):
+            raise KurtException(f'EvalError: binding operator `{out_symbol(op, self)}` can not also be prefix')
         self.check_bool_sig_max(op, 1)
-        self.prefix[op] = rbp
-        self.record_property_origin('prefix', op)
-        self.declare_origin(op)
-        self.nud[op] = lambda ts, kb, op_token: [op_token, parse_expression(ts, kb, rbp)]
+        shape = prefix_shape(op)
+        self.prefix[shape] = rbp
+        self.record_property_origin('prefix', shape)
+        self.declare_origin(shape)                            # (a file owns the shape, not the token: `-_` and `_-_` may come from two)
+        self.move_to_shape(op, shape)
+        symbols_changed()                                     # (the parser reads it by `shape_forest`)
+        self.check_shape_forest()
 
     def add_infix(self, op: str, lbp: int, rbp: int) -> None:
         if self.is_used(op):
-            raise KurtException(f'EvalError: symbol `{op}` has been already used in a formula, declaring it now would change what that formula means')
+            raise KurtException(f'EvalError: symbol `{out_symbol(op, self)}` has been already used in a formula, declaring it now would change what that formula means')
+        self.refuse_operator_after_object(op, 'infix')
         if self.is_arity_set(op):
-            raise KurtException(f'EvalError: symbol `{op}` already has explicit arity {self.get_arity(op)} and can not also be infix')
+            raise KurtException(f'EvalError: symbol `{out_symbol(op, self)}` already has explicit arity {self.get_arity(op)} and can not also be infix')
         if self.is_operator(op) and not self.is_prefix(op):   # infix and prefix at the same time is allowed
-            raise KurtException(f'EvalError: symbol `{op}` already exists as {self._find_symbol(op)}')
+            raise KurtException(f'EvalError: symbol `{out_symbol(op, self)}` already exists as {self._find_symbol(op)}')
         self.check_bool_sig_max(op, 2)
-        self.infix[op] = (lbp, rbp)                           # to nicely list all operators
-        self.record_property_origin('infix', op)
-        self.declare_origin(op)
+        shape = infix_shape(op)
+        self.infix[shape] = (lbp, rbp)                        # to nicely list all operators
+        self.record_property_origin('infix', shape)
+        self.declare_origin(shape)
+        if shape != op:
+            self.move_to_shape(op, shape)
         if op == SPACE_SYMBOL:      # (the body of a binder with its own power is read with it, `binder_body_power`)
             self.led[op] = space_led
-        else:
+        elif shape == op:           # (`,`: no shape, read by its own entry)
             self.led[op] = lambda ts, kb, left, op_token: chain_relations(kb, left, op_token, parse_expression(ts, kb, rbp))
-        self.lbp[op] = lbp                                    # for lbp lookup during parsing
+        if shape == op:
+            self.lbp[op] = lbp
+        symbols_changed()                                     # (the others the parser reads by `shape_forest`)
+        self.check_shape_forest()
 
     def add_postfix(self, op: str, lbp: int) -> None:
         if self.is_used(op):
-            raise KurtException(f'EvalError: symbol `{op}` has been already used in a formula, declaring it now would change what that formula means')
+            raise KurtException(f'EvalError: symbol `{out_symbol(op, self)}` has been already used in a formula, declaring it now would change what that formula means')
+        self.refuse_operator_after_object(op, 'postfix')
         if self.is_arity_set(op):
-            raise KurtException(f'EvalError: symbol `{op}` already has explicit arity {self.get_arity(op)} and can not also be postfix')
+            raise KurtException(f'EvalError: symbol `{out_symbol(op, self)}` already has explicit arity {self.get_arity(op)} and can not also be postfix')
         if self.is_operator(op):
-            raise KurtException(f'EvalError: symbol `{op}` already exists as {self._find_symbol(op)}')
+            raise KurtException(f'EvalError: symbol `{out_symbol(op, self)}` already exists as {self._find_symbol(op)}')
         self.check_bool_sig_max(op, 1)
-        self.postfix[op] = lbp                                # to nicely list all operators
-        self.record_property_origin('postfix', op)
-        self.declare_origin(op)
-        def led(_ts: PeekableGenerator, _kb: KnowledgeBase, left: Expr, op_token: Token) -> Expr:
-            return [op_token, left]
-        self.led[op] = led
-        self.lbp[op] = lbp                                    # for lbp lookup during parsing
+        shape = postfix_shape(op)
+        self.postfix[shape] = lbp                             # to nicely list all operators
+        self.record_property_origin('postfix', shape)
+        self.declare_origin(shape)
+        self.move_to_shape(op, shape)
+        symbols_changed()                                     # (the parser reads it by `shape_forest`)
+        self.check_shape_forest()
 
     def get_declared_in(self, s: str) -> Optional[str]:
         return next((node.declared_in[s] for node in self.levels() if s in node.declared_in), None)
@@ -2735,18 +3071,18 @@ class KnowledgeBase:
             raise KurtException(f'EvalError: all operators of a chain must be different, found duplicates in `{c}`')
         for op in c:
             if not self.is_infix(op):
-                raise KurtException(f'EvalError: all operators of a chain must be infix, operator `{op}` is not')
+                raise KurtException(f'EvalError: all operators of a chain must be infix, operator `{out_symbol(op, self)}` is not')
             if self.is_var(op):
-                raise KurtException(f'EvalError: variable operator `{op}` can not be in a chain with fixed transitivity rules')
+                raise KurtException(f'EvalError: variable operator `{out_symbol(op, self)}` can not be in a chain with fixed transitivity rules')
             if self.is_binder(op):
-                raise KurtException(f'EvalError: binding operator `{op}` can not be in a chain')
+                raise KurtException(f'EvalError: binding operator `{out_symbol(op, self)}` can not be in a chain')
         self.check_with_other_chains(c)
         if len(c) < 1:
             raise KurtException('EvalError: chain of operators must have at least one element')
         for op in c:
             signature = self.bool_sig(op)
             if signature and 0 not in signature:
-                raise KurtException(f'EvalError: operator `{op}` in a chain must have a statement as its result (`prop {op} 0`)')
+                raise KurtException(f'EvalError: operator `{out_symbol(op, self)}` in a chain must have a statement as its result (`prop {op} 0`)')
             if not self.is_const(op):
                 self.add_const(op)
             if not signature:
@@ -2759,12 +3095,14 @@ class KnowledgeBase:
             return self.binder_power[fun]
         return self.parent.get_binder_power(fun) if self.parent is not None else None
 
-    def add_binder(self, fun: str, power: int) -> None:
-        if power < 1 and not self.is_infix(fun):
-            raise KurtException(f'EvalError: the binding power of the body of `{fun}` is a positive number (`{space_rbp}` is the power of an application, `f x`: a tight argument), not {power}')
-        if self.is_infix(fun) and power > 0:
-            raise KurtException(f'EvalError: `{fun}` is an infix binder: its body is the right operand, `infix {fun} ...` gives its power')
-        if power > 0:
+    def add_binder(self, fun: str, power: Optional[int] = None) -> None:
+        # `binder sum`: the function symbol `sum` binds the variable of its first argument; its body, the last argument, is read
+        # with the power of its notation (`notation sum_(_,_)_ 65`), without one as a tight argument, as `f x` (todo 73, step 4);
+        # `power` (for code that builds a knowledge base, the tests) is that power of the notation
+        shape = self.function_shape(fun)
+        if shape is not None:
+            self.move_to_shape(shape, fun)          # (a binder has no shape: what `arity` moved, back -- before the checks below)
+        if power is not None and power != space_rbp and not self.is_infix(fun):
             self.binder_power[fun] = power
         if self.is_flat(fun) or self.is_sym(fun) or self.is_chainable(fun):
             # Flattening/sorting a binder changes which token is bound and what its scope is;
@@ -2776,7 +3114,7 @@ class KnowledgeBase:
             raise KurtException(f'EvalError: variable operator `{fun}` can not define a fixed binding scope')
         if self.is_used(fun):
             raise KurtException(f'EvalError: symbol `{fun}` has been already used in a formula')
-        if 1 in self.bool_sig(fun):
+        if 1 in self.bool_sig(fun) or 1 in self.bool_sig(self.function_shape(fun) or fun):
             raise KurtException(f'EvalError: first position of binding operator `{fun}` can not be a statement place')
         if self.is_infix(fun) and not self.is_prefix(fun):
             # an infix binder, e.g. set.kurt's `|` in `{ $z ∈ $A | P $z }`: its left operand is
@@ -2818,27 +3156,26 @@ class KnowledgeBase:
 
     def add_nested(self, op: str) -> None:
         if not self.is_binder(op) or self.is_infix(op):
-            raise KurtException(f'EvalError: `{op}` is not a binding operator with a prefix form: only `binder` operators can be `nested`')
+            raise KurtException(f'EvalError: `{out_symbol(op, self)}` is not a binding operator with a prefix form: only `binder` operators can be `nested`')
         if self.get_arity(op) != 2:
-            raise KurtException(f'EvalError: `{op}` has {self.get_arity(op)} arguments: only a binder of two (the variable and its body) can be `nested`')
+            raise KurtException(f'EvalError: `{out_symbol(op, self)}` has {self.get_arity(op)} arguments: only a binder of two (the variable and its body) can be `nested`')
         self.nested.add(op)
         self.record_property_origin('nested', op)
         self.declare_origin(op)
         symbols_changed()
 
     def add_flat(self, op: str) -> None:
+        op = self.symbol_of(op, 2)          # (a token, `flat +`, names its infix shape, `_+_`)
         if not self.is_infix(op):
-            raise KurtException(f'EvalError: operator `{op}` must be infix operator to declare flatness')
-        if self.is_prefix(op):
-            raise KurtException(f'EvalError: prefix/infix operator `{op}` can not be `flat` -- flattening would confuse its unary and binary forms')
+            raise KurtException(f'EvalError: operator `{out_symbol(op, self)}` must be infix operator to declare flatness')
         if self.is_binder(op):
-            raise KurtException(f'EvalError: binding operator `{op}` can not be `flat`')
+            raise KurtException(f'EvalError: binding operator `{out_symbol(op, self)}` can not be `flat`')
         if self.is_var(op):
-            raise KurtException(f'EvalError: variable operator `{op}` can not be declared `flat`; flatness belongs to the concrete operator it matches')
+            raise KurtException(f'EvalError: variable operator `{out_symbol(op, self)}` can not be declared `flat`; flatness belongs to the concrete operator it matches')
         if self.is_used(op):
-            raise KurtException(f'EvalError: operator `{op}` has been already used in a formula, declaring it "flat" now would change what that formula means')
+            raise KurtException(f'EvalError: operator `{out_symbol(op, self)}` has been already used in a formula, declaring it "flat" now would change what that formula means')
         if self.is_flat(op):
-            raise KurtException(f'EvalError: operator `{op}` is already declared "flat"')
+            raise KurtException(f'EvalError: operator `{out_symbol(op, self)}` is already declared "flat"')
         self.check_bool_sig_sym_flat(op)
         if not self.is_const(op):
             self.add_const(op)
@@ -2848,16 +3185,17 @@ class KnowledgeBase:
         symbols_changed()
 
     def add_sym(self, op) -> None:
+        op = self.symbol_of(op, 2)          # (a token, `flat +`, names its infix shape, `_+_`)
         if not self.is_infix(op):
-            raise KurtException(f'EvalError: operator `{op}` must be infix operator to declare symmetry')
+            raise KurtException(f'EvalError: operator `{out_symbol(op, self)}` must be infix operator to declare symmetry')
         if self.is_binder(op):
-            raise KurtException(f'EvalError: binding operator `{op}` can not be `sym` -- swapping its arguments changes the bound variable and scope')
+            raise KurtException(f'EvalError: binding operator `{out_symbol(op, self)}` can not be `sym` -- swapping its arguments changes the bound variable and scope')
         if self.is_var(op):
-            raise KurtException(f'EvalError: variable operator `{op}` can not be declared `sym`; symmetry belongs to the concrete operator it matches')
+            raise KurtException(f'EvalError: variable operator `{out_symbol(op, self)}` can not be declared `sym`; symmetry belongs to the concrete operator it matches')
         if self.is_used(op):
-            raise KurtException(f'EvalError: operator `{op}` has been already used in a formula, declaring it "sym" now would change what that formula means')
+            raise KurtException(f'EvalError: operator `{out_symbol(op, self)}` has been already used in a formula, declaring it "sym" now would change what that formula means')
         if self.is_sym(op):
-            raise KurtException(f'EvalError: operator `{op}` is already declared "sym"')
+            raise KurtException(f'EvalError: operator `{out_symbol(op, self)}` is already declared "sym"')
         self.check_bool_sig_sym_flat(op)
         if not self.is_const(op):
             self.add_const(op)
@@ -2871,10 +3209,9 @@ class KnowledgeBase:
         # parsing (the right binding power is baked directly into the `led` closure it
         # creates) -- `binder_nud` needs it back for a condition's right-hand side, searching
         # the parent levels the same way `get_led`/`get_lbp` do
-        if op in self.infix:
-            return self.infix[op][1]
-        assert self.parent is not None, f'BUG: get_infix_rbp called for non-infix operator `{op}`'
-        return self.parent.get_infix_rbp(op)
+        powers = self.get_infix(op)
+        assert powers is not None, f'BUG: get_infix_rbp called for non-infix operator `{op}`'
+        return powers[1]
 
     def add_brackets(self, lbracket, rbracket) -> None:
         if self.is_used(lbracket):
@@ -2903,12 +3240,15 @@ class KnowledgeBase:
                 token.value = f'{lbracket}$$${rbracket}'
                 return [token]
             if lbracket == '(' and isinstance(ts.peek.value, str) and kb.is_operator(ts.peek.value):
-                # an operator alone in round brackets is the operator itself, as a term: `(+)`,
-                # e.g. `group(ℝ, (+), 0, (-))` -- while `(- x)` is still `- x`
+                # an operator alone in round brackets, `(+)`, was the older form of `_+_` (`shaped_operators`): an error
+                # since 2026-12-04 that says the form with holes -- while `(- x)` is still `- x`
                 op_token = next(ts)
                 if ts.peek.value == rbracket:
-                    next(ts)
-                    return op_token
+                    name = str(op_token.value)
+                    holes = [h for yes, h in ((kb.is_infix(name), f'_{name}_'), (kb.is_prefix(name), f'{name}_'),
+                                              (kb.is_postfix(name), f'_{name}')) if yes]
+                    raise KurtException(f'ParseError: `({name})` is no longer an operator as a term: write it with its holes, '
+                                        + ' or '.join(f'`{h}`' for h in holes), op_token.column)
                 ts.prepend(op_token)
             suspended = run_state.space_suspended[0]
             run_state.space_suspended[0] = False           # inside brackets, `f x` is application again
@@ -2925,6 +3265,42 @@ class KnowledgeBase:
             return [token, expr]
         self.nud[lbracket] = nud
         self.lbp[rbracket] = bracket_lbp
+
+    def add_mixfix(self, shape: str, parts: list[str], lbp: Optional[int], rbp: Optional[int], written: Optional[str] = None) -> None:
+        # `arity _:_→_ 25 25`: a symbol written around its arguments, its fixed tokens between the holes (todo 73,
+        # step C). A term of it is `[_:_→_, f, A, B]`, its head the shape. The first fixed token starts it: after
+        # a hole, it is read like an infix operator (with `lbp`), else like a prefix one; a hole between two fixed
+        # tokens is read up to the next one, as inside brackets; a hole at the end with `rbp`.
+        fixed = [part for part in parts if part != '_']
+        shown = written or shape                                # as the declaration wrote it, `_:_→_` (the canonical `_:_to_`)
+        shown_parts = mixfix_parts(shown) or parts
+        shown_fixed = [part for part in shown_parts if part != '_']
+        if self.get_mixfix(shape) is not None:
+            raise KurtException(f'EvalError: `{shape}` is already declared')
+        if self.is_used(shape):
+            raise KurtException(f'EvalError: symbol `{shape}` has been already used in a formula')
+        if (lbp is None) != (parts[0] != '_') or (rbp is None) != (parts[-1] != '_'):
+            want = ' '.join(w for w, yes in (('a left power', parts[0] == '_'), ('a right power', parts[-1] == '_')) if yes) or 'no power'
+            raise KurtException(f'EvalError: `notation {shape}` takes {want.replace("power a", "power and a")}: a power for each hole at its ends, '
+                                f'e.g. `notation _:_→_ 25 25`')
+        for i, token in enumerate(fixed):
+            starts = i == 0
+            # (a first token may start other shapes too, `_:_` and `_:_→_`: `check_shape_forest` says if they can be read together)
+            taken = False if starts and parts[0] == '_' else \
+                    (self.is_lbracket(token) or self.is_binder(token)) if starts else \
+                    (self.is_operator(token) or self.is_var(token) or self.is_binder(token) or self.lookup('lbp', token) is not None)
+            if taken or self.is_var(token) or self.get_builtins(token) or self.is_arity_set(token):
+                raise KurtException(f'EvalError: `{shown_fixed[i]}` of `{shown}` is already a symbol of its own here -- the fixed tokens of a shape are new symbols')
+            if self.is_used(token):
+                raise KurtException(f'EvalError: symbol `{shown_fixed[i]}` has been already used in a formula, declaring `{shown}` now would change what that formula means')
+        self.mixfix[shape] = (list(parts), lbp, rbp, shown)  # (the shape becomes a constant at its first use, as an operator)
+        for token in fixed:
+            if not self.is_const(token):
+                self.add_const(token)
+        self.record_property_origin('mixfix', shape)
+        self.declare_origin(shape)                              # (a file owns the shape, not its tokens: `_:_` and `_:_→_` may come from two)
+        symbols_changed()                                       # (the parser reads it by `shape_forest`)
+        self.check_shape_forest()
 
     def add_var(self, s: str) -> None:
         if self.is_sort_name(s):
@@ -3010,7 +3386,7 @@ class KnowledgeBase:
         else:
             max_args = None
         if max_args is not None and any(position < 0 or position > max_args for position in v):
-            raise KurtException(f'EvalError: `prop` position of `{s}` must be between 0 and its arity {max_args}')
+            raise KurtException(f'EvalError: `prop` position of `{out_symbol(s, self)}` must be between 0 and its arity {max_args}')
         if self.is_binder(s) and 1 in v:
             raise KurtException(f'EvalError: first position of binding operator `{s}` can not be a statement place')
         self.prop[s] = v          # add a key and set the value to the list of statement places
@@ -3107,7 +3483,7 @@ class KnowledgeBase:
         else:
             max_args = None
         if max_args is not None and any(position > max_args for position in positions):
-            raise KurtException(f'EvalError: `{sort}` position of `{symbol}` must be between 0 and its arity {max_args}')
+            raise KurtException(f'EvalError: `{sort}` position of `{out_symbol(symbol, self)}` must be between 0 and its arity {max_args}')
         if not profiles:
             for position in positions:
                 conflicts = self.position_sorts(symbol, position) - {sort}
@@ -3148,22 +3524,102 @@ class KnowledgeBase:
             self.sort_how[symbol] = how
         symbols_changed()
 
+    def shape_forest(self) -> tuple[dict[str, list[ShapeEntry]], dict[str, list[ShapeEntry]], dict[str, str]]:
+        # the shapes of the operators, by their first token (todo 73, step 2): the shapes that start an expression
+        # (`-_`, `if_then_else_`), the ones that follow one (`_+_`, `_!`, `_:_`, `_:_→_`), and the later fixed tokens
+        # of a shape with the shape as written (`→` -> `_:_→_`). The parser reads a token by all its shapes at once,
+        # so two files may share a token by different shapes (`_:_` of lambda.kurt, `_:_→_` of set.kurt)
+        memory = self._shape_memory
+        if memory[0] == symbol_version[0]:
+            return memory[1]
+        nuds: dict[str, dict[str, ShapeEntry]] = {}
+        leds: dict[str, dict[str, ShapeEntry]] = {}
+        inner: dict[str, str] = {}
+        for node in reversed(list(self.levels())):
+            for shape, (lbp, rbp) in node.infix.items():
+                if shape not in UNSHAPED_INFIXES:
+                    leds.setdefault(op_token_of(shape), {})[shape] = ShapeEntry(shape, 'infix', ('_',), ('_',), shape, lbp, rbp)
+            for shape, rbp in node.prefix.items():
+                nuds.setdefault(op_token_of(shape), {})[shape] = ShapeEntry(shape, 'prefix', ('_',), ('_',), shape, None, rbp)
+            for shape, lbp in node.postfix.items():
+                leds.setdefault(op_token_of(shape), {})[shape] = ShapeEntry(shape, 'postfix', (), (), shape, lbp, None)
+            for shape, (parts, lbp, rbp, written) in node.mixfix.items():
+                shown_parts = mixfix_parts(written) or parts
+                start = 1 if parts[0] == '_' else 0
+                entry = ShapeEntry(shape, 'mixfix', tuple(parts[start + 1:]), tuple(shown_parts[start + 1:]), written, lbp, rbp)
+                (leds if start else nuds).setdefault(parts[start], {})[shape] = entry
+                for part in parts[start + 1:]:
+                    if part != '_':
+                        inner[part] = written
+        forest = ({token: list(entries.values()) for token, entries in nuds.items()},
+                  {token: list(entries.values()) for token, entries in leds.items()}, inner)
+        self._shape_memory = (symbol_version[0], forest)
+        return forest
+
+    def check_shape_forest(self, where: str = '') -> None:
+        # the shapes that start with the same token must be read in one way: the same power before the token, no shape
+        # that ends where another one goes on with a hole (`_!` and `_!_`), and no later fixed token of a shape that is
+        # also an operator of its own (it ends the hole before it); `where`: ` (load ...)`, for the message
+        nuds, leds, inner = self.shape_forest()
+        for token, entries in leds.items():
+            powers = {entry.lbp for entry in entries}
+            if len(powers) > 1:
+                shown = ', '.join(f'`{entry.shown}` ({entry.lbp})' for entry in entries)
+                raise KurtException(f'EvalError: {shown} start with `{token}` after an argument, with different powers{where} -- '
+                                    f'shapes that share their first token are read with the same power')
+        for forest in (nuds, leds):
+            for entries in forest.values():
+                for a in entries:
+                    for b in entries:
+                        if len(a.rest) < len(b.rest) and b.rest[:len(a.rest)] == a.rest and b.rest[len(a.rest)] == '_':
+                            raise KurtException(f'EvalError: `{out_symbol(a.shown, self)}` and `{out_symbol(b.shown, self)}` can\'t be read together{where} -- '
+                                                f'after `{out_symbol(a.shown, self)}`, an argument could be the next one of `{out_symbol(b.shown, self)}`')
+        for token, shown in inner.items():
+            if token in leds or token in nuds or self.lookup('lbp', token) is not None:
+                raise KurtException(f'EvalError: `{token}` is a part of `{shown}` and an operator of its own{where} -- '
+                                    f'a fixed token inside a shape ends the argument before it')
+
+    def alone_shape(self, token: Token) -> Optional[str]:
+        # the shape a token is only a part of, as written (`→` -> `_:_→_`; `:` -> `_:_→_` when no other shape starts
+        # with it): the token alone is an error that names it
+        if token.label != 'SYMBOL' or token.shaped or not isinstance(token.value, str):
+            return None
+        nuds, leds, inner = self.shape_forest()
+        if token.value in nuds:
+            return None
+        if token.value in inner:
+            return inner[token.value]
+        entries = leds.get(token.value, [])
+        if entries and all(entry.kind == 'mixfix' for entry in entries):
+            return entries[0].shown
+        return None
+
     def get_nud(self, token: Token) -> Nud:
-        if token.label == 'SYMBOL':
-            if isinstance(token.value, str) and token.value in self.nud:
-                return self.nud[token.value]
-            elif self.parent is not None:
-                return self.parent.get_nud(token)
+        if token.label == 'SYMBOL' and isinstance(token.value, str):
+            stored = self.lookup('nud', token.value)
+            if stored is not None:
+                return stored
+            entries = self.shape_forest()[0].get(token.value)
+            if entries:
+                return lambda ts, kb, t: read_shapes(ts, kb, t, None, entries)
+            shown = self.alone_shape(token)
+            if shown is not None:
+                raise shape_part_alone(token, shown)
         def nud(ts: PeekableGenerator, kb: KnowledgeBase, t: Token) -> Expr:
             return t
         return nud   # the default
 
     def get_led(self, token: Token) -> Led:
-        if token.label == 'SYMBOL':
-            if isinstance(token.value, str) and token.value in self.led:
-                return self.led[token.value]
-            elif self.parent is not None:
-                return self.parent.get_led(token)
+        if token.label == 'SYMBOL' and isinstance(token.value, str):
+            stored = self.lookup('led', token.value)
+            if stored is not None:
+                return stored
+            entries = self.shape_forest()[1].get(token.value)
+            if entries:
+                return lambda ts, kb, left, t: read_shapes(ts, kb, t, left, entries)
+            shown = self.alone_shape(token)
+            if shown is not None:
+                raise shape_part_alone(token, shown)
         elif token.label == 'STRING':
             def led(ts: PeekableGenerator, kb: KnowledgeBase, left: Expr, op_token: Token) -> Expr:
                 return [op_token, left]
@@ -3176,10 +3632,18 @@ class KnowledgeBase:
         if token.label == 'SYMBOL' and token.value == '(' and token.glued:
             return glued_lbp         # `f(x)`, without a space: binds more tightly than `f x`, also in a condition
         if token.label == 'SYMBOL' and not token.shaped:
-            if isinstance(token.value, str) and token.value in self.lbp:
-                return self.lbp[token.value]
-            elif self.parent is not None:
-                return self.parent.get_lbp(token)
+            if isinstance(token.value, str):
+                stored = self.lookup('lbp', token.value)
+                if stored is not None:
+                    return stored
+                _, leds, inner = self.shape_forest()
+                entries = leds.get(token.value)
+                if entries:
+                    lbp = entries[0].lbp
+                    assert lbp is not None
+                    return lbp
+                if token.value in inner:
+                    return bracket_lbp      # a later fixed token of a shape ends the hole before it, as a right bracket does
         elif token.label == 'STRING':
             return string_lbp
         elif token.label == 'END':
@@ -3239,16 +3703,17 @@ class KnowledgeBase:
 
     def theory_str(self, op:Optional[str]=None, keyword:Optional[str]=None,
                    source:Optional[str]=None, locations:bool=False,
-                   ambiguous:Optional[set[str]]=None, symbol:Optional[str]=None) -> str:
-        # the formulas level by level, levels without any are left out
+                   ambiguous:Optional[set[str]]=None, symbol:Optional[str|frozenset[str]]=None) -> str:
+        # the formulas level by level, levels without any are left out; `symbol`: only those in which it appears (one of them)
         if ambiguous is None:
             ambiguous = self._ambiguous_origin_basenames()
         s: str = self.parent.theory_str(op=op, keyword=keyword, source=source, locations=locations,
                                        ambiguous=ambiguous, symbol=symbol) if self.parent is not None else ''
         lines: list[str] = []
         for f in self.theory:
-            if (source is None or f.filename == source) and (op is None or is_op_expr(f.expr, op)) \
-                    and (symbol is None or symbol in free_symbols(f.expr, self)):
+            if (source is None or f.filename == source) and (op is None or any(is_op_expr(f.expr, o) for o in self.symbols_of(op))) \
+                    and (symbol is None or (symbol in free_symbols(f.expr, self) if isinstance(symbol, str)
+                                            else not symbol.isdisjoint(free_symbols(f.expr, self)))):
                 if keyword is None or f.keyword==keyword:
                     text = f.formula_str(self)
                     annotations = ([f'schema: {f.schema_str(self)}'] if f.schema_str(self) else [])
@@ -3290,7 +3755,7 @@ class KnowledgeBase:
                 elif not self.is_used(s):
                     if s not in bound_vars:
                         # if s contains '$$$' (it is from brackets) do not add it as a new constant;
-                        # nor an operator of a loaded theory, `(∘)` at the operator parameter of `group` (a second
+                        # nor an operator of a loaded theory, `_∘_` at the operator parameter of `group` (a second
                         # such line failed, since the first had made `∘` a constant)
                         if '$$$' not in s and not self.is_imported_operator(s):
                             self.add_const(s)     # 1. add a new constant if it is not a bound var
@@ -3383,9 +3848,9 @@ class KnowledgeBase:
                                 if len(bool_sig_local) > 0:
                                     # we found at least one statement place, so we can declare the operator's statement places
                                     if op[0] in '$':
-                                        raise KurtException(f'EvalError: variable `{op}` appearing with a statement as an argument, but can not have statement places, maybe you forgot to declare an infix/prefix/postfix operator in `{e=}`?')
+                                        raise KurtException(f'EvalError: variable `{out_symbol(op, self)}` appearing with a statement as an argument, but can not have statement places, maybe you forgot to declare an infix/prefix/postfix operator in `{e=}`?')
                                     if op[0] in '%':
-                                        raise KurtException(f'EvalError: variable `{op}` appearing as an operator with a statement as an argument, but can not be an operator, maybe you forgot to declare an infix/prefix/postfix operator in `{e=}`?')
+                                        raise KurtException(f'EvalError: variable `{out_symbol(op, self)}` appearing as an operator with a statement as an argument, but can not be an operator, maybe you forgot to declare an infix/prefix/postfix operator in `{e=}`?')
                                     bool_sigs |= {op: bool_sig_local}
                                 return bool_sigs
 
@@ -3471,7 +3936,6 @@ def local_led(ts: PeekableGenerator, kb: KnowledgeBase, left: Expr, op_token: To
 initial_kb.lbp[LOCAL_SYMBOL] = string_lbp                  # `local` binds as loosely as a label itself
 initial_kb.led[LOCAL_SYMBOL] = local_led
 space_lbp:    int = 90                                     # left  binding power: function application binds most tightly, `f x + y` is `(f x) + y`
-BINDER_POWER_EXAMPLE = 65                                    # (the example of the error message of `binder` without a power)
 space_rbp:    int = 90                                     # right binding power, see `space_lbp`
 glued_lbp:    int = 95                                     # `f(x)` without a space: `inv det($A)` is `inv (det $A)`
 initial_kb.used.add(BOUND_SYMBOL)                          # internal, can't be written (see `mark_bound_variables`)
@@ -3569,6 +4033,8 @@ def expr_sexpr(expr: Expr, kb: KbReader) -> str:                      # create s
             return f'"{v}"'       # quotation marks
         case Token(value=v, origin=origin):
             if origin is None:
+                if isinstance(v, str) and '_' in v and kb.is_shape(v) and shape_kind_token(v)[0]:
+                    return shape_kind_token(v)[1]         # an operator made by Kurt, `[_and_, A, B]`: its token
                 return number_str(v) if isinstance(v, Fraction) else str(v)
             else:
                 return str(origin)
@@ -3579,6 +4045,20 @@ def expr_sexpr(expr: Expr, kb: KbReader) -> str:                      # create s
             return f'({" ".join([expr_sexpr(e, kb) for e in entries])})'
     assert False, f'BUG: unknown expression, got {expr_str(expr, kb)}'
 
+def operator_term_text(token: Token, kb: KbReader) -> str:
+    # an operator as a term, with its holes: `_+_`, `-_`, `_!` (as `shaped_operators` reads them) -- in the shape it was
+    # written in, else in its only shape; a bracket, or a `-` that is prefix and infix with no written shape, as `(-)`
+    name = expr_sexpr(token, kb)
+    assert isinstance(token.value, str)
+    kind = shape_kind_token(token.value)[0] if kb.is_shape(token.value) else ''
+    if kind and token.origin is None:
+        return token.value                      # (the shape itself, `_+_`)
+    if not kind:
+        shapes = [kind for kind, yes in (('infix', kb.is_infix(token.value)), ('prefix', kb.is_prefix(token.value)),
+                                         ('postfix', kb.is_postfix(token.value))) if yes]
+        kind = token.shaped or (shapes[0] if len(shapes) == 1 else '')
+    return {'infix': f'_{name}_', 'prefix': f'{name}_', 'postfix': f'_{name}'}.get(kind, f'({name})')
+
 def expr_normal(expr: Expr, kb: KbReader, rbp: int=0) -> str:          # create raw input expression
     if is_bound_condition(expr):
         assert isinstance(expr, list)
@@ -3587,7 +4067,7 @@ def expr_normal(expr: Expr, kb: KbReader, rbp: int=0) -> str:          # create 
         case Token(label='SYMBOL', value=a) if isinstance(a, str) and kb.is_bracket_placeholder(a):
             return a.replace('$$$', '')            # empty brackets, `[]` (was `[$$$]`, 2026-10-14)
         case Token(label='SYMBOL', value=a) if isinstance(a, str) and kb.is_operator(a):
-            return f'({expr_sexpr(expr, kb)})'     # an operator as a term, e.g. in `group(G, (+), 0, (-))` (as written: `(∘)`)
+            return operator_term_text(expr, kb)     # an operator as a term, e.g. in `group(G, _+_, 0, -_)`
         case Token(label='INT' | 'FLOAT', value=v) if not isinstance(v, str) and v < 0:
             return f'({expr_sexpr(expr, kb)})'     # `P (-1)`, not `P -1`, which reads as `P - 1`
         case Token():
@@ -3598,6 +4078,11 @@ def expr_normal(expr: Expr, kb: KbReader, rbp: int=0) -> str:          # create 
             return f'({expr_sexpr(expr[0], kb)} {expr_normal(e1, kb)})'
         case [Token(label='SYMBOL', value=a), e1] if isinstance(a, str) and kb.is_postfix(a):
             return f'({expr_normal(e1, kb)} {expr_sexpr(expr[0], kb)})'
+        case [Token(label='SYMBOL', value=a), *args] if isinstance(a, str) and (parts := mixfix_parts(a)) is not None \
+                and parts.count('_') == len(args):
+            # a mixfix term, `f : A → B`: its fixed tokens between the arguments
+            it = iter(args)
+            return '(' + ' '.join(expr_normal(next(it), kb) if part == '_' else part for part in parts) + ')'
         case [Token(label='SYMBOL', value=a), _, _, *_] if a == COMMA_SYMBOL:
             return ', '.join(expr_normal(e, kb) for e in expr[1:])            # a list `a, b, c` (a tuple: `(a, b)`, a bracket)
         case [Token(label='SYMBOL', value=a), e1, e2] if isinstance(a, str) and kb.has_role(a, 'setbuilder'):
@@ -3763,13 +4248,13 @@ todo_token:  Token = Token('TODO', '')              # for empty todo expressions
 SPECIAL_SYMBOLS = ''.join(sorted(set(''.join(v for v in REPLACEMENTS.values() if len(v) == 1))))   # (`⁻¹`: symbols 5a)
 # Greek letters are already accepted as individual symbols. They may also name explicit
 # variables (`$Γ`, `%φ`, `$Γ2`), without making arbitrary operator glyphs valid identifiers.
-GREEK_VARIABLE_LETTERS = ''.join(c for c in SPECIAL_SYMBOLS if c.isalpha() and not c.isascii())
+GREEK_VARIABLE_LETTERS = ''.join(c for c in SPECIAL_SYMBOLS if c.isalpha() and not c.isascii() and unicodedata.category(c) != 'Lm')   # (not `ᵀ`)
 
 # Which other characters are symbols. Letters stay ASCII and Greek: a Cyrillic `а` must not be a second `a`. But every
 # mathematical symbol (Unicode category `Sm`), every other symbol (`So`: arrows, `⋈`, `⊗`, ... and emoji), currency
 # and modifier symbols (`Sc`, `Sk`), and the letters of the blocks of the mathematics (the Letterlike Symbols `ℝ ℂ ℓ`,
 # the Mathematical Alphanumeric Symbols `𝒜 𝔸 𝐀`: a different look from an ASCII letter) is a symbol of its own, one character
-# each; it means nothing until a theory or a line declares it (`infix ⋈ 50 50`, `alias`, `tex`)
+# each; it means nothing until a theory or a line declares it (`notation _⋈_ 50 50`, `alias`, `tex`)
 def symbol_character(c: str) -> bool:
     if len(c) != 1 or c.isascii():
         return False
@@ -3786,15 +4271,18 @@ LOOKALIKES = {
     '＞': ('the fullwidth greater-than sign U+FF1E', '>'), '｜': ('the fullwidth bar U+FF5C', '|'), '～': ('the fullwidth tilde U+FF5E', '~'),
 }
 
+# the symbol of a `tex`/`lean` line: a word, also a function symbol with the shape of its arguments, written without spaces
+# (`g(_,_)`, `sum_(_,_)_`, todo 73)
+SHAPED_SYMBOL = r'\S+'
+
 # scanner based on regular expressions (let's support unicode!)
 # note that the ordering of the expressions here is important
 scanner: re.Pattern = re.compile(fr'''
   (?P<LOAD>load\s+(?P<LOAD_BODY>[^\n;]*))    | # captures everything after `load` up to ';' or EOL
   (?P<SAVE>(?i:save)\s+(?P<SAVE_BODY>[^\n;]*))    | # `save` takes one file name, with or without quotes (like `load`)
-  (?P<LIST>(?i:list)\s+(?P<LIST_BODY>[^\n;]*))    | # `list` arguments are categories/file names, not expressions
-  (?P<TEX>tex\s+(?P<TEX_SYMBOL>\S+)\s+(?P<TEX_BODY>[^\n;]*[^\s;])) | # `tex sum \sum_{{$1=$2}}^{{$3}} $4`: the LaTeX of a symbol, raw
+  (?P<TEX>tex\s+(?P<TEX_SYMBOL>{SHAPED_SYMBOL})\s+(?P<TEX_BODY>[^\n;]*[^\s;])) | # `tex sum \sum_{{$1=$2}}^{{$3}} $4`: the LaTeX of a symbol, raw
   (?P<LEANPROOF>lean\s+"(?P<LEANPROOF_LABEL>[^"\n]+)"[^\S\n](?P<LEANPROOF_BODY>[^\n]*[^\s])) | # `lean "add-eq" intro a b c h; rw [h]`: a line of a fact's proof in Lean, raw to the end of the line (`;` too; more spaces: indented)
-  (?P<LEAN>lean\s+(?P<LEAN_SYMBOL>\S+)\s+(?P<LEAN_BODY>[^\n;]*[^\s;])) | # `lean + $1 + $2`: the Lean of a symbol, raw
+  (?P<LEAN>lean\s+(?P<LEAN_SYMBOL>{SHAPED_SYMBOL})\s+(?P<LEAN_BODY>[^\n;]*[^\s;])) | # `lean + $1 + $2`: the Lean of a symbol, raw
   (?P<COMMENT> [;].*$)                            | # comments
   (?P<FLOAT>   [0-9]+\.[0-9]+)                    | # floating point literals
   (?P<INT>     [0-9]+)                            | # integer literals
@@ -3803,10 +4291,11 @@ scanner: re.Pattern = re.compile(fr'''
                [A-Za-z][A-Za-z0-9]*'*             | # symbols 1: plain identifiers stay ASCII, with primes: `a'`, `f''`
                [{re.escape(GREEK_VARIABLE_LETTERS)}](?:[0-9]+'*|'+) | # symbols 1b: a Greek letter with digits or primes, `λ1`, `ε'` (alone: symbols 5)
                [(){{}}\[\]]                       | # symbols 2: round/curly/square brackets -- always single char, never
-                                                     # merge with each other or with symbols 4 (custom `brackets X Y`
+                                                     # merge with each other or with symbols 4 (custom `notation X_Y`
                                                      # pairs need this: adjacent punctuation like three dots must not
                                                      # merge into and swallow a following close-bracket character)
                [,]                                | # symbols 3: comma
+               -∞                                 | # symbols 3b: minus infinity, one symbol (sequences.kurt), not `-` applied to `∞`
                [.:=+\-*/#&^'∈!<>|_~]+             | # symbols 4: standard operators (greedy multi-char)
                ∃! | ⁻¹                            | # symbols 5a: unique existence (`∃` and `!` would be two symbols), the inverse
                [{re.escape(SPECIAL_SYMBOLS)}])    | # symbols 5: logic, Greek and other math symbols (always single char)
@@ -3835,20 +4324,6 @@ def split_filenames(s: str) -> list[str]:
             out.append(val)
     return out
 
-list_args_pattern = re.compile(r'''\s*(?:"([^"]*)"|([^\s"]+))(?=\s|$)''')
-
-def split_list_args(s: str) -> list[str]:
-    s = s.strip()
-    out: list[str] = []
-    pos = 0
-    while pos < len(s):
-        match = list_args_pattern.match(s, pos)
-        if match is None:
-            raise KurtException('ScanError: malformed argument to `list`', pos)
-        quoted, unquoted = match.groups()
-        out.append(quoted if quoted is not None else unquoted)
-        pos = match.end()
-    return out
 
 # notes:
 # since we are using an `f-string` for the regex, we have to escape the curly brackets
@@ -3858,6 +4333,46 @@ def split_list_args(s: str) -> list[str]:
 # \r carriage return
 # \f form feed
 # \v vertical tab
+
+def notation_parts(shape: str) -> Optional[list[str]]:
+    # the parts of the shape of a `notation`, `_+_` -> `['_', '+', '_']`, `f__` -> `['f', '_', '_']`, `(_)`, `_:_→_`: holes `_`
+    # and fixed tokens, at least one fixed token and one hole; two holes side by side only after a function symbol (`f__`)
+    if '_' not in shape:
+        return None
+    parts: list[str] = []
+    for i, piece in enumerate(shape.split('_')):
+        if i > 0:
+            parts.append('_')
+        if piece:
+            parts.append(piece)
+    fixed = [part for part in parts if part != '_']
+    if not fixed or len(fixed) == len(parts):
+        return None
+    if any(a == b == '_' for a, b in zip(parts, parts[1:])) and not (len(fixed) == 1 and parts[0] != '_'):
+        return None
+    return parts
+
+def mixfix_parts(shape: str) -> Optional[list[str]]:
+    # the parts of a mixfix shape, `_:_→_` -> `['_', ':', '_', '→', '_']`: holes `_` and fixed tokens, at least two
+    # fixed ones (one is an operator with its holes, `_+_`), no two holes side by side, and a hole at an end or no
+    # letter in a fixed token (`if_then_else_`, `|_|`; a name with underscores, `x_1`, is none); else None
+    if '_' not in shape:
+        return None
+    parts: list[str] = []
+    for i, piece in enumerate(shape.split('_')):
+        if i > 0:
+            parts.append('_')
+        if piece:
+            parts.append(piece)
+    fixed = [part for part in parts if part != '_']
+    if len(fixed) < 2 or any(a == b == '_' for a, b in zip(parts, parts[1:])):
+        return None
+    if not (parts[0] == '_' or parts[-1] == '_' or not any(c.isalnum() for part in fixed for c in part)):
+        return None
+    return parts
+
+NOTATION_KEYWORDS = ('notation', 'infix', 'prefix', 'postfix', 'brackets')
+SHAPE_NAMING_KEYWORDS = ('tex', 'lean', 'prop', 'builtin', 'binder', 'syntax', 'theory', 'info')   # (and the queries: `theory g(_,_)`; `binder sum_(_,_)_`)
 
 def shaped_operators(tokens: Iterator[Token], kb: KnowledgeBase) -> Iterator[Token]:
     # an operator written with its holes, `_+_`, `-_`, `_!` (also `_∧_`, `_implies_`): the operator `+` as a term, as `(+)` is, but
@@ -3874,7 +4389,8 @@ def shaped_operators(tokens: Iterator[Token], kb: KnowledgeBase) -> Iterator[Tok
             return None
         declared = {'infix': kb.is_infix(name), 'prefix': kb.is_prefix(name), 'postfix': kb.is_postfix(name)}
         if declared[kind]:
-            return Token('SYMBOL', name, first.column, origin=core.origin, shaped=kind)
+            shape = {'infix': infix_shape, 'prefix': prefix_shape, 'postfix': postfix_shape}[kind](name)
+            return Token('SYMBOL', shape, first.column, origin=core.origin if core.origin is not None else name, shaped=kind)
         if strict and kb.is_operator(name) and not kb.is_bracket(name):
             have = [k for k, yes in declared.items() if yes]
             hole = {'infix': f'_{name}_', 'prefix': f'{name}_', 'postfix': f'_{name}'}
@@ -3883,24 +4399,140 @@ def shaped_operators(tokens: Iterator[Token], kb: KnowledgeBase) -> Iterator[Tok
         if strict and not any(c.isalnum() for c in name) and not kb.is_declared(name):
             hole = {'infix': f'_{name}_', 'prefix': f'{name}_', 'postfix': f'_{name}'}[kind]
             raise KurtException(f'ParseError: `{hole}` is `{name}` with its holes, but `{name}` is no operator here -- `load` the theory that declares it '
-                                f'(`load number` for `+`), or declare it, e.g. `infix {name} 60 60`', first.column)
+                                f'(`load number` for `+`), or declare it, e.g. `notation _{name}_ 60 60`', first.column)
         return None
+    last: Optional[Token] = None       # the token before (a word glued to a `_` before it is the end of `_word_`, `_word`)
+    declaring = False                  # in a `notation` statement: a shape starts it and follows each `,`
+    naming_keyword: Optional[Token] = None
+    naming = False                     # in a declaration about existing symbols (`tex`, `lean`, `prop`, `builtin`, a sort)
+    def glued_run(first: int) -> int:
+        # how many tokens from `pending[first]` on are holes, round brackets and commas written without spaces (`_(_,_)_`)
+        # (a comma outside of the brackets ends it: `notation g(_,_), h(_,_)`)
+        n, depth = first, 0
+        while True:
+            pull(n + 1)
+            t = pending[n]
+            text = str(t.origin if t.origin is not None else t.value)
+            if not (t.glued and t.label == 'SYMBOL' and isinstance(t.value, str) and t.value and all(c in '_(),' for c in text)) \
+                    or (text == ',' and depth == 0) or (text == ')' and depth == 0):
+                return n - first
+            depth += text.count('(') - text.count(')')
+            n += 1
+    def tuple_text(n: int) -> str:
+        return ''.join(str(t.origin if t.origin is not None else t.value) for t in pending[:n])
+    def tuple_shape(name: str, first: Token) -> Optional[Token]:
+        # todo 73, step 4: a function symbol declared with a shape of its arguments (`notation g(_,_)`, `notation sum_(_,_)_`)
+        # is named with it, written without spaces, `tex g(_,_) ...`: the tokens of the shape become one token
+        shape = kb.get_arity_shape(name)
+        if shape is None:
+            return None
+        n = glued_run(1)
+        text = tuple_text(n + 1)
+        if not n or '(' not in text:
+            return None                     # (`g_`, `g`: the error of the declaration says the shape)
+        if text != str(first.origin or name) + shape_str(shape):
+            raise KurtException(f'ParseError: `{name}` is declared `notation {shape_notation(name, shape)}`: name it so, `{shape_notation(name, shape)}`', first.column)
+        del pending[1:n + 1]
+        return Token('SYMBOL', name, first.column, origin=text, shaped='function')
+    depth = 0                          # ... and the depth of round brackets there
     while True:
         pull(1)
         token = pending[0]
         if token.label == 'END':
             yield pending.pop(0)
             return
+        if declaring and token.label == 'SYMBOL' and token.value in ('(', ')'):
+            depth += 1 if token.value == '(' else -1   # (`notation g(_,_), h_`: the comma inside the brackets is no new shape)
+        if last is None and token.label == 'SYMBOL' and isinstance(token.value, str) \
+                and (token.value in SHAPE_NAMING_KEYWORDS or (token.value != 'prop' and kb.is_sort_name(token.value))):
+            naming, naming_keyword = True, token     # (`tex g(_,_) ...`, `prop f_ 0, g(_,_) 0`: a symbol named with its shape)
+        if last is None and token.label == 'SYMBOL' and token.value in NOTATION_KEYWORDS:
+            declaring = True                # (also its sugar: `infix _+_ 60 60` is read as a shape, and refused with a clear message)
+        elif declaring and last is not None and (last.value in NOTATION_KEYWORDS or (last.label == 'SYMBOL' and last.value == COMMA_SYMBOL and depth == 0)):
+            # `notation _+_ 60 60`, `notation (_)`, `notation "_ _" 90 90`: the shape, a run of tokens written without
+            # spaces (or a string, for a token that can't be written bare), whatever is declared so far
+            n = 1
+            if token.label == 'SYMBOL' and isinstance(token.value, str) and TUPLE_SHAPE.fullmatch(str(token.origin or token.value) + '(') \
+                    and glued_run(1):
+                # `notation g(_,_)`, `notation sum_(_,_)_`: a function symbol and the shape of its arguments, not a mixfix shape
+                k = glued_run(1) + 1
+                text = tuple_text(k)
+                if TUPLE_SHAPE.fullmatch(text):
+                    del pending[:k]
+                    last = Token('SYMBOL', text, token.column, origin=text, shaped='tuple')
+                    yield last
+                    continue
+            pull(2)
+            if token.label == 'SYMBOL' and n:
+                while n < 16:
+                    pull(n + 1)
+                    if not (pending[n].glued and pending[n].label == 'SYMBOL' and isinstance(pending[n].value, str)):
+                        break
+                    n += 1
+            if token.label in ('SYMBOL', 'STRING') and n:
+                run = ''.join(str(t.value) for t in pending[:n])
+                written = ''.join(str(t.origin if t.origin is not None else t.value) for t in pending[:n])
+                if notation_parts(run) is not None:
+                    del pending[:n]
+                    last = Token('SYMBOL', run, token.column, origin=written, shaped='notation')
+                    yield last
+                    continue
         if token.label == 'SYMBOL' and isinstance(token.value, str):
             text = token.value
             made: Optional[Token] = None
             used = 1
-            if len(text) >= 3 and text[0] == '_' and text[-1] == '_' and text.strip('_'):
+            if naming and last is not None and last.label == 'SYMBOL' and (last.value == COMMA_SYMBOL or last is naming_keyword):
+                made = tuple_shape(text, token)
+            pull(2)
+            if made is None and ('_' in text or (pending[1].glued and isinstance(pending[1].value, str) and '_' in pending[1].value)):
+                # a mixfix shape, `_:_→_`, `|_|`: the longest run of tokens written without spaces that is a declared
+                # one (or, after `arity`, any shape: its declaration)
+                n = 1
+                while n < 16:
+                    pull(n + 1)
+                    if not (pending[n].glued and pending[n].label == 'SYMBOL' and isinstance(pending[n].value, str)):
+                        break
+                    n += 1
+                for k in range(n, 0, -1):
+                    run = ''.join(str(t.value) for t in pending[:k])
+                    if mixfix_parts(run) is not None and (kb.get_mixfix(run) is not None or (last is not None and last.value == 'arity')):
+                        written = ''.join(str(t.origin if t.origin is not None else t.value) for t in pending[:k])   # (`_:_→_`, not `_:_to_`)
+                        made, used = Token('SYMBOL', run, token.column, origin=written, shaped='mixfix'), k
+                        break
+            if made is not None:
+                pass
+            elif len(text) >= 3 and text[0] == '_' and text[-1] == '_' and text.strip('_'):
                 made = shaped(Token('SYMBOL', text[1:-1]), 'infix', token)
             elif len(text) >= 2 and text[0] != '_' and text[-1] == '_' and text.strip('_'):
                 made = shaped(Token('SYMBOL', text[:-1]), 'prefix', token)
             elif len(text) >= 2 and text[0] == '_' and text[-1] != '_':
                 made = shaped(Token('SYMBOL', text[1:]), 'postfix', token)
+            elif text != '_' and '_' not in text and not (last is not None and last.value == '_' and token.glued):
+                # `not_`, `inv_`: a word and the `_` after it are separate tokens, written without a space -- the prefix
+                # operator with its hole, or a function symbol with one argument (`ι_`, the same as `ι`: an operator
+                # parameter may write both of its kinds with holes, `group(G, _⋆_, e, ι_)`); another word is an error,
+                # not the word applied to a name `_` (found 2026-11-23: `ι_` was accepted that way)
+                pull(3)
+                hole, after = pending[1], pending[2]
+                ends = not (after.glued and (after.label in ('INT', 'FLOAT') or (after.label == 'SYMBOL' and isinstance(after.value, str)
+                                                                                  and any(c.isalnum() for c in after.value))))
+                if (hole.label == 'SYMBOL' and isinstance(hole.value, str) and len(hole.value) >= 2 and not hole.value.strip('_')
+                        and hole.glued and ends and kb.is_arity_set(text) and not kb.is_binder(text)):
+                    # `g__`: the function symbol `g` with its two holes (`tex g__ g($1, $2)`, `prop g__ 1`)
+                    if kb.get_arity(text) != len(hole.value):
+                        raise KurtException(f'ParseError: `{text}{hole.value}` has {len(hole.value)} holes, but the function symbol `{text}` takes '
+                                            f'{kb.get_arity(text)} argument(s) -- write `{kb.function_shape(text) or text}` or `{text}`', token.column)
+                    made, used = Token('SYMBOL', text, token.column, origin=token.origin, shaped='function'), 2
+                elif hole.label == 'SYMBOL' and hole.value == '_' and hole.glued and ends and (any(c.isalnum() for c in text) or kb.is_prefix(text)):
+                    made, used = shaped(token, 'prefix', token), 2
+                    if made is None and kb.get_arity(text) == 1:
+                        made = Token('SYMBOL', text, token.column, origin=token.origin, shaped='function')   # `ι_`: the function symbol `ι` itself
+                    if made is None and kb.get_arity(text) > 1:
+                        raise KurtException(f'ParseError: `{text}_` has one hole, but the function symbol `{text}` takes {kb.get_arity(text)} '
+                                            f'arguments -- pass it by its name, `{text}`', token.column)
+                    if made is None:
+                        raise KurtException(f'ParseError: `{text}_` is the prefix operator `{text}` with its hole, but `{text}` is no operator '
+                                            f'-- a name has no hole', token.column)
             elif text == '_':
                 # `_∧_`, `_implies_`: the underscores and the word are separate tokens, written without spaces
                 pull(3)
@@ -3911,9 +4543,11 @@ def shaped_operators(tokens: Iterator[Token], kb: KnowledgeBase) -> Iterator[Tok
                     made, used = shaped(word, 'postfix', token), 2
             if made is not None:
                 del pending[:used]
+                last = made
                 yield made
                 continue
-        yield pending.pop(0)
+        last = pending.pop(0)
+        yield last
 
 def scan_string(input_line: str, kb: KnowledgeBase) -> Iterator[Token]:
     return shaped_operators(scan_string_symbols(input_line, kb), kb)
@@ -3997,11 +4631,6 @@ def scan_string_symbols(input_line: str, kb: KnowledgeBase) -> Iterator[Token]:
             else:
                 for part in body.split():
                     yield Token('STRING', part, column + 5)
-        elif label == 'LIST':
-            body = match.group('LIST_BODY')
-            yield Token('SYMBOL', 'list', column)
-            for name in split_list_args(body):
-                yield Token('STRING', name, column + 5)
         elif label == 'ERROR' and isinstance(value, str) and symbol_character(value):
             alias = kb.get_alias(value)
             yield Token('SYMBOL', alias if alias is not None else value, column, value if alias is not None else None,
@@ -4061,7 +4690,9 @@ def has_matrix_literals(kb: KnowledgeBase) -> bool:
 def is_relation(op: Value, kb: KbReader) -> bool:
     # an infix operator with a statement as its result whose arguments are not statement places,
     # e.g. `=`, `≠`, `<`, `<=`, `in` -- but not `and`, `implies`, `iff`
-    return isinstance(op, str) and kb.is_infix(op) and kb.bool_sig(op) == [0]
+    if not (isinstance(op, str) and kb.is_infix(op)):
+        return False
+    return kb.bool_sig(op if kb.is_shape(op) else infix_shape(op)) == [0]     # (a token, `<`, asks for its infix shape)
 
 # Symbols used without being declared first, collected by `add_new_symbols`. The first list is
 # specifically for `--strict`; the other two record every declaration inferred by formula use,
@@ -4095,7 +4726,7 @@ def undeclared_symbols(expr: Expr, kb: KnowledgeBase, bound_vars: frozenset[str]
 # Notations of other languages, which Kurt would otherwise declare as a constant at the first use (`a != b` is
 # "proved" about a new predicate `!=`): what to write in Kurt instead
 FOREIGN_NOTATIONS = {
-    '->': '`⇒` (or `implies`); `→` is for mappings, `A → B`',
+    '->': '`⇒` (or `implies`); `→` is for mappings, `f : A → B`',
     '=>': '`⇒` (or `implies`)',
     '<->': '`⇔` (or `iff`)',
     '<=>': '`⇔` (or `iff`)',
@@ -4107,6 +4738,7 @@ FOREIGN_NOTATIONS = {
     ':=': '`def x = ...` (a definition) or `=`',
     '.': 'no dot after a bound variable: `∀ x P(x)`',
     'by': 'a label is a string at the end of the line: `A "label"`; `by` is not a keyword',
+    '∣': '`a divides b` (divisibility.kurt); the symbol `∣` (U+2223), which looks like `|` but isn\'t, is gone',
 }
 
 _shipped_declarations: dict[str, str] = {}
@@ -4153,6 +4785,11 @@ def numeral_applications(expr: Expr) -> list[Expr]:
         for child in expr:
             found.extend(numeral_applications(child))
     return found
+
+def not_a_statement(expr: Expr, kb: KnowledgeBase) -> str:
+    # the error of a line that is no statement, with the hints of the symbols it used without a declaration (`2 ∣ n`)
+    names = list(dict.fromkeys(run_state.new_symbols + undeclared_symbols(expr, kb)))
+    return f'EvalError: must be a statement, got `{expr_str(expr, kb)}`' + ''.join(f' -- {hint}' for hint in new_symbol_hints(names))
 
 def new_symbol_hints(names: list[str]) -> list[str]:
     # for the symbols a line declared by using them: the Kurt spelling of a foreign notation, or the theory
@@ -4212,7 +4849,7 @@ def binder_nud(ts: PeekableGenerator, kb: KnowledgeBase, t: Token) -> Expr:
         # `∀ x > 0, y > 0 P`: the next variable (with its condition) is a binder of its own, the body of this one
         next(ts)
         ts.prepend(Token(t.label, t.value, t.column, t.origin))
-    return [space_token, t, [op, v, rhs]]
+    return [space_token, t, [shape_head(op, infix_shape(op.value)), v, rhs]]
 
 def space_led(ts: PeekableGenerator, kb: KnowledgeBase, left: Expr, op_token: Token) -> Expr:
     # application, `f x`: the operand binds with `space_rbp` -- except the body of a binder with a power (`binder_body_power`),
@@ -4226,7 +4863,7 @@ def space_led(ts: PeekableGenerator, kb: KnowledgeBase, left: Expr, op_token: To
     return [op_token, left, body]
 
 def binder_body_power(left: Expr, kb: KnowledgeBase) -> Optional[int]:
-    # `∀ x ...`: when the next operand of an application is the body of a binder that has a power (`binder forall 17`),
+    # `∀ x ...`: when the next operand of an application is the body of a binder that has a power (`notation forall__ 17`),
     # it is read with that power, so the operators that bind tighter are inside it -- `∀ x x > 0 and x < 5` is
     # `(∀ x. x > 0) and x < 5` -- and not as one tight argument. `left` is the binder with the arguments before the body
     # (its variable, or its condition; the middle ones of `sum i (1, n) ...`)
@@ -4234,11 +4871,87 @@ def binder_body_power(left: Expr, kb: KnowledgeBase) -> Optional[int]:
     while isinstance(node, list) and len(node) == 3 and isinstance(node[0], Token) and node[0].value == SPACE_SYMBOL:
         arguments += 1
         node = node[1]
-    if isinstance(node, Token) and node.label == 'SYMBOL' and isinstance(node.value, str) and kb.is_binder(node.value):
+    if isinstance(node, Token) and node.label == 'SYMBOL' and isinstance(node.value, str):
         power = kb.get_binder_power(node.value)
+        if power is not None and not kb.is_binder(node.value) and not kb.is_infix(node.value):
+            # `notation f__ 65` without `binder f`: only a binder's body is read with a power (todo 73, step 4)
+            shape = kb.get_arity_shape(node.value)
+            written = shape_notation(node.value, shape) if shape is not None else node.value + '_' * kb.get_arity(node.value)
+            raise KurtException(f'ParseError: `notation {written} {power}` gives its last argument a power, which only '
+                                f'a binder reads: declare `binder {node.value}`, or drop the power', node.column)
         if power is not None and arguments == kb.get_arity(node.value) - 1:
             return power
     return None
+
+def shape_part_alone(t: Token, shown: str) -> KurtException:
+    return KurtException(f'ParseError: `{t.origin or t.value}` is a part of `{shown}`, not a symbol of its own -- write `{shown.replace("_", " _ ").strip()}` '
+                         f'with an argument at each `_`', t.column)
+
+def read_shapes(ts: PeekableGenerator, kb: 'KnowledgeBase', t: Token, left: Optional[Expr], entries: list[ShapeEntry]) -> Expr:
+    # read the rest of a term whose first token `t` starts the shapes `entries` (`KnowledgeBase.shape_forest`), after
+    # the argument `left` for shapes that start with a hole: all of them at once, part by part. A hole at the end of a
+    # shape is read with its power, a hole before a fixed token up to that token, as inside brackets; where a shape
+    # ends and a longer one goes on with a fixed token (`_:_` and `_:_→_`), the next token decides
+    args: list[Expr] = [] if left is None else [left]
+    candidates = list(entries)
+    pos = 0
+    while True:
+        done = [e for e in candidates if len(e.rest) == pos]
+        going = [e for e in candidates if len(e.rest) > pos]
+        if not going:
+            assert len(done) == 1, f'BUG: {len(done)} shapes end in the same place'
+            return build_shape_term(kb, t, done[0], args)
+        peek = ts.peek
+        fixed = [e for e in going if e.rest[pos] != '_']
+        if fixed and peek is not None and peek.label == 'SYMBOL' and not peek.shaped and any(e.rest[pos] == peek.value for e in fixed):
+            next(ts)
+            candidates = [e for e in fixed if e.rest[pos] == peek.value]
+            pos += 1
+            continue
+        holes = [e for e in going if e.rest[pos] == '_']
+        if holes:
+            final = [e for e in holes if pos == len(e.rest) - 1]
+            if final:
+                rbp = final[0].rbp
+                assert rbp is not None
+                args.append(parse_expression(ts, kb, rbp))
+            else:
+                suspended = run_state.space_suspended[0]
+                run_state.space_suspended[0] = False       # as inside brackets, `f x` is application again
+                try:
+                    args.append(parse_expression(ts, kb, bracket_rbp))
+                finally:
+                    run_state.space_suspended[0] = suspended
+            candidates = holes
+            pos += 1
+            continue
+        if done:
+            return build_shape_term(kb, t, done[0], args)
+        e = going[0]
+        token = next(ts)
+        if token.label == 'END':                    # (`f : A` alone: no `→ B` on the next line either)
+            raise KurtException(f'ParseError: `{e.shown}` goes on with `{e.shown_rest[pos]}`, but the statement ends here -- `{e.shown.replace("_", " _ ").strip()}` '
+                                f'with an argument at each `_`', column=token.column)
+        raise KurtException(f'ParseError: expected `{e.shown_rest[pos]}` of `{e.shown}`, got `{token.origin or token.value}`', column=token.column)
+
+def build_shape_term(kb: 'KnowledgeBase', t: Token, entry: ShapeEntry, args: list[Expr]) -> Expr:
+    if entry.kind == 'infix':
+        return chain_relations(kb, args[0], shape_head(t, entry.shape), args[1])
+    if entry.kind in ('prefix', 'postfix'):
+        return [shape_head(t, entry.shape), args[0]]
+    return [Token('SYMBOL', entry.shape, t.column, origin=t.origin), *args]
+
+def shape_head(op_token: Token, shape: str) -> Token:
+    # the head of a term of an operator: its shape, as written (`⇒` for `_implies_`: the token's origin, else the token)
+    if shape == op_token.value:
+        return op_token
+    return Token('SYMBOL', shape, op_token.column, op_token.origin if op_token.origin is not None else op_token.value)
+
+def out_symbol(name: str, kb: 'KbReader') -> str:
+    # a symbol as a line of output names it: an operator by its token (`_=_` -> `=`), the rest as it is
+    if '_' in name and shape_kind_token(name)[0] and kb.is_shape(name):
+        return op_token_of(name)
+    return name
 
 def chain_relations(kb: KnowledgeBase, left: Expr, op_token: Token, right: Expr) -> Expr:
     # mathematicians write `a = b <= c` for `a = b and b <= c`: an infix relation whose (not
@@ -4290,7 +5003,8 @@ def canonical_key(t: Expr, s: State, kb: KbReader) -> tuple:
         val = t.value
         is_var = isinstance(val, str) and kb.is_var(val)
         # Normalize the value for sorting (avoid mixing types)
-        val_key = ('S', val) if isinstance(val, str) else ('O', repr(val))
+        # (an operator by its token, `_<=_` as `<=`: the order of the arguments does not depend on how heads are stored)
+        val_key = ('S', op_token_of(val) if '_' in val else val) if isinstance(val, str) else ('O', repr(val))
         # Order: constants (0) < variables (1)
         return (0 if not is_var else 1, 'T', t.label, val_key)
 
@@ -4357,10 +5071,10 @@ def is_empty_bracket_node(e: Expr, kb: KnowledgeBase) -> bool:
             and isinstance(e[0].value, str) and kb.is_bracket_placeholder(e[0].value))
 
 def parse_shape(tokens: list[Expr], keyword_token: Token) -> Shape:
-    # the shape of `arity g _ (_, (_, _))`: `_` any term, `( , )` a tuple of at least two elements
+    # the shape of `arity g_(_,(_,_))`: `_` any term, `( , )` a tuple of at least two elements
     pos = 0
     def fail() -> KurtException:
-        return KurtException('EvalError: the shape of the arguments is `_` for an argument and `(_, _)` for a tuple of two, e.g. `arity g (_, _)` or `arity sum _ (_, _) _`', keyword_token.column)
+        return KurtException('EvalError: the shape of the arguments is `_` for an argument and `(_,_)` for a tuple of two, e.g. `notation g(_,_)` or `notation sum_(_,_)_`', keyword_token.column)
     def value(i: int) -> Any:
         t = tokens[i] if i < len(tokens) else None
         return t.value if isinstance(t, Token) and t.label == 'SYMBOL' else None
@@ -4425,31 +5139,35 @@ def group_by_arity(expr: Expr, kb: KnowledgeBase) -> tuple[Expr, list[Expr]]:
     # output: `e` which is properly group and the `tail` which is the rest of non-eaten arguments
     match expr:
         case [Token(label='SYMBOL', value=op), *tail] if isinstance(op, str) and ((arity:=kb.get_arity(op)) > 0):
-            e: Expr = [expr[0]]                                       # the new expression
+            function = kb.function_shape(op)
+            head = expr[0]
+            assert isinstance(head, Token)
+            e: Expr = [shape_head(head, function) if function is not None else head]     # (`f a` is `[f_, a]`)
             for i in range(1, arity+1):
                 if len(tail) == 0:
                     if i == 2 and is_comma_tuple(without_grouping(e[1])):
                         theory = kb.declared_in_other_file('arity', op)
                         advice = (f'write `{op} a b` (that is how {theory} declares `{op}`)' if theory is not None
                                   else f'`{op}` is a name of Kurt itself (minimal.kurt, {arity} arguments), choose another name for your own' if op in core_kb.arity
-                                  else f'write `{op} a b`, or declare `arity {op} (_, _)` for a tuple')
-                        raise KurtException(f'EvalError: not enough arguments for `{op}`: `{op}(a, b)` is `{op}` applied to the one argument `(a, b)`, a tuple; {advice}')
-                    raise KurtException(f'EvalError: not enough arguments for `{op}`')
+                                  else f'write `{op} a b`, or declare `notation {op}(_,_)` for a tuple')
+                        raise KurtException(f'EvalError: not enough arguments for `{out_symbol(op, kb)}`: `{op}(a, b)` is `{out_symbol(op, kb)}` applied to the one argument `(a, b)`, a tuple; {advice}')
+                    raise KurtException(f'EvalError: not enough arguments for `{out_symbol(op, kb)}`')
                 ei: Expr
                 tail: list[Expr]
                 ei, tail = group_by_arity(tail, kb)             # let the next one eat as many expr as it needs
                 if is_empty_bracket_node(ei, kb):
                     empty = str(ei[0].value).replace('$$$', '') if isinstance(ei, list) and isinstance(ei[0], Token) else '()'
-                    raise KurtException(f'EvalError: empty brackets `{empty}` cannot supply an argument for `{op}`, which needs {arity} argument(s)')
+                    raise KurtException(f'EvalError: empty brackets `{empty}` cannot supply an argument for `{out_symbol(op, kb)}`, which needs {arity} argument(s)')
                 e.append(ei)
             shape = kb.get_arity_shape(op)
             if shape is not None and not all(fits_shape(x, s, kb) for x, s in zip(e[1:], shape)):
                 given = [argument_str(x, kb) for x in e[1:]]
-                tupled = [*given, *(argument_str(x, kb) for x in tail)][:len(shape[0])] if len(shape) == 1 and isinstance(shape[0], tuple) else []
+                terms = list(itertools.takewhile(lambda x: not (isinstance(x, Token) and isinstance(x.value, str) and kb.is_operator(x.value)), tail))
+                tupled = [*given, *(argument_str(x, kb) for x in terms)][:len(shape[0])] if len(shape) == 1 and isinstance(shape[0], tuple) else []
                 advice = (f': write `{op}({", ".join(tupled)})`' if tupled and len(tupled) == len(shape[0]) else '')
                 declared = kb.declared_in_other_file('arity', op)
-                raise KurtException(f'EvalError: `{op}` takes `{op} {shape_str(shape)}`, got `{op} {" ".join(given)}`{advice}'
-                                    + ('' if declared is not None else f' (`arity {op} {shape_str(shape)}`)'))
+                raise KurtException(f'EvalError: `{out_symbol(op, kb)}` takes `{shape_notation(op, shape)}`, got `{op} {" ".join(given)}`{advice}'
+                                    + ('' if declared is not None else f' (`notation {shape_notation(op, shape)}`)'))
             return e, tail
         case [head, *tail]:        # list with operator that doesn't have an arity > 0
             return head, tail
@@ -4460,6 +5178,8 @@ def process_arity(expr: Expr, kb: KnowledgeBase) -> Expr:
     # we assume that `flatten_op` for `op=' ' has been called just before
     # calls `group_by_arity` for each ' ' operator
     match expr:
+        case Token(label='SYMBOL', value=str() as name) if (function := kb.function_shape(name)) is not None:
+            return shape_head(expr, function)      # (a function symbol on its own, `ι` or `ι_`, is its shape, `iota_`, as in `ι a`)
         case Token():
             return expr
         case [Token(label='SYMBOL', value=v), Token(label='SYMBOL', shaped=kind) as head_token, *rest] if v==SPACE_SYMBOL and kind:
@@ -4475,7 +5195,7 @@ def process_arity(expr: Expr, kb: KnowledgeBase) -> Expr:
             if not arguments:
                 while len(arguments) < wanted:
                     if not rest:
-                        hole = f'_{head_token.value}_' if kind == 'infix' else (f'{head_token.value}_' if kind == 'prefix' else f'_{head_token.value}')
+                        hole = str(head_token.value)
                         raise KurtException(f'EvalError: `{hole}` takes {wanted} argument{"s" if wanted > 1 else ""}, `{hole}(a{", b" if wanted > 1 else ""})` or `{hole} a{" b" if wanted > 1 else ""}`', head_token.column)
                     one, rest = group_by_arity(rest, kb)
                     arguments.append(one)
@@ -4659,7 +5379,7 @@ def mark_bound_variables(expr: Expr, kb: KnowledgeBase, outer: frozenset[str] = 
                 v = next((t for t in written_symbols(cond, kb) if isinstance(t.value, str) and t.value not in outer
                           and is_new_symbol_or_existing_variable(t.value, kb) and not kb.is_fixed_var(t.value)), None)
                 if v is None:
-                    raise KurtException(f'TypeError: the condition `{expr_str(cond, kb)}` of `{op}` has no variable to bind -- every symbol in it is a constant '
+                    raise KurtException(f'TypeError: the condition `{expr_str(cond, kb)}` of `{out_symbol(op, kb)}` has no variable to bind -- every symbol in it is a constant '
                                     f'(declared, or named by an enclosing `let` or `pick`): give the bound variable a new name', column=expr_column(cond))
                 assert isinstance(v.value, str)
                 cond = bound_condition(v.value, cond, v.column)
@@ -4894,7 +5614,7 @@ def bare_bool_schema_axiom_warning(expr: Expr, kb: KnowledgeBase, filename: Opti
 
 def eval_use(kb: KnowledgeBase, expr: Expr, input_line: str,label: str, filename: str, line: int, keyword: str, local: bool = False) -> Formula:
     if not bool_expr(expr, kb, strict=False):    # not strict, since we are possibly adding new symbols
-        raise KurtException(f'EvalError: must be a statement, got `{expr_str(expr, kb)}`')
+        raise KurtException(not_a_statement(expr, kb))
     warning = bare_bool_schema_axiom_warning(expr, kb, filename)
     if warning is not None:
         print(decorate_reason(printing(), warning, filename, str(line)), file=sys.stderr)
@@ -4903,7 +5623,7 @@ def eval_use(kb: KnowledgeBase, expr: Expr, input_line: str,label: str, filename
 
 def eval_show(kb: KnowledgeBase, expr: Expr, input_line: str, label: str, filename: str, line: int, local: bool = False) -> KnowledgeBase:
     if not bool_expr(expr, kb, strict=False):   # not strict, since we are possibly adding new symbols
-        raise KurtException(f'EvalError: must be a statement, got `{expr_str(expr, kb)}`')
+        raise KurtException(not_a_statement(expr, kb))
     reason = Reason(str(line), 'claim', 'claim', label=label)
     f = Formula(kb, expr, input_line, str(line), filename, label, reason, keyword='show', local=local)
     kb.show_append(f)
@@ -4947,7 +5667,7 @@ def eval_def(kb: KnowledgeBase, expr: Expr, input_line: str, label: str, filenam
     match expr:
         case [Token(label='SYMBOL', value=s), _, _] if isinstance(s, str) and s in DEF_THEORIES \
                 and not (kb.has_role(s, 'equality') or kb.has_role(s, 'equivalence')):
-            raise KurtException(f'EvalError: `def` with `{s}` needs the theory that gives `{s}` its meaning -- `load {DEF_THEORIES[s]}` first')
+            raise KurtException(f'EvalError: `def` with `{op_token_of(s)}` needs the theory that gives `{op_token_of(s)}` its meaning -- `load {DEF_THEORIES[s]}` first')
     match expr:
         case [Token(label='SYMBOL', value=s), LHS, RHS] if isinstance(s, str) and (kb.has_role(s, 'equality') or kb.has_role(s, 'equivalence')):
             lhs_candidates = extract_by_condition(LHS, lambda s: not kb.is_const(s) and not kb.is_var(s) and not kb.is_bracket_placeholder(s), kb)
@@ -4956,7 +5676,7 @@ def eval_def(kb: KnowledgeBase, expr: Expr, input_line: str, label: str, filenam
                 if len(declared) == 1 and (kb.is_sym(declared[0]) or kb.is_flat(declared[0])):
                     # (`sym`/`flat` declare the operator a constant, so this is where `def` meets it;
                     # the hint "remove its `const`" misled, there was no `const`, todo 33)
-                    raise KurtException(f'EvalError: `{declared[0]}` is declared `sym` or `flat`, which `def` would have to prove -- define it without, and prove the law')
+                    raise KurtException(f'EvalError: `{out_symbol(declared[0], kb)}` is declared `sym` or `flat`, which `def` would have to prove -- define it without, and prove the law')
                 hint = f' -- `{declared[0]}` is declared already: `def` declares it itself, so remove its `const` (an `arity` or `prop` before the `def` is fine)' if len(declared) == 1 else ''
                 raise KurtException(f'EvalError: `def` requires exactly one new constant on the left-hand side, got none in `{expr_str(expr, kb)}`{hint}')
             if len(lhs_candidates) != 1:
@@ -5540,6 +6260,9 @@ def eval_pick(kb: KnowledgeBase, new_const_expr: Expr, fact_expr: Expr, input_li
     assert isinstance(new_const_expr, Token) and new_const_expr.label=='SYMBOL'
     new_const = new_const_expr.value
     assert isinstance(new_const, str)
+    function = kb.function_shape(new_const)
+    if function is not None:            # (a function symbol as the witness, `w`: by its shape, `w_`, as the fact reads it)
+        new_const_expr, new_const = shape_head(new_const_expr, function), function
 
     # (1) parse `fact_expr`
     if not isinstance(fact_expr, list):
@@ -5686,6 +6409,7 @@ def generate_chain_transitivity(kb: KnowledgeBase, chain: list[str]) -> Knowledg
     # always a statement variable and a bare argument like `$a` defaults to a term
     # (see `is_bool`/`bool_expr`), and using the wrong one fails type-checking.
     n = len(chain)
+    chain = [op_token_of(op) for op in chain]
     known = {f.label for f in kb.all_theory() if f.filename.startswith(CHAIN_SOURCE) and f.label}    # (`chain = <= <` and `chain = >= >` share `=` with `=`)
     lines = []
     for k, rule in enumerate(chain_transitivity_rules(kb, chain)):
@@ -5702,8 +6426,9 @@ def chain_transitivity_rules(kb: KnowledgeBase, chain: list[str]) -> list[str]:
     # the rules a `chain` stands for, one for each ordered pair (i, j): `$a op_i $b and $b op_j $c
     # implies $a op_max(i,j) $c` -- the later relation absorbs the earlier one (`chain = <` is true,
     # `chain < =` would claim `a < b ∧ b = c ⇒ a = c`), labelled "chain-trans-R/S" after the two relations, "chain-trans-<=/<"
-    arg_is_bool = any(1 in kb.bool_sig(op) for op in chain)
+    arg_is_bool = any(1 in kb.bool_sig(kb.symbol_of(op, 2)) for op in chain)
     va, vb, vc = ('%A', '%B', '%C') if arg_is_bool else ('$a', '$b', '$c')
+    chain = [op_token_of(op) for op in chain]
     return [f'({va} {chain[i]} {vb}) and ({vb} {chain[j]} {vc}) implies ({va} {chain[max(i, j)]} {vc})'
             for i in range(len(chain)) for j in range(len(chain))]
 
@@ -5723,7 +6448,7 @@ def check_chain_transitivity(kb: KnowledgeBase, chain: list[str], filename: str)
         except KurtException:
             missing.append(rule)
     if missing:
-        raise KurtException(f'EvalError: with --strict, `chain {" ".join(chain)}` generates no rules: prove them before it '
+        raise KurtException(f'EvalError: with --strict, `chain {" ".join(op_token_of(op) for op in chain)}` generates no rules: prove them before it '
                             f'(each a fact, or one step from them) -- missing:\n' + '\n'.join(f'  show {m}' for m in missing))
     return kb
 
@@ -5760,6 +6485,7 @@ def generate_enumeration_rules(exprs: list[Expr], kb: KnowledgeBase) -> None:
     equal, either, iff = kb.role_symbol('equality'), kb.role_symbol('disjunction'), kb.role_symbol('equivalence')
     if member is None or equal is None or either is None or iff is None:
         return
+    member, equal, either, iff = op_token_of(member), op_token_of(equal), op_token_of(either), op_token_of(iff)   # (text: the tokens)
     left, right = brackets.split('$$$')
     root = kb
     while root.parent is not None and not (root.is_load_boundary or root.mode_str == 'root'):
@@ -5842,23 +6568,22 @@ def block_forbidding_declaration(kb: KnowledgeBase) -> Optional[str]:
 # the input lines of each file or shell session that were accepted, for `save` (see `read_eval_loop`)
 
 # the declarations that make a file's vocabulary (exported, todo 28; `const helper local` not)
-VOCABULARY_KEYWORDS = ('infix', 'prefix', 'postfix', 'brackets', 'arity', 'binder', 'nested', 'flat', 'sym', 'prop', 'chain', 'const',
+VOCABULARY_KEYWORDS = ('notation', 'infix', 'prefix', 'postfix', 'brackets', 'arity', 'binder', 'nested', 'flat', 'sym', 'prop', 'chain', 'const',
                        'alias', 'tex', 'lean')
 
 # the statements that declare how symbols are read (`sub` may appear in them, e.g. `arity sub 3`)
-DECLARATION_KEYWORDS = ('infix', 'prefix', 'postfix', 'brackets', 'arity', 'binder', 'nested', 'flat', 'sym', 'prop',
+DECLARATION_KEYWORDS = ('notation', 'infix', 'prefix', 'postfix', 'brackets', 'arity', 'binder', 'nested', 'flat', 'sym', 'prop',
                         'chain', 'var', 'const', 'alias', 'sort')
 
 # statements that only show something: not saved
-SHOWING_KEYWORDS = {'save', 'cert', 'help', 'hint', 'theory', 'syntax', 'info', 'list', 'summary',
+SHOWING_KEYWORDS = {'save', 'cert', 'help', 'hint', 'theory', 'syntax', 'info', 'summary',
                     'tokenize', 'parse', 'breakpoint', 'format'}
 # ... and those that only list something when they come without arguments
-LISTING_KEYWORDS = {'load', 'use', 'def', 'show', 'prefix', 'infix', 'postfix', 'brackets', 'arity', 'binder',
+LISTING_KEYWORDS = {'load', 'use', 'def', 'show', 'notation', 'prefix', 'infix', 'postfix', 'brackets', 'arity', 'binder',
                     'nested', 'flat', 'sym', 'sort', 'default', 'prop', 'chain', 'var', 'const', 'alias', 'builtin'}
-LIST_PROPERTY_KEYWORDS = ('prefix', 'infix', 'postfix', 'brackets', 'arity', 'binder', 'nested', 'flat',
+LIST_PROPERTY_KEYWORDS = ('prefix', 'infix', 'postfix', 'brackets', 'mixfix', 'arity', 'binder', 'nested', 'flat',
                           'sym', 'sort', 'prop', 'chain', 'var', 'const', 'alias')
-LIST_CATEGORIES = {'files', 'theory', 'use', 'def', 'syntax', 'symbols', 'declarations',
-                   *LIST_PROPERTY_KEYWORDS}
+NOTATION_KINDS = ('infix', 'prefix', 'postfix', 'brackets', 'mixfix', 'arity')     # (what `notation` alone lists, todo 73)
 
 def is_showing_statement(first_line: str, kb: Optional[KnowledgeBase] = None) -> bool:
     words = first_line.split(';')[0].split()
@@ -5890,7 +6615,10 @@ def apply_declaration_batch(kb: KnowledgeBase, apply: Callable[[KnowledgeBase], 
     line changed the symbol table. Running the batch first in a disposable child keeps a failed
     shell/LSP line from leaking its successful prefix into subsequent input.
     """
-    before = {symbol: (kb.is_const(symbol), tuple(kb.bool_sig(symbol))) for symbol in implicit_symbols}
+    def const_before(symbol: str) -> bool:
+        shape = kb.function_shape(symbol)       # (`binder max` moves the constant of `max__` back to `max`: not a new one)
+        return kb.is_const(symbol) or (shape is not None and kb.is_const(shape))
+    before = {symbol: (const_before(symbol), tuple(kb.bool_sig(symbol))) for symbol in implicit_symbols}
     trial = kb.push_level('sandbox', [])
     apply(trial)
     apply(kb)
@@ -5919,9 +6647,104 @@ def written_name(symbol: str, expr: Expr) -> str:
             return name
     return symbol
 
+def written_token(token: Expr) -> Optional[str]:
+    # the token of a declaration as the line has it (`∪` for `union`), None if it is the symbol itself
+    return str(token.origin) if isinstance(token, Token) and token.origin is not None else None
+
 def written_symbol(token: Expr, shown: str) -> str:
     # a declaration's symbol as the line has it: `tex ∪ \sqcup` is about `union`, and shown as written
     return str(token.origin) if isinstance(token, Token) and token.origin is not None else shown
+
+def shape_written(shape: str, token: str) -> str:
+    # the shape `shape` of an operator with its token written as `token`: (`_compose_`, `∘`) -> `_∘_`; a mixfix shape as it is
+    kind = shape_kind_token(shape)[0]
+    return infix_shape(token) if kind == 'infix' else prefix_shape(token) if kind == 'prefix' else postfix_shape(token) if kind == 'postfix' else shape
+
+def declared_name(symbol: str, kb: 'KnowledgeBase', written: Optional[str] = None) -> str:
+    # how a declaration about an existing symbol names it (todo 73): an operator by its shape (`_+_`, `-_`; with its token as
+    # written, `_∘_`), a function symbol by its shape too (`f_`, `g__`, or its notation `g(_,_)`, step 4), a bracket pair by
+    # its left bracket, anything else as it is
+    if '$$$' in symbol:
+        return symbol.split('$$$', 1)[0]
+    def function(name: str) -> str:
+        if written is not None and '(' in written:
+            return written                        # (already with its shape, `g(_,_)`)
+        shape = kb.get_arity_shape(name)
+        shown = written or name
+        return shape_notation(shown, shape) if shape is not None else shown + '_' * kb.get_arity(name)
+    if '_' in symbol and shape_kind_token(symbol)[0] and kb.is_shape(symbol):
+        if symbol.endswith('_') and not symbol.startswith('_') and kb.get_arity(symbol.rstrip('_')) == len(symbol) - len(symbol.rstrip('_')) \
+                and not kb.is_prefix(symbol):
+            return function(symbol.rstrip('_'))          # (a function symbol, `g__`)
+        return shape_written(symbol, written or op_token_of(symbol))
+    if kb.function_shape(symbol) is not None:
+        return function(symbol)
+    return written or symbol
+
+def output_declarations_str(kb: KnowledgeBase, name: str) -> str:
+    # the `tex` and `lean` lines of the symbols `name` names (`syntax -`: those of `_-_` and of `-_`, todo 73, step 4)
+    names = kb.symbols_named(name)
+    lines = [f'tex {declared_name(k, kb)} {v}' for k, v in sorted(kb.all_tex().items()) if k in names]
+    lines += [f'lean {lean_key_shown(k, kb)} {t}' for k, v in sorted(kb.all_lean().items()) if k.split(LEAN_PROFILE, 1)[0] in names
+              for _, t in sorted(v.items())]
+    return '\n'.join(lines)
+
+def object_str(kb: KnowledgeBase, name: str) -> str:
+    # `syntax c` for a name without notation: it is an object, applied by the space to one argument, curried (todo 73, step 4)
+    if (len(kb.symbols_named(name)) > 1 or kb.get_arity(name) > 0 or kb.is_binder(name) or kb.is_operator(name) or kb.is_shape(name)
+            or not (kb.is_declared(name) or kb.is_used(name) or kb.theory_str(symbol=name))):
+        return ''
+    return f'; `{name}` is an object: no notation, applied by the space (`{name} x`, curried)'
+
+def tuple_named(kb: KnowledgeBase, token: Expr, keyword: str, column: Optional[int]) -> Expr:
+    # `tex g(_,_) ...`, `lean sum_(_,_)_ ...` (a raw string): the function symbol `g`, named with the shape of its arguments
+    # as declared, written without spaces (todo 73, step 4) -- a token shaped `function` that says it; anything else as it is
+    if not (isinstance(token, Token) and token.label == 'STRING' and isinstance(token.value, str) and '(' in token.value):
+        return token
+    if TUPLE_SHAPE.fullmatch(token.value) is None:
+        if re.fullmatch(r'[^\s_(),]+[_(),]*\([_(),]*', token.value.split()[0]):
+            raise KurtException(f'EvalError: a shape is written without spaces, `{keyword} {token.value.split()[0]}...` (`{keyword} g(_,_) ...`)', column)
+        return token
+    name, shape = parse_tuple_shape(token.value, Token('SYMBOL', keyword, column))
+    declared = kb.get_arity_shape(name)
+    if declared != shape:
+        what = f'is declared `notation {shape_notation(name, declared)}`' if declared is not None else 'has no shape of its arguments (`notation ' + shape_notation(name, shape) + '` declares one)'
+        raise KurtException(f'EvalError: `{keyword}` names `{shape_notation(name, shape)}`, but `{name}` {what}', column)
+    return Token('STRING', name, token.column, origin=shape_notation(name, shape), shaped='function')
+
+def operator_by_shape(kb: KnowledgeBase, token: Expr, name: str, keyword: str, column: Optional[int]) -> None:
+    # todo 73 (decided 2026-12-05): a declaration about an existing operator names it by its shape, `lean _+_ $1 + $2`,
+    # `builtin -_ negate`, `real _+_ 0 1 2`, `prop _<_ 0` -- the token alone, `-`, may be two operators; a function symbol by
+    # its name (`tex f f($1)`)
+    fname = name if kb.function_shape(name) is not None else kb.function_base(name)
+    tupled = kb.get_arity_shape(fname) if fname is not None else None
+    if fname is not None and tupled is not None and not (isinstance(token, Token) and token.shaped == 'function'
+                                                         and isinstance(token.origin, str) and '(' in token.origin):
+        # todo 73, step 4: a symbol with a shape of its arguments is named as declared, `tex g(_,_) ...` (not `g_`)
+        written = str(token.origin) if isinstance(token, Token) and token.origin is not None else fname
+        given = name if not (isinstance(token, Token) and token.shaped == 'function') else written + '_' * kb.get_arity(fname)
+        raise KurtException(f'EvalError: `{keyword}` names `{fname}` as it is declared, `{shape_notation(written.rstrip("_"), tupled)}`, not `{given}`', column)
+    if name in UNSHAPED_INFIXES or kb.is_shape(name):
+        return
+    function = kb.function_shape(name)
+    if function is not None and not (isinstance(token, Token) and token.shaped == 'function'):
+        # todo 73, step 4: a function symbol too, `tex f_ f($1)` -- the shape says that it takes arguments
+        written = str(token.origin) if isinstance(token, Token) and token.origin is not None else name
+        raise KurtException(f'EvalError: `{keyword}` names a function symbol by its shape, `{written + function[len(name):]}`, not by its name `{written}`', column)
+    base = name.rstrip('_')
+    if base and base != name and not name.startswith(('_', '$', '%')) and '$$$' not in name:
+        # `f__` for `arity f 1`, `h_` for an undeclared `h`: a shape that names nothing
+        arity = kb.get_arity(base) if kb.is_arity_set(base) else None
+        holes = len(name) - len(base)
+        what = (f'the function symbol `{base}` takes {arity} argument(s)' if arity is not None
+                else f'`{base}` is no operator and no function symbol (declare it first: `notation {name} ...` or `arity {base} {holes}`)')
+        raise KurtException(f'EvalError: `{keyword}` names `{name}`, but {what}', column)
+    shapes = kb.operator_shapes(name)
+    if not shapes:
+        return
+    written = str(token.origin) if isinstance(token, Token) and token.origin is not None else name
+    shown = ' or '.join(f'`{shape_written(shape, written)}`' for shape in shapes)
+    raise KurtException(f'EvalError: `{keyword}` names an operator by its shape, {shown}, not by its token `{written}`', column)
 
 def declared_symbols_unaliased(keyword: str, args: list[Expr], kb: KnowledgeBase) -> list[Expr]:
     if not (keyword in ALIAS_RESOLVING_KEYWORDS or (kb.is_sort_name(keyword) and keyword != 'prop')):
@@ -5939,6 +6762,116 @@ def declared_symbols_unaliased(keyword: str, args: list[Expr], kb: KnowledgeBase
         return unaliased(a)
     return [arg(a) for a in args]
 
+def notation_declaration(arg: Expr, keyword_token: Token) -> tuple[str, tuple]:
+    # one shape of a `notation` line with its powers, `_+_ 60 60` (todo 73): what it declares, by the holes of the shape --
+    # a power for each hole at an end; `_t_` infix, `t_` prefix, `_t` postfix, `l_r` without powers brackets, `f__`
+    # without powers a function symbol (`arity f 2`), any other shape mixfix
+    shape_token, *powers = arg if isinstance(arg, list) else [arg]
+    values = [p.value for p in powers if isinstance(p, Token) and p.label == 'INT' and isinstance(p.value, int)]
+    if isinstance(shape_token, Token) and shape_token.label == 'SYMBOL' and isinstance(shape_token.value, str) \
+            and (shape_token.shaped == 'tuple' or not shape_token.shaped) and powers and len(values) < len(powers):
+        # `notation g (_,_)`, `notation sum_(_,_)_`: a shape is written without spaces (todo 73, step 4)
+        rest = ''.join(str(p.origin if p.origin is not None else p.value) for p in powers if isinstance(p, Token) and p.label != 'INT')
+        if rest and all(c in '_(),' for c in rest):
+            raise KurtException(f'EvalError: a shape is written without spaces, `notation {shape_token.origin or shape_token.value}{rest}`', keyword_token.column)
+    if isinstance(shape_token, Token) and shape_token.shaped == 'tuple' and isinstance(shape_token.value, str):
+        # `notation g(_,_)`: one argument, a pair; `notation sum_(_,_)_ 65`: the variable, the range, the body -- with the power
+        # of its last argument, a hole at its end, for a binder (`binder sum`); before, `arity g (_,_)`
+        name, shape = parse_tuple_shape(shape_token.value, keyword_token)
+        return 'arity', (name, len(shape), shape, function_power(shape_token.value, shape, values, keyword_token))
+    if not (isinstance(shape_token, Token) and shape_token.shaped == 'notation' and isinstance(shape_token.value, str)) \
+            or not all(isinstance(p, Token) and p.label == 'INT' and isinstance(p.value, int) for p in powers):
+        msg = create_usage('notation', [[], ['SHAPE', 'INT', '...']])
+        raise KurtException(f'EvalError: `notation` takes a shape with a power for each hole at its ends, e.g. `notation _+_ 60 60`, '
+                            f'`notation -_ 72`, `notation (_)` -- possible is:\n{msg}', keyword_token.column)
+    run = shape_token.value
+    written = str(shape_token.origin or run)
+    parts = notation_parts(run)
+    assert parts is not None
+    fixed = [part for part in parts if part != '_']
+    if len(fixed) == 1 and parts[0] != '_' and all(part == '_' for part in parts[1:]) and (len(parts) > 2 or not values):
+        return 'arity', (fixed[0], len(parts) - 1, None, function_power(written, (None,) * (len(parts) - 1), values, keyword_token))
+    outer = (parts[0] == '_') + (parts[-1] == '_')
+    if len(values) != outer:
+        raise KurtException(f'EvalError: `notation {written}` takes {outer} power(s), one for each hole at its ends, got {len(values)}', keyword_token.column)
+    if len(parts) == 3 and parts[0] == parts[2] == '_':
+        return 'infix', (parts[1], values[0], values[1])
+    if len(parts) == 2:
+        return ('prefix', (parts[0], values[0])) if parts[1] == '_' else ('postfix', (parts[1], values[0]))
+    if len(parts) == 3 and parts[1] == '_':
+        return 'brackets', (parts[0], parts[2])
+    mixfix = mixfix_parts(run)
+    if mixfix is None:
+        raise KurtException(f'EvalError: `{written}` is no shape Kurt can read: a shape with words between its holes has a hole at an end '
+                            f'(`if_then_else_`), and no two holes side by side', keyword_token.column)
+    lbp = values[0] if parts[0] == '_' else None
+    rbp = values[-1] if parts[-1] == '_' else None
+    return 'mixfix', (run, mixfix, lbp, rbp, written)
+
+def function_power(written: str, shape: Shape, values: list[int], keyword_token: Token) -> Optional[int]:
+    # the power of a function symbol's notation (todo 73, step 4): none, or one for its last argument, a hole at its end --
+    # how far a binder's body reaches (`notation sum_(_,_)_ 65`, then `binder sum`; without a power the body is one tight argument)
+    if not values:
+        return None
+    if len(values) > 1 or shape[-1] is not None:
+        raise KurtException(f'EvalError: `notation {written}` takes at most one power, of its last argument (for a binder: how far its '
+                            f'body reaches, `notation sum_(_,_)_ 65`)' if shape[-1] is None else
+                            f'EvalError: `notation {written}` takes no power: its last argument is a tuple, no hole', keyword_token.column)
+    if values[0] < 1:
+        raise KurtException(f'EvalError: the power of the last argument of `{written}` is a positive number, not {values[0]}', keyword_token.column)
+    return values[0]
+
+def notation_of_old(keyword: str, arg: Expr) -> Optional[str]:
+    # what an old declaration is as a `notation`: `infix + 60 60` -> `notation _+_ 60 60` (todo 73)
+    items = arg if isinstance(arg, list) else [arg]
+    if not all(isinstance(t, Token) for t in items):
+        return None
+    words = [str(t.origin if isinstance(t, Token) and t.origin is not None and t.label != 'SYMBOL' else t.value) if isinstance(t, Token) else '' for t in items]
+    names = [str(t.origin if t.origin is not None else t.value) for t in items if isinstance(t, Token)]
+    def bare(name: str, shape: str) -> str:
+        return f'"{shape}"' if name in (' ', ',') or not name.strip() else shape
+    if keyword == 'infix' and len(items) == 3:
+        return f'notation {bare(names[0], f"_{names[0]}_")} {words[1]} {words[2]}'
+    if keyword == 'prefix' and len(items) == 2:
+        return f'notation {names[0]}_ {words[1]}'
+    if keyword == 'postfix' and len(items) == 2:
+        return f'notation _{names[0]} {words[1]}'
+    if keyword == 'brackets' and len(items) == 2:
+        return f'notation {names[0]}_{names[1]}'
+    if keyword == 'arity' and items and isinstance(items[0], Token) and items[0].shaped == 'mixfix':
+        return ' '.join(['notation', names[0]] + words[1:])
+    return None
+
+def notation_of_sugar(keyword: str, arg: Expr, keyword_token: Token, kb: 'KnowledgeBase') -> Expr:
+    # `infix + 60 60` -> the `notation` item `_+_ 60 60` (todo 73, step 4): the token, not its shape
+    items = arg if isinstance(arg, list) else [arg]
+    usage = {'infix': '`infix + 60 60`', 'prefix': '`prefix - 72`', 'postfix': '`postfix ! 82`', 'brackets': '`brackets [ ]`'}[keyword]
+    tokens = [t for t in items if isinstance(t, Token)]
+    if len(tokens) != len(items) or not tokens:
+        raise KurtException(f'EvalError: write {usage}', keyword_token.column)
+    if any(t.shaped for t in tokens) or any(isinstance(t.value, str) and t.label == 'SYMBOL' and t.value != '_' and '_' in t.value for t in tokens):
+        shown = ' '.join(str(t.origin if t.origin is not None else t.value) for t in tokens)
+        raise KurtException(f'EvalError: `{keyword}` takes the token, {usage}, not a shape (`{keyword} {shown}`: the shape goes with `notation`)', keyword_token.column)
+    op, *powers = tokens
+    want = {'infix': 2, 'prefix': 1, 'postfix': 1, 'brackets': 0}[keyword]
+    if keyword == 'brackets':
+        if len(powers) != 1 or not isinstance(powers[0].value, str) or not isinstance(op.value, str):
+            raise KurtException(f'EvalError: `brackets` takes the left and the right bracket, {usage}', keyword_token.column)
+        right = powers[0]
+        shape, written, powers = f'{op.value}_{right.value}', f'{op.origin or op.value}_{right.origin or right.value}', []
+    else:
+        if len(powers) != want or not all(p.label == 'INT' for p in powers) or not isinstance(op.value, str):
+            raise KurtException(f'EvalError: `{keyword}` takes the token and {want} power(s), {usage}', keyword_token.column)
+        name, shown = op.value, str(op.origin if op.origin is not None else op.value)
+        shape, written = {'infix': (f'_{name}_', f'_{shown}_'), 'prefix': (f'{name}_', f'{shown}_'), 'postfix': (f'_{name}', f'_{shown}')}[keyword]
+    return [Token('SYMBOL', shape, op.column, origin=written, shaped='notation'), *powers]
+
+def old_declaration_hint(keyword: str, args: list[Expr]) -> str:
+    shown = [n for n in (notation_of_old(keyword, a) for a in args) if n is not None]
+    example = f'`{shown[0]}`' if shown else '`notation _+_ 60 60`'
+    listing = ' (alone, `{keyword}` lists them)'.replace('{keyword}', keyword) if keyword != 'arity' else ''
+    return f'an operator is declared by its shape with `notation`: {example}{listing}'
+
 def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label: str, kb: KnowledgeBase, line: int, filename: str, local: bool = False) -> KnowledgeBase:
     keyword = keyword_token.value
     assert isinstance(keyword, str)
@@ -5952,7 +6885,7 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
         kb = eval_keyword_expression(keyword_token, plain, input_line, label, kb, line, filename, local)
         return eval_keyword_expression(sort_token, plain, input_line, label, kb, line, filename, local)
 
-    if keyword in ('infix', 'prefix', 'postfix', 'prop', 'arity', 'binder', 'brackets', 'alias') or (
+    if keyword in ('notation', 'prop', 'arity', 'binder', 'alias') or (
             kb.is_sort_name(keyword) and keyword != 'prop'):
         # a declaration changes how a symbol is read: not for the symbols of a theory of Kurt
         # (`infix Nat 50 50`, `prop Nat`, found in the soundness review of 2026-09-29)
@@ -5960,8 +6893,13 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
             # `real ∈ Nat`: the sort of the elements of `Nat` (todo 34) -- about `Nat`, not `∈`
             return (kb.is_sort_name(keyword) and isinstance(a, list) and len(a) == 2 and isinstance(a[0], Token)
                     and isinstance(a[0].value, str) and CALCULATOR_MEMBERSHIP in kb.get_builtins(kb.get_alias(a[0].value) or a[0].value))
-        declared = [t.value for a in args for t in ((a[1:] if element_form(a) else a) if isinstance(a, list) else [a])[:2 if keyword == 'brackets' else 1]
+        declared = [t.value for a in args for t in ((a[1:] if element_form(a) else a) if isinstance(a, list) else [a])[:1]
                     if isinstance(t, Token) and isinstance(t.value, str)]
+        if keyword == 'notation':      # (the tokens of the shapes, `+` of `_+_`)
+            def tokens_of_shape(shape: str) -> list[str]:
+                tupled = TUPLE_SHAPE.fullmatch(shape)       # (`g(_,_)`: the function symbol `g`)
+                return [tupled.group(1)] if tupled else notation_parts(shape) or [shape]
+            declared = [part for shape in declared for part in tokens_of_shape(shape) if part != '_']
         reserved = sorted(symbol for symbol in declared if kb.is_sort_name(symbol))
         if reserved:
             hint = f' -- a subsort is declared with `sort {keyword} {reserved[0]}`' if kb.is_sort_name(keyword) and keyword != 'prop' else ''
@@ -5974,10 +6912,14 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
     if keyword in VOCABULARY_KEYWORDS or (kb.is_sort_name(keyword) and keyword != 'prop'):
         if kb.is_load_boundary or kb.mode_str == 'root':
             count = 2 if keyword == 'brackets' else (None if keyword in ('chain', 'nested', 'flat', 'sym') else 1)
-            names = {t.value for a in args for t in (a if isinstance(a, list) else [a])[:count]
+            names = {kb.symbol_of(t.value) for a in args for t in (a if isinstance(a, list) else [a])[:count]
                      if isinstance(t, Token) and isinstance(t.value, str) and t.label in ('SYMBOL', 'STRING')
                      and t.value[:1] not in ('$', '%')
                      and not (keyword == 'lean' and kb.is_sort_name(t.value))}   # (`lean real ℝ`: a sort's type, no symbol)
+            if keyword == 'notation':     # (a tuple shape by its function symbol, `g(_,_)`: `g`; a bracket pair by its two tokens, `(_)`: `(` and `)`)
+                names = {tupled.group(1) if (tupled := TUPLE_SHAPE.fullmatch(name)) else name for name in names}
+                names |= {part for name in list(names) if (parts := notation_parts(name)) is not None and len(parts) == 3
+                          and parts[1] == '_' for part in (parts[0], parts[2])}
             if local:
                 kb.local_vocabulary |= names
             else:
@@ -5991,24 +6933,42 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
             word = arg[0].value if isinstance(arg, list) and arg and isinstance(arg[0], Token) else None
             if isinstance(word, str) and word in keywords:
                 log(kb, f'  {word:<12} {keywords[word]}')
+                if word in KEYWORD_EXAMPLES:
+                    log(kb, '\n'.join(f'    {example}' for example in KEYWORD_EXAMPLES[word]))
             else:
                 log(kb, f'  `{word}` is not a keyword of Kurt -- `help` lists them')
     elif keyword == 'hint':
         eval_global_toggle(keyword, args, kb)
     elif keyword == 'calc':
+        # `calc on` is like a `use` of every true equation and comparison of numerals (doc/kurt-ref.md
+        # §10): so a declaration of the file, as `load` is -- at the top level, once, from this line on,
+        # not exported, and no `calc off`, which would take axioms back (2026-12-04; before, a switch
+        # anywhere, also inside a proof)
         match args:
-            case [] | [[Token(label='SYMBOL', value='on' | 'off')]]:
+            case []:
                 eval_global_toggle(keyword, args, kb)
+            case [[Token(label='SYMBOL', value='off')]]:
+                raise KurtException('EvalError: there is no `calc off` -- `calc on` is like a `use` of the true equations and comparisons '
+                                    'of numbers, and axioms are not taken back; a file that should not compute does not say `calc on`',
+                                    keyword_token.column)
+            case [[Token(label='SYMBOL', value='on')]]:
+                if not (kb.is_load_boundary or kb.mode_str == 'root'):
+                    raise KurtException(f'EvalError: `calc on` is not allowed inside `{kb.mode_str}` -- it holds for the whole file: '
+                                        'write it at the top level, e.g. after the `load` lines', keyword_token.column)
+                if kb.calc:
+                    raise KurtException('EvalError: `calc on` is already on in this file -- it is said once', keyword_token.column)
+                kb.calc = True
             case _:
                 msg = create_usage(keyword, [[], ['on'], ['off']])
-                raise KurtException(f'EvalError: wrong arguments, possible is:\n{msg}\n(a symbol is bound to the calculator with `builtin`, e.g. `builtin + add`)', keyword_token.column)
+                raise KurtException(f'EvalError: wrong arguments, possible is:\n{msg}\n(a symbol is bound to the calculator with `builtin`, e.g. `builtin _+_ add`)', keyword_token.column)
     elif keyword == 'builtin':
         if len(args) == 0:
             if printing():
-                bound = sorted({s: kb.all_builtins.get(s, []) + kb.all_roles.get(s, []) for s in {*kb.all_builtins, *kb.all_roles}}.items())
-                log(kb, '\n'.join(f'builtin {shown_builtin_symbol(sym)} {", ".join(roles)}' for sym, roles in bound) or '; no builtins')
+                bound = sorted({s: kb.all_builtins.get(s, []) + kb.all_roles.get(s, []) for s in {*kb.all_builtins, *kb.all_roles}}.items(),
+                               key=lambda item: (shown_builtin_symbol(item[0]), item[0]))      # (in the order of their names, `or` with the `o`)
+                log(kb, '\n'.join(f'builtin {shown_builtin_symbol(sym) if "$$$" in sym else declared_name(sym, kb)} {", ".join(roles)}' for sym, roles in bound) or '; no builtins')
         else:
-            # `builtin + add, < lt`: a calculator operation; `builtin iff equivalence`: a role of the
+            # `builtin _+_ add, _<_ lt`: a calculator operation; `builtin _iff_ equivalence`: a role of the
             # engine -- like axioms, so not with `--strict` outside the trusted theories, and not for
             # the symbols of a trusted theory
             check_strict(keyword, filename)
@@ -6025,10 +6985,12 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                             raise KurtException(f'EvalError: the role `{role}` of the engine can only be given by a theory that comes with Kurt (or one found via `-p`) -- it changes what the engine derives{unsaved_note(filename)}', keyword_token.column)
                         pair = next((l for node in kb.levels() for r, l in node.brackets.items() if r == right), None)
                         if not kb.is_lbracket(left) or pair != left:
-                            raise KurtException(f'EvalError: `{left} {right}` is not a declared bracket pair -- declare it first with `brackets {left} {right}`', keyword_token.column)
+                            raise KurtException(f'EvalError: `{left} {right}` is not a declared bracket pair -- declare it first with `notation {left}_{right}`', keyword_token.column)
                         bindings.append((f'{left}$$${right}', role, f'{left} {right}'))
                     case [Token(label='SYMBOL', value=symbol), Token(label='SYMBOL', value=role)] if isinstance(symbol, str) and isinstance(role, str):
                         shown_symbol = symbol
+                        operator_by_shape(kb, arg[0], symbol, keyword, keyword_token.column)
+                        symbol = kb.symbol_of(symbol, 1 if role in ('negate', 'negation') else 2)
                         if role in BRACKET_ROLES:
                             raise KurtException(f'EvalError: `{role}` is a role of a bracket pair: give both brackets, e.g. `builtin [ ] {role}`', keyword_token.column)
                         if role in ENGINE_ROLES and not is_trusted_file(filename):
@@ -6036,10 +6998,10 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                         if role not in known:
                             raise KurtException(f'EvalError: `{role}` is not built into Kurt -- a calculator operation ({", ".join(CALCULATOR_ROLES)}) or a role of the engine ({", ".join(ENGINE_ROLES)})', keyword_token.column)
                         if role == 'multiply' and kb.is_sym(symbol) and has_matrix_literals(kb):
-                            raise KurtException(f'EvalError: `{symbol}` is `sym`, but the product of matrices isn\'t commutative -- with matrix literals, `multiply` only for an operator without `sym`', keyword_token.column)
+                            raise KurtException(f'EvalError: `{shown_symbol}` is `sym`, but the product of matrices isn\'t commutative -- with matrix literals, `multiply` only for an operator without `sym`', keyword_token.column)
                         if kb.is_lbracket(symbol) or kb.is_rbracket(symbol):
-                            raise KurtException(f'EvalError: `{symbol}` is a bracket, and a bracket pair only takes a role of a bracket pair ({", ".join(BRACKET_ROLES)}), with both brackets', keyword_token.column)
-                        bindings.append((symbol, role, shown_symbol))
+                            raise KurtException(f'EvalError: `{shown_symbol}` is a bracket, and a bracket pair only takes a role of a bracket pair ({", ".join(BRACKET_ROLES)}), with both brackets', keyword_token.column)
+                        bindings.append((symbol, role, declared_name(symbol, kb, written_token(arg[0]))))
                     case _:
                         msg = create_usage(keyword, [[], ['SYMBOL', 'ROLE'], ['LEFT', 'RIGHT', 'ROLE']])
                         raise KurtException(f'EvalError: wrong arguments, possible is:\n{msg}', keyword_token.column)
@@ -6052,62 +7014,6 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                 if printing():
                     what = 'computed by the calculator' if role in CALCULATOR_ROLES else f'the engine\'s {role}'
                     log(kb, f'builtin {shown_symbol} {role}', Reason(str(line), what), kb.level)
-    elif keyword == 'list':
-        first = args[0] if args else []
-        if len(args) > 1 or not isinstance(first, list) or not all(isinstance(t, Token) and t.label == 'STRING' for t in first):
-            raise KurtException('EvalError: use `list SOURCE` or `list CATEGORY SOURCE`', keyword_token.column)
-        words: list[str] = []
-        for t in first:
-            assert isinstance(t, Token) and isinstance(t.value, str)
-            words.append(t.value)
-        if len(words) > 2:
-            raise KurtException('EvalError: use `list SOURCE` or `list CATEGORY SOURCE`', keyword_token.column)
-
-        category: Optional[str] = None
-        source_selector: Optional[str] = None
-        if not words:
-            category = 'files'
-        elif words[0] in LIST_CATEGORIES or kb.is_sort_name(words[0]):
-            category = words[0]
-            source_selector = words[1] if len(words) == 2 else None
-        elif len(words) == 1:
-            source_selector = words[0]
-        else:
-            raise KurtException(f'EvalError: `{words[0]}` is not a list category; write `list CATEGORY SOURCE`')
-
-        if category == 'files':
-            if source_selector is not None:
-                raise KurtException('EvalError: `list files` does not take a source')
-            msg = kb.loaded_files_str().strip()
-        else:
-            source = kb.resolve_loaded_file(source_selector) if source_selector is not None else None
-            if category == 'sort':
-                msg = kb.sort_names_str_all_levels(source=source).strip()
-            elif category is not None and kb.is_sort_name(category):
-                msg = kb.sort_signature_str_all_levels(category, source=source).strip()
-            elif category in LIST_PROPERTY_KEYWORDS:
-                msg = kb.dict_or_set_str_all_levels(category, source=source).strip()
-            elif category in ('syntax', 'symbols', 'declarations'):
-                msg = kb.syntax_str_all_levels(source=source).strip()
-            elif category in ('use', 'def'):
-                msg = kb.theory_str(keyword=category, source=source, locations=source is not None).strip()
-            elif category == 'theory':
-                msg = kb.theory_str(source=source, locations=source is not None).strip()
-            else:
-                declarations = kb.syntax_str_all_levels(source=source).strip()
-                formulas = kb.theory_str(source=source, locations=True).strip()
-                parts = [part for part in (declarations, formulas) if part]
-                msg = '\n'.join(parts)
-
-            if source is not None:
-                basename = os.path.basename(source)
-                shown = source if basename in kb._ambiguous_origin_basenames() else basename
-                msg = f'; retained content from {shown}\n{msg}' if msg else f'; no retained content from {shown}'
-            elif not msg:
-                msg = f'; no {category}'
-        if printing():
-            log(kb, msg)
-
     elif keyword == 'load':
         if len(args) == 0:
             log(kb, kb.loaded_files_str().strip())
@@ -6217,7 +7123,8 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                 match arg:
                     case [Token(label='STRING'|'SYMBOL', value=s)]:
                         assert isinstance(s, str)
-                        info = kb.syntax_str_all_levels(s).strip()
+                        info = ('\n'.join(filter(None, (kb.syntax_str_all_levels(s).strip(), output_declarations_str(kb, s), object_str(kb, s))))
+                                or f'; nothing known about `{s}`')
                         if len(info) > 0:
                             msg += info + '\n'
                     case _:
@@ -6228,85 +7135,74 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
             log(kb, msg)
     elif keyword == 'info':
         match args:
+            case []:
+                # alone: `syntax` and `theory`, every declaration and every fact (todo 73, step 4)
+                msg = '\n'.join(part for part in (kb.syntax_str_all_levels().strip(), kb.theory_str(locations=True).strip()) if part)
             case [[Token(label='STRING'|'SYMBOL', value=s)]] if isinstance(s, str):
                 declarations = kb.syntax_str_all_levels(s).strip()
-                facts = kb.theory_str(symbol=s, locations=True).strip()
+                facts = kb.theory_str(symbol=kb.symbols_named(s), locations=True).strip()
                 parts = [part for part in (declarations, facts) if part]
                 msg = '\n'.join(parts) if parts else f'; nothing known about `{s}`'
             case _:
-                usage = create_usage(keyword, [['SYMBOL']])
+                usage = create_usage(keyword, [[], ['SYMBOL']])
                 raise KurtException(f'EvalError: wrong arguments (their number or kind), possible is:\n{usage}', keyword_token.column)
         if printing():
             log(kb, msg)
-    elif keyword == 'prefix':
-        if len(args) == 0:
+    elif keyword in ('prefix', 'infix', 'postfix', 'brackets'):
+        # todo 73, step 4: sugar for `notation` by the token, `infix + 60 60` is `notation _+_ 60 60`; alone, the list of its kind
+        if not args:
             log(kb, kb.dict_or_set_str_all_levels(keyword))
+            return kb
+        proof_block = block_forbidding_declaration(kb)
+        if proof_block is not None:       # (the keyword as written, not the `notation` it stands for)
+            raise KurtException(f'EvalError: `{keyword}` is not allowed inside `{proof_block}` -- declare it before the proof', keyword_token.column)
+        return eval_keyword_expression(Token('SYMBOL', 'notation', keyword_token.column), [notation_of_sugar(keyword, arg, keyword_token, kb) for arg in args],
+                                       input_line, label, kb, line, filename, local)
+    elif keyword == 'notation':
+        if len(args) == 0:
+            log(kb, '\n'.join(filter(None, (kb.dict_or_set_str_all_levels(kind).strip() for kind in NOTATION_KINDS))))
         proof_block = block_forbidding_declaration(kb) if args else None
         if proof_block is not None:
-            raise KurtException(f'EvalError: `prefix` is not allowed inside `{proof_block}` -- declare it before the proof', keyword_token.column)
-        new_stuff = []
-        for arg in args:
-            match arg:
-                case [Token(label='STRING'|'SYMBOL', value=op), Token(label='INT', value=rbp)]:
-                    assert isinstance(op, str)
-                    assert isinstance(rbp, int)
-                    new_stuff.append((op, rbp))    # first collect
-                case _:
-                    msg = create_usage(keyword, [[], ['STRING', 'INT']])
-                    raise KurtException(f'EvalError: wrong arguments (their number or kind), possible is:\n{msg}', keyword_token.column)
-        apply_declaration_batch(kb, lambda target: [target.add_prefix(op, rbp) for op, rbp in new_stuff])
-    elif keyword == 'postfix':
-        if len(args) == 0:
-            log(kb, kb.dict_or_set_str_all_levels(keyword))
-        proof_block = block_forbidding_declaration(kb) if args else None
-        if proof_block is not None:
-            raise KurtException(f'EvalError: `postfix` is not allowed inside `{proof_block}` -- declare it before the proof', keyword_token.column)
-        new_stuff = []
-        for arg in args:
-            match arg:
-                case [Token(label='STRING'|'SYMBOL', value=op), Token(label='INT', value=lbp)]:
-                    assert isinstance(op, str)
-                    assert isinstance(lbp, int)
-                    new_stuff.append((op, lbp))    # first collect
-                case _:
-                    msg = create_usage(keyword, [[], ['STRING', 'INT']])
-                    raise KurtException(f'EvalError: wrong arguments (their number or kind), possible is:\n{msg}', keyword_token.column)
-        apply_declaration_batch(kb, lambda target: [target.add_postfix(op, lbp) for op, lbp in new_stuff])
-    elif keyword == 'infix':
-        if len(args) == 0:
-            log(kb, kb.dict_or_set_str_all_levels(keyword))
-        proof_block = block_forbidding_declaration(kb) if args else None
-        if proof_block is not None:
-            raise KurtException(f'EvalError: `infix` is not allowed inside `{proof_block}` -- declare it before the proof', keyword_token.column)
-        new_stuff = []
-        for arg in args:
-            match arg:
-                case [Token(label='STRING'|'SYMBOL', value=op), Token(label='INT', value=lbp), Token(label='INT', value=rbp)]:
-                    assert isinstance(op, str)
-                    assert isinstance(lbp, int)
-                    assert isinstance(rbp, int)
-                    new_stuff.append((op, lbp, rbp))    # first collect
-                case _:
-                    msg = create_usage(keyword, [[], ['STRING', 'INT', 'INT']])
-                    raise KurtException(f'EvalError: wrong arguments (their number or kind), possible is:\n{msg}', keyword_token.column)
-        apply_declaration_batch(kb, lambda target: [target.add_infix(op, lbp, rbp) for op, lbp, rbp in new_stuff])
+            raise KurtException(f'EvalError: `notation` is not allowed inside `{proof_block}` -- declare it before the proof', keyword_token.column)
+        notations = [notation_declaration(arg, keyword_token) for arg in args]
+        def declare(target: KnowledgeBase) -> None:
+            for kind, item in notations:
+                match kind, item:
+                    case 'infix', (op, lbp, rbp):
+                        target.add_infix(op, lbp, rbp)
+                    case 'prefix', (op, rbp):
+                        target.add_prefix(op, rbp)
+                    case 'postfix', (op, lbp):
+                        target.add_postfix(op, lbp)
+                    case 'brackets', (left, right):
+                        target.add_brackets(left, right)
+                    case 'arity', (op, n, shape, power):
+                        target.add_arity(op, n, shape, power)
+                    case 'mixfix', (op, parts, lbp, rbp, written):
+                        target.add_mixfix(op, parts, lbp, rbp, written)
+        bracket_symbols = tuple(symbol for kind, item in notations if kind == 'brackets' for symbol in item)
+        apply_declaration_batch(kb, declare, bracket_symbols)
     elif keyword == 'arity':
         if len(args) == 0:
-            log(kb, kb.dict_or_set_str_all_levels(keyword))
+            log(kb, kb.dict_or_set_str_all_levels(keyword, plain=True))      # (the plain function symbols, not `notation g(_,_)`)
         proof_block = block_forbidding_declaration(kb) if args else None
         if proof_block is not None:
             raise KurtException(f'EvalError: `arity` is not allowed inside `{proof_block}` -- declare it before the proof', keyword_token.column)
         new_arities: list[tuple[str, int, Optional[Shape]]] = []
         for arg in args:
             match arg:
+                case [Token(label='SYMBOL', shaped='mixfix'), *_]:
+                    raise KurtException(f'EvalError: {old_declaration_hint(keyword, args)}', keyword_token.column)
                 case [Token(label='STRING'|'SYMBOL', value=op), Token(label='INT', value=arity)]:
                     assert isinstance(op, str)
                     assert isinstance(arity, int)
                     new_arities.append((op, arity, None))    # first collect
+                case [Token(label='STRING'|'SYMBOL', value=op), Token(value=str() as holes, glued=True), *_] if isinstance(op, str) and holes and not holes.strip('_'):
+                    raise KurtException(f'EvalError: `arity` takes the name of the function symbol, `arity {op} N` -- or write `notation {op}{holes}`', keyword_token.column)
                 case [Token(label='STRING'|'SYMBOL', value=op), *shape_tokens] if shape_tokens and isinstance(op, str):
-                    # `arity g (_, _)`, `arity sum _ (_, _) _`: the arguments by their shape
+                    # todo 73, step 4: the shape of the arguments is a notation, `notation g(_,_)` (before, `arity g (_,_)`)
                     shape = parse_shape(shape_tokens, keyword_token)
-                    new_arities.append((op, len(shape), shape))
+                    raise KurtException(f'EvalError: the shape of the arguments is a notation: `notation {shape_notation(op, shape)}` (`arity` takes a number: `arity f 2` is `notation f__`)', keyword_token.column)
                 case _:
                     msg = create_usage(keyword, [[], ['STRING', 'INT'], ['STRING', 'SHAPE']])
                     raise KurtException(f'EvalError: wrong arguments (their number or kind), possible is:\n{msg}', keyword_token.column)
@@ -6335,21 +7231,20 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
         proof_block = block_forbidding_declaration(kb) if args else None
         if proof_block is not None:
             raise KurtException(f'EvalError: `binder` is not allowed inside `{proof_block}` -- declare it before the proof', keyword_token.column)
-        new_binders: list[tuple[str, int]] = []
+        new_binders: list[str] = []
         for arg in args:
             match arg:
                 case [Token(label='STRING'|'SYMBOL', value=op)]:
                     assert isinstance(op, str)
-                    if kb.is_infix(op):     # its power is the one of `infix` (`binder |`)
-                        new_binders.append((op, 0))
-                        continue
-                    raise KurtException(f'EvalError: `binder {op}` needs the binding power of its body, as `infix` needs its powers: `binder {op} {BINDER_POWER_EXAMPLE}` (`{space_rbp}` for a body that is one tight argument, as `f x`)', keyword_token.column)
+                    new_binders.append(kb.symbol_of(op, 2) if kb.is_infix(op) else op)    # (an infix binder, `binder |`: its power is the infix one)
                 case [Token(label='STRING'|'SYMBOL', value=op), Token(label='INT', value=power)]:
-                    assert isinstance(op, str) and isinstance(power, int)
-                    new_binders.append((op, power))
+                    # todo 73, step 4: the power of the body is a part of the notation (before, `binder sum 65`)
+                    shape = kb.get_arity_shape(str(op))
+                    written = shape_notation(str(op), shape) if shape is not None else f'{op}{"_" * max(kb.get_arity(str(op)), 2)}'
+                    raise KurtException(f'EvalError: the power of the body goes with the notation, `notation {written} {power}`, then `binder {op}`', keyword_token.column)
                 case _:
                     raise_declaration_usage(keyword, arg, keyword_token)
-        apply_declaration_batch(kb, lambda target: [target.add_binder(op, power) for op, power in new_binders], tuple(op for op, _ in new_binders))
+        apply_declaration_batch(kb, lambda target: [target.add_binder(op) for op in new_binders], tuple(new_binders))
     elif keyword == 'chain':
         if len(args) == 0:
             log(kb, kb.dict_or_set_str_all_levels(keyword))
@@ -6367,7 +7262,7 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                 match op_token:
                     case Token(label='STRING'|'SYMBOL', value=op):
                         assert isinstance(op, str)
-                        chain.append(op)
+                        chain.append(kb.symbol_of(op, 2))
                     case _:
                         msg = create_usage(keyword, [[], ['STRING', 'STRING'], ['STRING', 'STRING', 'STRING'], ['STRING', 'STRING', 'STRING', 'STRING']])
                         raise KurtException(f'EvalError: wrong arguments (their number or kind), possible is:\n{msg}', keyword_token.column)
@@ -6437,6 +7332,7 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
         if new_stuff:
             check_strict(keyword, filename)     # a claim about the operator, like an axiom
         check_not_frozen(new_stuff, keyword, filename, kb)
+        new_stuff = [kb.symbol_of(op, 2) for op in new_stuff]
         apply_declaration_batch(kb, lambda target: [target.add_flat(op) for op in new_stuff], tuple(new_stuff))
     elif keyword == 'sym':
         if len(args) == 0:
@@ -6454,10 +7350,11 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                     raise_declaration_usage(keyword, arg, keyword_token)
         if new_stuff:
             check_strict(keyword, filename)     # a claim about the operator, like an axiom
+        new_stuff = [kb.symbol_of(op, 2) for op in new_stuff]
         check_not_frozen(new_stuff, keyword, filename, kb)
         for op in new_stuff:
             if 'multiply' in kb.get_builtins(op) and has_matrix_literals(kb):
-                raise KurtException(f'EvalError: `{op}` multiplies matrices (`builtin {op} multiply`), which isn\'t commutative -- no `sym` for it', keyword_token.column)
+                raise KurtException(f'EvalError: `{op_token_of(op)}` multiplies matrices (`builtin {op_token_of(op)} multiply`), which isn\'t commutative -- no `sym` for it', keyword_token.column)
         apply_declaration_batch(kb, lambda target: [target.add_sym(op) for op in new_stuff], tuple(new_stuff))
     elif keyword == 'sort':
         if len(args) == 0:
@@ -6493,7 +7390,9 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
 
     elif keyword == 'default':
         # `default real`: from this line on, a symbol of this file without a declared or inferred
-        # sort gets it (`infer_line_sorts`); the last `default` counts, and it doesn't cross `load`
+        # sort gets it (`infer_line_sorts`); it doesn't cross `load`. Once, at the top level (or once in a
+        # `sandbox`/`expect`, whose content is discarded): a second one would change, in the middle of
+        # the file, the sort a reader has to look up for a new name (2026-12-04, as `calc on`)
         if len(args) == 0:
             current = kb.current_default()
             log(kb, f'default {current[0]}' if current is not None else '; no default sort')
@@ -6510,6 +7409,9 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
             raise KurtException('EvalError: `prop` can not be the default sort -- what is a statement is decided by its place', keyword_token.column)
         if not kb.is_sort_name(sort):
             raise KurtException(f'EvalError: `{sort}` is not a sort -- declare it first with `sort {sort}`', keyword_token.column)
+        if kb.default_sort is not None:
+            raise KurtException(f'EvalError: `default {kb.default_sort[0]}` is already in force since line {kb.default_sort[2]} -- '
+                                'a file says `default` once, at the top level, so that a new name has one sort from there on', keyword_token.column)
         location = run_state.current_line[0]
         kb.default_sort = (sort, location[0] if location is not None else filename, location[1] if location is not None else line)
 
@@ -6517,28 +7419,44 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
         if len(args) == 0:
             log(kb, kb.sort_signature_str_all_levels(keyword))
         new_signatures: list[tuple[str, list[int]]] = []
+        to_print: list[tuple[str, list[int], Optional[str]]] = []
         for arg in args:
             if not isinstance(arg, list) or not arg or not isinstance(arg[0], Token) or arg[0].label not in ('STRING', 'SYMBOL') or not isinstance(arg[0].value, str):
                 raise KurtException(f'EvalError: `{keyword}` expects a symbol followed by zero or more positions', keyword_token.column)
             op = arg[0].value
             if kb.is_sort_name(op):
-                raise KurtException(f'EvalError: `{op}` is a sort, not a symbol -- a subsort is declared with `sort {keyword} {op}`', keyword_token.column)
+                raise KurtException(f'EvalError: `{out_symbol(op, kb)}` is a sort, not a symbol -- a subsort is declared with `sort {keyword} {op}`', keyword_token.column)
             positions = [position.value for position in arg[1:]
                          if isinstance(position, Token) and position.label == 'INT' and isinstance(position.value, int)]
             if len(positions) != len(arg) - 1:
                 raise KurtException(f'EvalError: `{keyword}` positions must be integers', keyword_token.column)
             if kb.is_rbracket(op):
-                raise KurtException(f'EvalError: declare `{keyword}` on the left bracket of a bracket pair, not `{op}`')
+                raise KurtException(f'EvalError: declare `{keyword}` on the left bracket of a bracket pair, not `{out_symbol(op, kb)}`')
+            if not positions and (kb.is_arity_set(op) or kb.is_prefix(op) or kb.is_infix(op) or kb.is_postfix(op)):
+                # (without places, `set f` declares an object: for an operator, the place of its value is written)
+                raise KurtException(f'EvalError: `{out_symbol(op, kb)}` is an operator, not an object -- the sort of its values is '
+                                    f'declared with the place 0, `{keyword} {declared_name(op, kb, written_token(arg[0]))} 0`', keyword_token.column)
             if kb.is_lbracket(op):
                 right = next(r for node in kb.levels() for r, left in node.brackets.items() if left == op)
                 op = f'{op}$$${right}'
+            operator_by_shape(kb, arg[0], op, keyword, keyword_token.column)
+            to_print.append((op, positions or [0], written_token(arg[0])))
+            shapes = kb.operator_shapes(op) if not kb.is_shape(op) else []
+            if len(shapes) > 1:
+                # (a token of two operators, `complex - 0 1 2`: the signature of both, `_-_` and `-_`)
+                new_signatures += [(shape, [p for p in positions if p <= (2 if shape_kind_token(shape)[0] == 'infix' else 1)] or [0])
+                                   for shape in shapes]
+                continue
+            op = kb.symbol_of(op, max(positions) if positions else None)
             new_signatures.append((op, positions or [0]))
         apply_declaration_batch(kb, lambda target: [target.add_sort_signature(keyword, op, positions)
                                                     for op, positions in new_signatures])
         if printing():
-            for op, positions in new_signatures:      # (as `var x` shows `added variable`: the sort that was declared)
-                shown = 'numbers' if op == NUMBERS_KEY else op.split('$$$', 1)[0]
-                places = '' if positions == [0] else ' ' + ' '.join(str(p) for p in positions)
+            for op, positions, written in to_print:   # (as `var x` shows `added variable`: the sort that was declared)
+                op = op if op == NUMBERS_KEY else kb.symbol_of(op, max(positions))     # (`complex - 0 1 2` once, for both of its shapes)
+                shown = 'numbers' if op == NUMBERS_KEY else declared_name(op, kb, written)
+                operator = kb.is_arity_set(op) or kb.is_prefix(op) or kb.is_infix(op) or kb.is_postfix(op)
+                places = '' if positions == [0] and not operator else ' ' + ' '.join(str(p) for p in positions)
                 log(kb, f'{keyword} {shown}{places}', Reason(str(line), 'sort declared', 'declaration'), kb.level)
 
     elif keyword == 'prop':
@@ -6546,13 +7464,15 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
             log(kb, kb.dict_or_set_str_all_levels(keyword))
         new_signatures: list[tuple[str, list[int]]] = []
         for args_i in args:
+            if isinstance(args_i, list) and args_i and isinstance(args_i[0], Token) and isinstance(args_i[0].value, str):
+                operator_by_shape(kb, args_i[0], args_i[0].value, keyword, keyword_token.column)
             match args_i:
                 case []:
                     assert False, 'BUG: empty args in `prop` should have been caught earlier'
                 case [Token(label='STRING'|'SYMBOL', value=op)]:
                     assert isinstance(op, str)
                     if kb.is_rbracket(op):
-                        raise KurtException(f'EvalError: declare `prop` on the left bracket of a bracket pair, not `{op}`')
+                        raise KurtException(f'EvalError: declare `prop` on the left bracket of a bracket pair, not `{out_symbol(op, kb)}`')
                     if kb.is_lbracket(op):
                         right = next(r for node in kb.levels() for r, left in node.brackets.items() if left == op)
                         op = f'{op}$$${right}'
@@ -6561,7 +7481,7 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                     assert isinstance(op, str)
                     assert isinstance(a, int)
                     if kb.is_rbracket(op):
-                        raise KurtException(f'EvalError: declare `prop` on the left bracket of a bracket pair, not `{op}`')
+                        raise KurtException(f'EvalError: declare `prop` on the left bracket of a bracket pair, not `{out_symbol(op, kb)}`')
                     if kb.is_lbracket(op):
                         right = next(r for node in kb.levels() for r, left in node.brackets.items() if left == op)
                         op = f'{op}$$${right}'
@@ -6570,7 +7490,7 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                     assert isinstance(op, str)
                     assert isinstance(a, int) and isinstance(b, int)
                     if kb.is_rbracket(op):
-                        raise KurtException(f'EvalError: declare `prop` on the left bracket of a bracket pair, not `{op}`')
+                        raise KurtException(f'EvalError: declare `prop` on the left bracket of a bracket pair, not `{out_symbol(op, kb)}`')
                     if kb.is_lbracket(op):
                         right = next(r for node in kb.levels() for r, left in node.brackets.items() if left == op)
                         op = f'{op}$$${right}'
@@ -6579,7 +7499,7 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                     assert isinstance(op, str)
                     assert isinstance(a, int) and isinstance(b, int) and isinstance(c, int)
                     if kb.is_rbracket(op):
-                        raise KurtException(f'EvalError: declare `prop` on the left bracket of a bracket pair, not `{op}`')
+                        raise KurtException(f'EvalError: declare `prop` on the left bracket of a bracket pair, not `{out_symbol(op, kb)}`')
                     if kb.is_lbracket(op):
                         right = next(r for node in kb.levels() for r, left in node.brackets.items() if left == op)
                         op = f'{op}$$${right}'
@@ -6587,7 +7507,18 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                 case _:
                     msg = create_usage(keyword, [[], ['STRING', 'INT'], ['STRING', 'INT', 'INT'], ['STRING', 'INT', 'INT', 'INT']])
                     raise KurtException(f'EvalError: wrong arguments (their number or kind), possible is:\n{msg}', keyword_token.column)
+        new_signatures = [(symbol, positions) for op, positions in new_signatures
+                          for symbol in (kb.symbols_of(op) if max(positions) == 0 else [kb.symbol_of(op, max(positions))])]
         apply_declaration_batch(kb, lambda target: [target.add_bool(op, positions) for op, positions in new_signatures])
+        if printing():
+            logged: set[tuple[str, str]] = set()
+            for op, positions in new_signatures:      # (as `real x` shows `sort declared`)
+                shown = declared_name(op, kb)
+                operator = kb.is_arity_set(op) or kb.is_prefix(op) or kb.is_infix(op) or kb.is_postfix(op)
+                places = '' if positions == [0] and not operator else ' ' + ' '.join(str(p) for p in positions)
+                if (shown, places) not in logged:     # (once for the shapes of a token, `prop proves 0`)
+                    logged.add((shown, places))
+                    log(kb, f'prop {shown}{places}', Reason(str(line), 'statement places declared', 'declaration'), kb.level)
     elif keyword == 'var':
         if len(args) == 0:
             log(kb, kb.dict_or_set_str_all_levels(keyword))
@@ -6601,8 +7532,10 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                     new_stuff.append(op)    # first collect
                 case _:
                     raise_declaration_usage(keyword, args_i, keyword_token)
+        written = new_stuff
+        new_stuff = [symbol for op in written for symbol in kb.symbols_of(op)]
         apply_declaration_batch(kb, lambda target: [target.add_var(op) for op in new_stuff])
-        for op in new_stuff:
+        for op in dict.fromkeys(out_symbol(kb.symbol_of(op), kb) for op in written):
             if printing():
                 log(kb, f'var {op}', Reason(str(line), 'added variable', 'declaration'), kb.level)
     elif keyword == 'const':
@@ -6618,13 +7551,15 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                     new_stuff.append(op)    # first collect
                 case _:
                     raise_declaration_usage(keyword, args_i, keyword_token)
+        written = new_stuff
+        new_stuff = [symbol for op in written for symbol in kb.symbols_of(op)]
         def add_constants(target: KnowledgeBase) -> None:
             for op in new_stuff:
                 if op[0] in ['$', '%']:
-                    raise KurtException(f'EvalError: symbol `{op}` starts with `{op[0]}`, so it is always a variable and can not be declared a constant', keyword_token.column)
+                    raise KurtException(f'EvalError: symbol `{out_symbol(op, kb)}` starts with `{op[0]}`, so it is always a variable and can not be declared a constant', keyword_token.column)
                 target.add_const(op)
         apply_declaration_batch(kb, add_constants)
-        for op in new_stuff:
+        for op in dict.fromkeys(out_symbol(kb.symbol_of(op), kb) for op in written):
             if printing():
                 log(kb, f'const {op}', Reason(str(line), 'added constant', 'declaration'), kb.level)
     elif keyword == 'alias':
@@ -6691,14 +7626,13 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                 match arg:
                     case [Token(label='STRING'|'SYMBOL', value=s)]:
                         assert isinstance(s, str)
-                        info = kb.theory_str(op=s).strip()
+                        info = kb.theory_str(symbol=kb.symbols_named(s)).strip()     # (like grep: every fact in which it appears, todo 73)
                         if len(info) > 0:
                             msg += info + '\n'
                     case _:
                         msg = create_usage(keyword, [[], ['STRING'], ['SYMBOL']])
                         raise KurtException(f'EvalError: wrong arguments (their number or kind), possible is:\n{msg}', keyword_token.column)
-            msg = '\n'.join(sorted([line for line in msg.split('\n') if len(line) > 0]))
-            log(kb, msg)
+            log(kb, msg.strip() or '; no fact with ' + ', '.join(f'`{expr_str(a, kb)}`' for a in args))
 
     elif keyword == 'use':
         if len(args) == 0:
@@ -6726,16 +7660,21 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
         # and `--markdown` -- only output, it changes nothing that Kurt checks
         if len(args) == 0:
             entries = kb.all_tex()
-            log(kb, '\n'.join(f'tex {k} {v}' for k, v in sorted(entries.items())) or '; no tex declarations')
+            log(kb, '\n'.join(f'tex {declared_name(k, kb)} {v}' for k, v in sorted(entries.items())) or '; no tex declarations')
             return kb
+        if isinstance(args[0], list) and args[0]:
+            args = [[tuple_named(kb, args[0][0], keyword, keyword_token.column), *args[0][1:]], *args[1:]]     # (`tex g(_,_) ...`)
         match args[0]:
             case [Token(label='STRING', value=symbol), Token(label='STRING', value=template)] if isinstance(symbol, str) and isinstance(template, str):
                 if kb.is_lbracket(symbol):      # a bracket pair by its left bracket, `tex ⟨ \langle $1 \rangle`
                     right = next(r for node in kb.levels() for r, l in node.brackets.items() if l == symbol)
                     symbol = f'{symbol}$$${right}'
+                nargs = max((int(n) for n in re.findall(r'[$](\d+)', template)), default=None)
+                operator_by_shape(kb, args[0][0], symbol, keyword, keyword_token.column)
+                symbol = kb.symbol_of(symbol, nargs)
                 kb.tex[symbol] = template
                 if printing():
-                    log(kb, f'tex {written_symbol(args[0][0], shown_builtin_symbol(symbol))} {template}', Reason(str(line), 'how it is written in LaTeX'), kb.level)
+                    log(kb, f'tex {declared_name(symbol, kb, written_token(args[0][0]))} {template}', Reason(str(line), 'how it is written in LaTeX'), kb.level)
             case _:
                 raise KurtException('EvalError: write `tex SYMBOL LATEX`, e.g. `tex alpha \\alpha` or `tex sum \\sum_{$1=$2}^{$3} $4`', keyword_token.column)
     elif keyword == 'lean':
@@ -6743,9 +7682,11 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
         # `LeanTranslator`), per number of arguments (the largest `$N`) -- only output, like `tex`
         if len(args) == 0:
             entries = kb.all_lean()
-            log(kb, '\n'.join(f'lean {lean_key_shown(k)} {t}' for k, v in sorted(entries.items()) for _, t in sorted(v.items()))
+            log(kb, '\n'.join(f'lean {lean_key_shown(k, kb)} {t}' for k, v in sorted(entries.items()) for _, t in sorted(v.items()))
                 or '; no lean declarations')
             return kb
+        if isinstance(args[0], list) and args[0]:
+            args = [[tuple_named(kb, args[0][0], keyword, keyword_token.column), *args[0][1:]], *args[1:]]     # (`tex g(_,_) ...`)
         match args[0]:
             case [Token(label=label_kind, value=fact_label), Token(label='STRING', value=tactic)] if label_kind == LEAN_PROOF_TOKEN and isinstance(fact_label, str) and isinstance(tactic, str):
                 # `lean "add-eq" intro a b c h; rw [h]`: a proof in Lean (Mathlib) of the file's fact
@@ -6780,18 +7721,24 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
                     # (decision 19 of dev/todo-sorts.md) -- the one of the least sort of an occurrence,
                     # `LeanTranslator.overloaded`; the other profiles keep the operator's own `lean`
                     op, _, rest = template.partition(' ')
+                    nargs = max((int(n) for n in re.findall(r'[$](\d+)', rest)), default=None)
+                    operator_by_shape(kb, Token('SYMBOL', op, keyword_token.column), op, keyword, keyword_token.column)
+                    op = kb.symbol_of(op, nargs)
                     if not rest.strip() or not kb.sort_sig(symbol, op):
                         raise KurtException(f'EvalError: `lean {symbol} OP TEMPLATE` is how the `{symbol}` profile of the operator OP is written, '
-                                            f'e.g. `lean complex ^ k_cpow $1 $2` -- `{op}` has no `{symbol}` signature', keyword_token.column)
+                                            f'e.g. `lean complex ^ k_cpow $1 $2` -- `{out_symbol(op, kb)}` has no `{symbol}` signature', keyword_token.column)
                     symbol, template = f'{op}{LEAN_PROFILE}{symbol}', rest.strip()
                 elif kb.is_sort_name(symbol) and symbol != 'prop':
                     # `lean real ℝ`: the Lean type of a sort (not a symbol of the file's vocabulary)
                     symbol = LEAN_SORT_PREFIX + symbol
+                else:
+                    operator_by_shape(kb, args[0][0], symbol, keyword, keyword_token.column)
+                    symbol = kb.symbol_of(symbol, arity or None)
                 kb.lean[symbol] = {**kb.lean.get(symbol, {}), arity: template}   # (a new dict: a bundle may share the old one)
                 if printing():
-                    log(kb, f'lean {written_symbol(args[0][0], lean_key_shown(symbol))} {template}', Reason(str(line), 'how it is written in Lean'), kb.level)
+                    log(kb, f'lean {lean_key_shown(symbol, kb, written_token(args[0][0]))} {template}', Reason(str(line), 'how it is written in Lean'), kb.level)
             case _:
-                raise KurtException(f'EvalError: write `lean SYMBOL LEAN`, e.g. `lean + $1 + $2`, `lean pi Real.pi` or `lean {LEAN_CARRIER} ℝ` (or `lean "label" TACTIC`, a proof in Lean of the fact "label")', keyword_token.column)
+                raise KurtException(f'EvalError: write `lean SYMBOL LEAN`, e.g. `lean _+_ $1 + $2`, `lean pi Real.pi` or `lean {LEAN_CARRIER} ℝ` (or `lean "label" TACTIC`, a proof in Lean of the fact "label")', keyword_token.column)
     elif keyword == 'inline':
         # `inline $a > $b iff $b < $a`, `inline sq $x = $x * $x`: a definition applied while reading
         # -- each use of the new symbol is read as the right side (`expand_inlines`), so it is in no
@@ -6850,7 +7797,7 @@ def eval_keyword_expression(keyword_token: Token, args: Expr, input_line, label:
             kb.declare_origin(symbol)
             symbols_changed()
             if printing():
-                log(kb, f'inline {expr_str(expr, kb)}', Reason(str(line), f'`{symbol}` is read as its right side'), kb.level)
+                log(kb, f'inline {expr_str(expr, kb)}', Reason(str(line), f'`{out_symbol(symbol, kb)}` is read as its right side'), kb.level)
     elif keyword == 'def':
         if len(args) == 0:
             log(kb, kb.theory_str(keyword=keyword).strip())
@@ -7184,7 +8131,7 @@ def eval_expression(keyword_token: Optional[Token], expr_list: list[Expr], input
             return kb
         for expr in expr_list:
             if not bool_expr(expr, kb, strict=False):   # not strict, since we are possibly adding new symbols
-                raise KurtException(f'EvalError: must be a statement, got `{expr_str(expr, kb)}`')
+                raise KurtException(not_a_statement(expr, kb))
             if len(kb.theory) > 0:
                 last_formula = kb.theory[-1]
                 if equal_expr(last_formula.expr, expr, kb) and getattr(last_formula, 'sort_reading', ()) == sort_reading(expr, kb):
@@ -7360,7 +8307,7 @@ def formula_heads(f: Formula) -> dict:
 
 def operator_parameters(op: str, kb: KnowledgeBase) -> set[tuple[int, ...]]:
     # the places of `op`'s arguments that take an operator: an operator variable there in a fact --
-    # the left side of a definition, `def group($G, (∘), $e, (ι)) ⇔ ...` (`(1, 2)`: the second
+    # the left side of a definition, `def group($G, _∘_, $e, ι) ⇔ ...` (`(1, 2)`: the second
     # element of the tuple that is the first argument), a rule, `converges((σ), $L) ⇔ ...`, also
     # below the top, `def (φ ∘ ψ)($x) = φ(ψ($x))`. Remembered until the theory grows
     size = sum(len(node.theory) for node in kb.levels())
@@ -7432,8 +8379,8 @@ def operator_parameters(op: str, kb: KnowledgeBase) -> set[tuple[int, ...]]:
     return found
 
 def allowed_bare_operators(expr: Expr, kb: KnowledgeBase) -> set[int]:
-    # the ids of the bare operators of `expr`'s arguments at operator parameters (`(+)` of `group(R,
-    # (+), 0, (-))`), which the type check lets through
+    # the ids of the bare operators of `expr`'s arguments at operator parameters (`_+_` of `group(R,
+    # _+_, 0, -_)`), which the type check lets through
     allowed: set[int] = set()
     if not (isinstance(expr, list) and expr and isinstance(expr[0], Token) and isinstance(expr[0].value, str)):
         return allowed
@@ -7462,13 +8409,13 @@ def operator_usage(e: Expr, kb: KnowledgeBase) -> str:
     assert isinstance(e, Token) and isinstance(e.value, str)
     v = e.value
     if kb.is_infix(v):
-        return f'write it between its arguments, e.g. `a {v} b`'
+        return f'write it between its arguments, e.g. `a {out_symbol(v, kb)} b`'
     if kb.is_prefix(v):
-        return f'write it before its argument, e.g. `{v} a`'
+        return f'write it before its argument, e.g. `{out_symbol(v, kb)} a`'
     if kb.is_postfix(v):
-        return f'write it after its argument, e.g. `a {v}`'
+        return f'write it after its argument, e.g. `a {out_symbol(v, kb)}`'
     n = kb.get_arity(v)
-    return f'apply it to its {n} argument{"s" if n != 1 else ""}, e.g. `{v} {" ".join("abcdefgh"[:max(n, 1)])}`'
+    return f'apply it to its {n} argument{"s" if n != 1 else ""}, e.g. `{out_symbol(v, kb)} {" ".join("abcdefgh"[:max(n, 1)])}`'
 
 def statement_variable_bound(name: str, expr: Expr, kb: KnowledgeBase) -> bool:
     # whether the binder `expr` binds `name` as a statement: a `%` variable, a declared statement
@@ -7581,17 +8528,17 @@ def type_check_expression(expr: Expr, kb: KnowledgeBase,
             type_check_expression(A, kb, bound_sorts)
 
         case [Token(label='INT' | 'FLOAT') as number, *args] if any(bare_operator_as_value(a, kb) for a in args):
-            # `3 (+)`: a number is an object that may be applied (`0 a`, a mapping), but an operator is no object
+            # `3 (+)`: a number is an object that may be applied (`0 a`, a mapping), but an operator is not an object
             # (`g (+)` was an error already, `3 (+)` passed because the head is no symbol)
             arg = next(a for a in args if bare_operator_as_value(a, kb))
-            raise KurtException(f'TypeError: `{number.value}` applied to `{expr_str(arg, kb)}`, an operator without its arguments -- an operator is no object; '
-                                f'a function as a value is a mapping of set.kurt (`f ∈ A → B`, applied `f(a)`)', column=expr_column(arg))
+            raise KurtException(f'TypeError: `{number.value}` applied to `{expr_str(arg, kb)}`, an operator without its arguments -- an operator is not an object; '
+                                f'a function as a value is a mapping of set.kurt (`f : A → B`, applied `f(a)`)', column=expr_column(arg))
 
         # most expressions: prefix, postfix, infix, binder (but not `sub`, see above), ...
         case [Token(label='SYMBOL', value=op), *tail]:
             assert isinstance(op, str)
             if kb.is_sort_name(op):
-                raise KurtException(f'TypeError: sort name `{op}` cannot be used as a term symbol')
+                raise KurtException(f'TypeError: sort name `{out_symbol(op, kb)}` cannot be used as a term symbol')
             # (1) do the args fit the declared sparse sort signatures?
             inner_bound_sorts = {name: set(sorts) for name, sorts in (bound_sorts or {}).items()}
             binder_name: Optional[str] = None
@@ -7603,7 +8550,7 @@ def type_check_expression(expr: Expr, kb: KnowledgeBase,
                 if binder_name is not None and op != SUB_SYMBOL and statement_variable_bound(binder_name, expr, kb):
                     # (binders range over terms, decided 2026-10-20: a statement variable is schematic --
                     # `%A` free in a `use` or `show` says "for every statement" -- and never bound)
-                    raise KurtException(f'TypeError: `{op}` binds `{binder_name}`, a statement -- a binder ranges over terms; '
+                    raise KurtException(f'TypeError: `{out_symbol(op, kb)}` binds `{binder_name}`, a statement -- a binder ranges over terms; '
                                         f'for every statement, write a statement variable free: `use %A ∨ ¬%A`', column=expr_column(tail[0]))
                 if binder_name is not None and kb.sorts_in_use():
                     inferred = binder_node_sorts(expr, kb)       # (its places in the binder, todo 34)
@@ -7616,20 +8563,20 @@ def type_check_expression(expr: Expr, kb: KnowledgeBase,
                 position = 1 if flat else idx
                 if bare_operator_as_value(ei, kb) and id(ei) not in run_state.allowed_bare_operators \
                         and op != SUB_SYMBOL and not (kb.is_binder(op) and idx == 1) and position not in bool_signature:
-                    # (an operator is no object, decided 2026-10-20: only an operator variable of a defined
-                    # predicate takes one, `group(R, (+), 0, (-))`; a function as a value is a mapping)
-                    raise KurtException(f'TypeError: arg number {idx} of `{op}`, i.e., `{expr_str(ei, kb)}` is an operator without its arguments '
-                                        f'-- an operator is no object; a function as a value is a mapping of set.kurt (`f ∈ A → B`, applied `f a`)',
+                    # (an operator is not an object, decided 2026-10-20: only an operator variable of a defined
+                    # predicate takes one, `group(R, _+_, 0, -_)`; a function as a value is a mapping)
+                    raise KurtException(f'TypeError: arg number {idx} of `{out_symbol(op, kb)}`, i.e., `{expr_str(ei, kb)}` is an operator without its arguments '
+                                        f'-- an operator is not an object; a function as a value is a mapping of set.kurt (`f : A → B`, applied `f a`)',
                                         column=expr_column(ei))
                 if position not in bool_signature and op not in (SUB_SYMBOL, BOUND_SYMBOL) and not kb.is_binder(op) \
                         and ei != LHS_token and id(ei) not in run_state.allowed_bare_operators \
                         and not (isinstance(ei, Token) and ei.value in run_state.applied_variables) \
                         and places_settled(op, kb) and bool_expr(ei, kb, strict=True):
-                    # (a statement is no object, decided 2026-10-20: the statements and the terms (`any` and
+                    # (a statement is not an object, decided 2026-10-20: the statements and the terms (`any` and
                     # its sorts) are two categories; a binder's body is what the binder says -- a statement
                     # for `∀` and `{x ∈ A | F}`, a term for `sum`)
-                    raise KurtException(f'TypeError: arg number {idx} of `{op}`, i.e., `{expr_str(ei, kb)}` is a statement where a term is required '
-                                        f'-- a statement is no object; to compare statements, use `⇔`',
+                    raise KurtException(f'TypeError: arg number {idx} of `{out_symbol(op, kb)}`, i.e., `{expr_str(ei, kb)}` is a statement where a term is required '
+                                        f'-- a statement is not an object; to compare statements, use `⇔`',
                                         column=expr_column(ei))
                 required_sorts = (['prop'] if position in bool_signature else []) + \
                                  ([user] if (user := kb.pos_sort(op, position)) is not None else [])
@@ -7647,7 +8594,7 @@ def type_check_expression(expr: Expr, kb: KnowledgeBase,
                     elif required and sort == 'prop' and bare_operator_as_statement(ei, kb):
                         # `¬ P` with `arity P 2`: `P` yields a statement, but only applied to its
                         # arguments -- on its own it is neither a statement nor a term (todo 32, soundness §8.40)
-                        raise KurtException(f'TypeError: arg number {idx} of `{op}` must be a statement, but `{expr_str(ei, kb)}` is an operator '
+                        raise KurtException(f'TypeError: arg number {idx} of `{out_symbol(op, kb)}` must be a statement, but `{expr_str(ei, kb)}` is an operator '
                                             f'without its arguments -- {operator_usage(ei, kb)}', column=expr_column(ei))
                     elif required and not sort_expr(ei, sort, kb, strict=False, bound_sorts=sort_environment) and ei != LHS_token:
                         hint = ''
@@ -7656,10 +8603,10 @@ def type_check_expression(expr: Expr, kb: KnowledgeBase,
                             # `$R(x, x)` for a relation as a parameter: a `$` variable is a term
                             name = ei[0].value[1:]
                             hint = (f' -- a relation as a parameter is a variable with a statement as its result: `var {name}`, `prop {name} 0`, '
-                                    f'then `{name}(x, y)`, or with `infix {name} 20 20` also `x {name} y`')
+                                    f'then `{name}(x, y)`, or with `notation _{name}_ 20 20` also `x {name} y`')
                         elif isinstance(ei, Token) and isinstance(ei.value, str):
                             hint = membership_hint(ei.value, sort, kb)
-                        raise KurtException(f'TypeError: arg number {idx} of `{op}`, i.e., `{expr_str(ei, kb)}` must have sort `{sort}`{hint}', column=expr_column(ei))
+                        raise KurtException(f'TypeError: arg number {idx} of `{out_symbol(op, kb)}`, i.e., `{expr_str(ei, kb)}` must have sort `{sort}`{hint}', column=expr_column(ei))
             # (2) additional checks for binding operators
             if kb.is_binder(op):
                 # check that the first argument is either a variable or a statement
@@ -7738,9 +8685,14 @@ class UnionSorts:
 def overload_problem(sort: str, symbol: str, positions: list[int], profiles: dict[str, list[int]], kb: 'KnowledgeBase | UnionSorts') -> Optional[str]:
     # why `sort` can't be one more signature of `symbol` next to `profiles` (sort -> positions), or None:
     # the same positions (stage 1 of decision 19: a profile is all places of one sort), and one chain
-    # of sorts -- each fits the other or the other fits it
+    # of sorts -- each fits the other or the other fits it. Or a widening: some argument places (not the
+    # result) of a sort above the one they have (`real converges 1 2 3`, then `ereal converges 2`: the
+    # limit may be ∞, sequences.kurt) -- one signature, the larger sort at those places; the smaller
+    # is what a new constant there is inferred to be (`OverloadedPlace`), so no file changes
     for other, there in sorted(profiles.items()):
         if other == sort:
+            continue
+        if 0 not in positions and set(positions) < set(there) and kb.sort_fits(other, sort):
             continue
         if sorted(there) != sorted(positions):
             return (f'`{symbol}` has the signature `{other}` at positions {sorted(there)}, so `{sort}` must have the same '
@@ -7796,6 +8748,9 @@ def has_definition(symbol: str, kb: KnowledgeBase) -> bool:
 
 def from_this_file(symbol: str, kb: KnowledgeBase, here: str) -> bool:
     # a symbol that this file introduces: new, or declared here (not by a loaded file)
+    base = kb.function_base(symbol)
+    if base is not None:
+        symbol = base                   # (a function symbol's shape, `Pn_`: as its name, `Pn`, was declared)
     if not kb.is_known(symbol) and not kb.is_used(symbol):
         return True
     if kb.get_declared_in(symbol) == here:
@@ -7823,7 +8778,7 @@ def where(location: tuple[str, int]) -> str:
     return f'line {location[1]}' if current is not None and location[0] == current[0] \
         else f'{os.path.basename(location[0])}:{location[1]}'
 
-def shown_symbol(symbol: str) -> str:
+def symbol_shown(symbol: str) -> str:
     if symbol == NUMBERS_KEY:
         return 'the numbers'
     return f'`{symbol.split("$$$", 1)[0] if "$$$" in symbol else symbol}`'
@@ -7861,6 +8816,9 @@ class OverloadedPlace(str):
         self = super().__new__(cls, least)
         self.top = top
         return self
+
+    def __reduce__(self) -> tuple[type, tuple[str, str]]:
+        return (OverloadedPlace, (str(self), self.top))     # (a copy, `copy.deepcopy` of a level that holds one, keeps `top`)
 
 def position_sort(op: str, i: int, kb: KnowledgeBase) -> Optional[str]:
     # the sort the `i`-th argument of `op` must have ('prop' for a statement), or None
@@ -7993,7 +8951,7 @@ def sort_of_variable(name: str, places: list[SortPlace], kb: KnowledgeBase) -> O
     if meet is None:
         first = places[0][0]
         other, column = next((r, c) for r, c, _ in places if not kb.sort_fits(r, first) and not kb.sort_fits(first, r))
-        raise KurtException(f'TypeError: {shown_symbol(name)} is used as `{first}` and as `{other}`, which don\'t fit each other', column)
+        raise KurtException(f'TypeError: {symbol_shown(name)} is used as `{first}` and as `{other}`, which don\'t fit each other', column)
     return resolve_sort(meet, default, kb, places)[0]
 
 def variable_sort_wanted(name: str, uses: SortUses, kb: KnowledgeBase) -> bool:
@@ -8172,7 +9130,7 @@ def infer_line_sorts(expr_list: list[Expr], keyword: str, kb: KnowledgeBase) -> 
                 if meet is None:
                     first = reqs[0][0]
                     other, column = next((r, col) for r, col, _ in reqs if not kb.sort_fits(r, first) and not kb.sort_fits(first, r))
-                    raise KurtException(f'TypeError: {shown_symbol(c)} is used as `{first}` and as `{other}` in this line, which don\'t fit each other', column)
+                    raise KurtException(f'TypeError: {symbol_shown(c)} is used as `{first}` and as `{other}` in this line, which don\'t fit each other', column)
                 if c != NUMBERS_KEY and has_definition(c, kb):
                     continue      # (a defined symbol: the type checker says where its sort is missing)
                 sort, kind = resolve_sort(meet, default, kb, reqs)
@@ -8207,7 +9165,7 @@ def infer_line_sorts(expr_list: list[Expr], keyword: str, kb: KnowledgeBase) -> 
         if current_how[0] in ('inferred', 'default') and kb.sort_fits(r, current):
             hint = f' -- the first sorted use decides; to make it a `{r}`, declare `{r} {c}` before that use'
         hint = hint or membership_hint(c, r, kb)
-        raise KurtException(f'TypeError: {shown_symbol(c)} has the sort `{current}` ({origin}), but here it is used as `{r}`{hint}', column)
+        raise KurtException(f'TypeError: {symbol_shown(c)} has the sort `{current}` ({origin}), but here it is used as `{r}`{hint}', column)
 
     # (5) `def c = R`: `c` has the sort of `R` -- not one from its uses, nor the default; the
     # arguments of a defined operator the sorts of its variables there (also for `def $x ≺ $y iff
@@ -8328,8 +9286,8 @@ def sort_how_str(how: Optional[tuple[str, str, int]]) -> str:
 
 LEAN_PROOF_LINE = re.compile(r'\s*lean\s+"[^"\n]+"\s')   # `lean "label" TACTIC`: raw to the end of the line, no comment
 
-def comment_of(line: str) -> Optional[str]:
-    # what follows the first `;` outside of a string, if anything
+def comment_column(line: str) -> Optional[int]:
+    # where the comment of a line starts: its first `;` outside of a string, if any
     if LEAN_PROOF_LINE.match(line):
         return None
     in_string = False
@@ -8337,9 +9295,14 @@ def comment_of(line: str) -> Optional[str]:
         if ch == '"':
             in_string = not in_string
         elif ch == ';' and not in_string:
-            rest = line[i+1:].strip()
-            return rest if rest else None
+            return i
     return None
+
+def comment_of(line: str) -> Optional[str]:
+    # what follows the first `;` outside of a string, if anything
+    at = comment_column(line)
+    rest = line[at+1:].strip() if at is not None else ''
+    return rest if rest else None
 
 @contextlib.contextmanager
 def users_comment(line: str) -> Iterator[None]:
@@ -8415,11 +9378,11 @@ def log(kb: KnowledgeBase, s: str, reason: 'str | Reason'='', level: Optional[in
             return                  # (a loaded file prints nothing, see `quietly`)
         if level is not None and level > 0 and kb.tmp:
             level = level - 1
+        event: Optional[dict] = None
         if run_state.event_sink is not None:
             event = reason_event(s, reason, level, run_state.current_comment[0] if str(reason) else None)
             if schema:
                 event['schema'] = schema
-            run_state.event_sink.append(event)
         indent: str = '' if level is None else ' ' * (proof_indent * level)
         parts = s.splitlines() or ['']
         rendered = [indent + part for part in parts]
@@ -8438,6 +9401,13 @@ def log(kb: KnowledgeBase, s: str, reason: 'str | Reason'='', level: Optional[in
             rendered = [f'{gutter:>{LINE_NUMBER_WIDTH}}  {rendered[0]}'] + [f'{"":>{LINE_NUMBER_WIDTH}}  {r}' for r in rendered[1:]]
         margin = LINE_NUMBER_WIDTH + 2 if numbers else 0
         column = run_state.comment_indent + margin
+        if run_state.current_comment[0] is not None and isinstance(reason, Reason):
+            # a comment that ends with this reason (a file written by `--annotate`): the reason is shown once
+            bare = str(dataclasses.replace(reason, id=''))
+            segments = [part.strip() for part in run_state.current_comment[0].split(';')]
+            if bare in segments:
+                own = '; '.join(segments[:segments.index(bare)])
+                run_state.current_comment[0] = own or None
         reason = str(reason)
         if len(reason) == 0:
             line = '\n'.join(rendered)
@@ -8454,7 +9424,48 @@ def log(kb: KnowledgeBase, s: str, reason: 'str | Reason'='', level: Optional[in
         else:
             rendered[0] = f'{rendered[0]:<{column}}; {reason}'
             line = '\n'.join(rendered)
-        print(line, file=sys.stdout)
+        emit(event, line)
+
+def log_source_line(text: str, line: int) -> None:
+    # an empty line or a line with only a comment, printed as written (its indentation too), with
+    # its number: the output of a file reads like the file. No event: nothing was checked there
+    # (`--json`, the editors and `--annotate` see only the checked lines)
+    if not printing() or not run_state.all_lines:
+        return
+    shown = f'{line:>{LINE_NUMBER_WIDTH}}  {text}' if run_state.line_numbers else text
+    emit(None, shown.rstrip())
+
+def emit(event: Optional[dict], line: str) -> None:
+    # a line of the output and its event (`log`): written now, or kept while `held_back`
+    if run_state.held_output is not None:
+        run_state.held_output.append((event, line))
+        return
+    if event is not None and run_state.event_sink is not None:
+        run_state.event_sink.append(event)
+    print(line, file=sys.stdout)
+
+@contextlib.contextmanager
+def held_back() -> Iterator[list[tuple[Optional[dict], str]]]:
+    # what `log` writes in this context is kept, not written: the line's inferred declarations
+    # (`const A ; added constant`) are written before the line that inferred them, where they
+    # would be written in a file (`release_held`); on an error, what was kept is written as it is
+    outer = run_state.held_output
+    held: list[tuple[Optional[dict], str]] = []
+    run_state.held_output = held
+    try:
+        yield held
+    except BaseException:
+        run_state.held_output = outer
+        release_held(held)
+        raise
+    finally:
+        run_state.held_output = outer
+
+def release_held(held: list[tuple[Optional[dict], str]]) -> None:
+    # write what `held_back` kept (into an outer `held_back`, if there is one)
+    for event, line in held:
+        emit(event, line)
+    held.clear()
 
 LINE_NUMBER_WIDTH = 4     # the width of the line numbers in front of the output (`log`)
 
@@ -8721,14 +9732,14 @@ def normalized_schema_str(expr: Expr, named_vars: set[str], kb: KnowledgeBase) -
                 if value not in internal:
                     internal.append(value)
             elif isinstance(e.value, str):
-                taken.add(e.value)
+                taken.add(op_token_of(e.value))
         else:
             for child in e:
                 collect(child)
     collect(expr)
 
     def source_identifier(origin: str) -> Optional[str]:
-        stripped = origin[1:] if origin.startswith(('$', '%')) else origin
+        stripped = origin[1:] if origin.startswith(('$', '%')) else op_token_of(origin)    # (`σ` for `σ_`, `rel` for `_rel_`)
         valid = (re.fullmatch(r"[A-Za-z][A-Za-z0-9]*'*", stripped)
                  or re.fullmatch(fr"[{re.escape(GREEK_VARIABLE_LETTERS)}][0-9]*'*", stripped))
         return stripped if valid else None
@@ -9460,7 +10471,7 @@ def takes_arguments(v: str, kb: KnowledgeBase) -> bool:
     return kb.is_operator(v) or kb.get_arity(v) > 0
 
 def is_operator_variable(variable: str, kb: KnowledgeBase) -> bool:
-    # a variable declared as an operator (`var ∘` with `infix ∘`), also by its fresh internal
+    # a variable declared as an operator (`var ∘` with `notation _∘_`), also by its fresh internal
     # name in a stored formula (`$$07`, whose origin is `∘`)
     return takes_arguments(variable, kb) or takes_arguments(run_state.origin_names.get(variable, variable), kb)
 
@@ -9653,6 +10664,12 @@ def unify_exprs_with_patterns(exprs_patterns: list[tuple[Expr, Expr]], s: State,
                         # we can safely assign `u` without creating infinite substitutions
                         s = s.bind(u, pattern)   # extend the substitution
                         yield from unify_exprs_with_patterns(tail, s, kb)
+                elif is_sub(pattern) and s.is_blocked_as_domain(u):
+                    # a variable that can't take a value (a bound variable of the goal, renamed to the rule's binder)
+                    # against `sub $x $a $T` -- as any other term: `m` is `$T[$x := $a]` for `$T := $x`, `$a := m`
+                    # (`converges n L n` gives `abs(m - L) < ε` by "converges-def",
+                    # proofs/debug/sub-of-a-bound-variable.kurt)
+                    yield from match_against_sub(expr, pattern, tail, s, kb)
 
         else:
             # branch on `pattern` for unification
@@ -9851,7 +10868,7 @@ def parametric_binders(rule: Expr, kb: KnowledgeBase) -> set[str]:
                 walk(e[2], allowed)       # (a bound variable as the value of a `sub`: checked by its sort, `trigger_sub`)
             walk(e[3], allowed)
             return
-        if isinstance(head, Token) and head.value == '=' and len(e) == 3:
+        if isinstance(head, Token) and head.value == EQUAL_SYMBOL and len(e) == 3:
             for side in e[1:]:
                 if not isinstance(side, Token):
                     walk(side, allowed)   # (a variable as a side of `=`: the identity, the same in every sort)
@@ -10235,7 +11252,10 @@ class Certificate:
     values: dict[str, Expr] = field(default_factory=dict)   # the values of the variables (of the rule and of the facts)
     facts: list[Formula] = field(default_factory=list)      # the facts that match the parts of the premise
     fact_fresh: list[tuple[str, ...]] = field(default_factory=list)  # fresh names for `∀` parts of the premise, matched without their `∀`s
+    calc: list[Expr] = field(default_factory=list)          # the parts of the premise computed by the calculator (`calc on`), not facts (`calc_premise`)
     block: Optional[KnowledgeBase] = None   # for closing a block ('impl-intro', 'not-intro', 'forall-intro', 'exists-elim'): its level
+    computed: bool = False              # found in the computed view of `calc on` (`run_state.calc_view`): its rule and facts are
+                                        # in their computed form there, so it is stored and replayed in that view (`.kurtc`)
 
     def __deepcopy__(self, memo: dict) -> 'Certificate':
         # the record of a checked step, never changed afterwards: a copied fact (its `Reason`, in an
@@ -10248,13 +11268,13 @@ class Certificate:
         # `13-14` (the lines of the block; without them if the step is numbered by them,
         # `own_lines`) -- and whether they are written in brackets (`Reason` renders it, `cert`
         # shows the long form)
-        ref = lambda f: line_ref(f, filename)
+        ref = lambda f: cite(f, filename)
         match self.kind:
             case 'rule':
                 assert self.rule is not None
                 if self.form == 'fact':
                     return ref(self.rule), [], False
-                return ref(self.rule), [ref(f) for f in self.facts], True
+                return ref(self.rule), [ref(f) for f in self.facts] + (['calc'] if self.calc else []), True
             case 'top':
                 return 'top-intro', [], False
             case 'calc':
@@ -10271,6 +11291,16 @@ class Certificate:
         if self.kind == 'exists-elim' and self.block.pick_source is not None:
             return 'exists-elim', [ref(self.block.pick_source)] + ([] if own_lines else [lines]), True
         return self.kind, ([] if own_lines else [lines]), not own_lines
+
+    def cited(self, filename: str) -> list[str]:
+        # what the step cites, flat: its rule and its uses (`step`), an instance (`Formula.instance_step`)
+        # by what it cites itself -- for `unused_lines`, which follows them
+        rule, uses, _ = self.step(filename)
+        refs = [rule] + list(uses)
+        for f in certificate_uses(self):
+            if f.instance_step and isinstance(f.reason, Reason) and len(f.reason.certificates) == 1:
+                refs += f.reason.certificates[0].cited(filename)
+        return refs
 
 def block_lines(block: 'KnowledgeBase', last: 'Formula') -> str:
     # the lines of a closed block, `15-23`, from its first formula to its last one (whose own
@@ -10303,6 +11333,7 @@ def record_certificate(cert: Certificate, kb: KnowledgeBase) -> Certificate:
     if problem is not None:
         raise KernelError(f'KernelError: the kernel rejects the step to `{expr_str(cert.goal, kb)}`: {problem} -- '
                           f'the search accepted it, so this is a bug in Kurt; please report it, with this file')
+    cert.computed = run_state.calc_view
     if run_state.current_line[0] is not None:
         run_state.certificates_by_line.setdefault(run_state.current_line[0], []).append((cert, problem))
     return cert
@@ -10314,6 +11345,8 @@ def formula_place(f: Formula, filename: str) -> str:
     first = re.match(r'\d+', str(f.line))
     if run_state.place_links and first and os.path.isabs(f.filename):
         place = f'[{place}]({Path(f.filename).as_uri()}#L{first.group()})'
+    if f.instance_step:
+        place += f', the instance by {cite(f, filename)} above'      # (not printed: the certificate before it in `cert`)
     return place + (f' "{f.label}"' if f.label else '')
 
 def is_poly_name(v: Value) -> bool:
@@ -10334,7 +11367,7 @@ def readable_names(exprs: list[Expr]) -> dict[str, str]:
                 if e.value not in internal:
                     internal.append(str(e.value))
             elif isinstance(e.value, str):
-                taken.add(e.value)
+                taken.add(op_token_of(e.value))     # (an operator by its token: `φ` for `φ__`)
         else:
             for c in e:
                 walk(c)
@@ -10342,7 +11375,7 @@ def readable_names(exprs: list[Expr]) -> dict[str, str]:
         walk(e)
     def base(v: str) -> str:
         b = run_state.origin_names.get(v, v)
-        return b if not is_internal_name(b) else ('%A' if v.startswith('%') else '$v')
+        return op_token_of(b) if not is_internal_name(b) else ('%A' if v.startswith('%') else '$v')   # (`star` for `_star_`)
     counts: dict[str, int] = {}
     for v in internal:
         counts[base(v)] = counts.get(base(v), 0) + 1
@@ -10427,6 +11460,8 @@ def certificate_str(cert: Certificate, problem: Optional[str], kb: KnowledgeBase
                 lines.append(f'{"values:" if i == 0 else "":11s}{n(v)} := {e(value)}')
             for i, f in enumerate(cert.facts):
                 lines.append(f'{"premise:" if i == 0 else "":11s}{e(f.simplified_expr)} ({formula_place(f, filename)})')
+            for i, c in enumerate(cert.calc):
+                lines.append(f'{"premise:" if i == 0 and not cert.facts else "":11s}{e(c)} (calc, computed)')
             for fresh in cert.fact_fresh:
                 lines.append(f'           a `∀` of the premise with the fresh {", ".join(n(v) for v in fresh)}')
     lines.append('kernel:    checked' if problem is None else f'kernel:    REJECTED -- {problem}')
@@ -10443,7 +11478,7 @@ def certificate_str(cert: Certificate, problem: Optional[str], kb: KnowledgeBase
 # different in every run: the file uses canonical names (`$$c0`), mapped back by aligning the
 # stored goal, rule and facts with the current ones.
 
-KURTC_VERSION = 2      # 2 (todo 61): a token may have a third element, how it was written (`expr_to_json`)
+KURTC_VERSION = 4      # 2 (todo 61): a token may have a third element, how it was written (`expr_to_json`); 3: a fact says if it is an instance step (`Formula.instance_step`, not printed); 4: an operator is stored by its shape, `_+_` (todo 73)
 
 def source_hash(fname: str) -> Optional[str]:
     name = source_name(fname)
@@ -10492,12 +11527,23 @@ def formula_to_json(f: Formula, names: dict[str, str]) -> dict:
     else:
         direction, source = None, f.simplified_expr
     return {'file': portable_file(f.filename), 'line': f.line, 'label': f.label, 'direction': direction,
-            'expr': expr_to_json(source, names)}
+            'expr': expr_to_json(source, names)} | ({'instance': True} if f.instance_step else {})
 
 def certificate_to_json(cert: Certificate) -> dict:
+    # (the rule and the facts in the view the step was found in: computed, with `calc on`, or as
+    # written -- else a step found in the computed view stored its facts as written, and its
+    # certificate matched in neither view, 2026-12-04)
     assert cert.kind == 'rule' and cert.rule is not None and cert.expr is not None
+    view, run_state.calc_view = run_state.calc_view, cert.computed
+    try:
+        return certificate_to_json_in_view(cert)
+    finally:
+        run_state.calc_view = view
+
+def certificate_to_json_in_view(cert: Certificate) -> dict:
+    assert cert.rule is not None and cert.expr is not None
     names: dict[str, str] = {}
-    return {
+    return ({'computed': True} if cert.computed else {}) | {
         'goal': expr_to_json(cert.goal, names),
         'rule': formula_to_json(cert.rule, names),
         'form': cert.form,
@@ -10506,6 +11552,7 @@ def certificate_to_json(cert: Certificate) -> dict:
         'conclusion_fresh': [names.setdefault(v, f'{v[:2]}c{len(names)}') for v in cert.conclusion_fresh],
         'fact_fresh': [[names.setdefault(v, f'{v[:2]}c{len(names)}') for v in fresh] for fresh in cert.fact_fresh],
         'values': [[names.setdefault(v, f'{v[:2]}c{len(names)}'), expr_to_json(value, names)] for v, value in cert.values.items()],
+        'calc': [expr_to_json(c, names) for c in cert.calc],
     }
 
 @functools.lru_cache(maxsize=None)
@@ -10745,7 +11792,7 @@ def indirect_lines(fname: str) -> list[str]:
         return ['', 'used without loading: nothing -- the file loads every theory whose symbols it uses']
     lines = ['', 'used without loading (`load` them to be independent of what the other files load):']
     for origin, symbols in sorted(report.items()):
-        names = ', '.join(f'`{shown_builtin_symbol(sym)}`' for sym in sorted(symbols))
+        names = ', '.join(f'`{name}`' for name in sorted({shown_builtin_symbol(sym) for sym in symbols}))
         lines.append(f'  {os.path.basename(origin)}: {names}')
     return lines
 
@@ -10847,7 +11894,8 @@ def rebuild_certificate(h: dict, names: dict[str, str], goal: Expr, fixed: froze
     return Certificate('rule', goal, fixed, rule, h['form'], rule.simplified_expr,
                        tuple(fresh_name(c, names) for c in h['premise_fresh']), tuple(fresh_name(c, names) for c in h['conclusion_fresh']),
                        {fresh_name(c, names): canonical_to_fresh(expr_from_json(v), names) for c, v in h['values']},
-                       facts, [tuple(fresh_name(c, names) for c in fresh) for fresh in h['fact_fresh']])
+                       facts, [tuple(fresh_name(c, names) for c in fresh) for fresh in h['fact_fresh']],
+                       calc=[canonical_to_fresh(expr_from_json(c), names) for c in h.get('calc', [])])
 
 def replay_step(j: dict, kb: KnowledgeBase, steps: ReplaySteps) -> bool:
     # a fact of a stored certificate that is a step of the line itself -- `17a`, the instance of a
@@ -10867,7 +11915,7 @@ def replay_step(j: dict, kb: KnowledgeBase, steps: ReplaySteps) -> bool:
         return False                        # (its number is taken, see `next_sub_line`)
     wanted = canonical_json(j['expr'])
     for h in steps.hints:
-        if any(h is u for u in steps.used) or canonical_json(h['goal']) != wanted:
+        if any(h is u for u in steps.used) or canonical_json(h['goal']) != wanted or bool(h.get('computed')) != run_state.calc_view:
             continue
         steps.used.append(h)                # (also while it is rebuilt: a step is no fact of its own)
         before, added_before = len(kb.theory), len(steps.added)
@@ -10877,9 +11925,11 @@ def replay_step(j: dict, kb: KnowledgeBase, steps: ReplaySteps) -> bool:
         if cert is None or kernel_verify(cert, kb) is not None:
             del kb.theory[before:], steps.added[added_before:]      # (steps it needed, and it isn't one)
             continue
+        cert.computed = run_state.calc_view
         line_str = str(j['line'])
         reason = step_reason([cert], key[0], line_str)
         step = Formula(kb, goal, expr_str(goal, kb), line_str, key[0], '', reason, keyword='')
+        step.instance_step = bool(j.get('instance'))
         kb.theory_append(step)
         steps.added.append((step, cert))
         return True
@@ -10896,6 +11946,8 @@ def replay_certificate(goal: Expr, fixed: frozenset[str], kb: KnowledgeBase) -> 
     if not hints:
         return None, False
     for h in list(hints):
+        if bool(h.get('computed')) != run_state.calc_view:
+            continue                # (found in the other view of `calc on`, see `certificate_to_json`)
         before = len(kb.theory)
         steps = ReplaySteps(hints)
         try:
@@ -10906,13 +11958,15 @@ def replay_certificate(goal: Expr, fixed: frozenset[str], kb: KnowledgeBase) -> 
             if cert is None or kernel_verify(cert, kb) is not None:
                 del kb.theory[before:]      # (the steps replayed for it)
                 continue
+            cert.computed = run_state.calc_view
         except Exception:       # a damaged `.kurtc`: only a hint that doesn't work
             del kb.theory[before:]
             continue
         hints[:] = [g for g in hints if g is not h and not any(g is u for u in steps.used)]
         for step, step_cert in steps.added:
             run_state.certificates_by_line.setdefault(key, []).append((step_cert, None))
-            log(kb, step.formula_str(kb), step.reason, kb.level)      # (as the search shows a step it derived)
+            if not step.instance_step:
+                log(kb, step.formula_str(kb), step.reason, kb.level)      # (as the search shows a step it derived)
         run_state.replayed += 1 + len(steps.added)
         run_state.certificates_by_line.setdefault(key, []).append((cert, None))
         return cert, True
@@ -11192,7 +12246,7 @@ def k_parametric_binders(rule: Expr, kb: KbReader) -> set[str]:
             case Token(label='SYMBOL', value=v) if isinstance(v, str):
                 if v not in where_ok:
                     bad.add(v)
-            case [Token(label='SYMBOL', value='='), a, b]:
+            case [Token(label='SYMBOL', value=v), a, b] if v == EQUAL_SYMBOL:
                 for side in (a, b):
                     if not isinstance(side, Token):
                         walk(side, where_ok)      # (a variable as a side of `=`: the identity, the same in every sort)
@@ -11364,7 +12418,7 @@ def k_takes_arguments(v: str, kb: KbReader) -> bool:
     return kb.is_operator(v) or kb.get_arity(v) > 0
 
 def k_is_operator_variable(v: str, kb: KbReader) -> bool:
-    # a variable declared as an operator (`var ∘` with `infix ∘`), also by its fresh internal name
+    # a variable declared as an operator (`var ∘` with `notation _∘_`), also by its fresh internal name
     # (`$$07`, whose origin is `∘`)
     return k_takes_arguments(v, kb) or k_takes_arguments(run_state.origin_names.get(v, v), kb)
 
@@ -11377,7 +12431,7 @@ def k_has_kind(v: str, value: Expr, kb: KbReader) -> bool:
     if kb.is_bool(v):
         return k_is_statement(value, kb)
     if isinstance(value, Token) and value.label == 'SYMBOL' and isinstance(value.value, str) and k_is_operator_variable(value.value, kb):
-        return False            # (an operator is no object, so no term: only an operator variable takes one)
+        return False            # (an operator is not an object, so no term: only an operator variable takes one)
     return not k_is_statement(value, kb, as_operator=True)
 
 def k_strip(e: Expr, names: tuple[str, ...], kb: KbReader, also: Optional[Expr] = None) -> tuple[Expr, Optional[Expr]]:
@@ -11477,6 +12531,7 @@ class KbReader(Protocol):
     def role_symbol(self, role: str) -> Optional[str]: ...
     def calculate(self, e: Expr) -> Expr: ...
     def is_operator(self, s: str) -> bool: ...
+    def is_shape(self, s: str) -> bool: ...
     def is_infix(self, s: str) -> bool: ...
     def is_prefix(self, s: str) -> bool: ...
     def is_postfix(self, s: str) -> bool: ...
@@ -11616,6 +12671,8 @@ class KernelEnv:
         return self._call('calculate', self._kb.calculate, e)
     def is_operator(self, s: str) -> bool:
         return self._call('is_operator', self._kb.is_operator, s)
+    def is_shape(self, s: str) -> bool:
+        return self._call('is_shape', self._kb.is_shape, s)
     def is_infix(self, s: str) -> bool:
         return self._call('is_infix', self._kb.is_infix, s)
     def is_prefix(self, s: str) -> bool:
@@ -11841,7 +12898,7 @@ def kernel_verify(cert: Certificate, kb: KbReader) -> Optional[str]:
                     return 'the binary case-elimination rule is not in the theory'
                 if not k_is_binary_or_elim_rule(cert.rule.simplified_expr, kb):
                     return 'the supplied rule is not general binary disjunction elimination'
-                if cert.expr is not None or cert.form or cert.values or cert.premise_fresh or cert.conclusion_fresh or cert.fact_fresh:
+                if cert.expr is not None or cert.form or cert.values or cert.premise_fresh or cert.conclusion_fresh or cert.fact_fresh or cert.calc:
                     return 'an n-ary case certificate has unexpected rule-instantiation data'
                 if any(not k_known(f, kb) for f in cert.facts):
                     return 'a case fact is not in the theory'
@@ -11891,7 +12948,7 @@ def kernel_verify(cert: Certificate, kb: KbReader) -> Optional[str]:
         if len(mixed) > 1:
             return f'the polymorphic binders of the rule range over different sorts {sorted(sorted(m) for m in mixed)}: one sort per use'
         if cert.form == 'fact':
-            if cert.premise_fresh or cert.conclusion_fresh or cert.facts:
+            if cert.premise_fresh or cert.conclusion_fresh or cert.facts or cert.calc:
                 return 'a fact has no premise'
             instance = k_instance(cert.expr, cert.values, deps, kb, relativizable)
             return None if k_equal(instance, goal, kb) else f'the instance `{expr_str(instance, kb)}` is not the goal'
@@ -11940,10 +12997,20 @@ def kernel_verify(cert: Certificate, kb: KbReader) -> Optional[str]:
             return f'the instance `{expr_str(instance, kb)}` of the conclusion is not the goal'
         facts = [k_instance(f.simplified_expr, cert.values, k_rule_dependencies(f.simplified_expr, f, kb), kb,
                             k_parametric_binders(f.simplified_expr, kb)) for f in cert.facts]
+        # a part of the premise computed by the calculator (`calc on`): a comparison of numbers that
+        # holds, as a step 'calc' -- a part with a variable doesn't compute (`numeric_comparison_holds`)
+        def computes(c: Expr) -> bool:
+            return numeric_comparison_holds(c, kb) or numeric_comparison_holds(calculate_normalized(c, kb), kb)
+        if not all(computes(c) for c in cert.calc):
+            return 'a part of the premise computed by the calculator does not hold'
+        computed = [calculate_normalized(c, kb) for c in cert.calc]
         def covered(part: Expr, strips: list[tuple[str, ...]]) -> bool:
             # `part` of the premise is an instance of a fact, or a `∀` whose body is (with one of
-            # the recorded fresh variables), or a conjunction of such parts
+            # the recorded fresh variables), or a conjunction of such parts -- or one that the
+            # calculator computed (`cert.calc`)
             if any(k_equal(part, fact, kb) for fact in facts):
+                return True
+            if computed and computes(part) and any(k_equal(calculate_normalized(part, kb), c, kb) for c in computed):
                 return True
             if is_forall(part, kb) and isinstance(part, list) and isinstance(part[1], Token):
                 for i, names in enumerate(strips):
@@ -12318,9 +13385,23 @@ class HeadsFilter:
             return None not in fs and any(x is not None and x not in fs for x in self.pattern)
         return any(x is not None and y is not None and x != y for x, y in zip(fs, self.pattern))
 
-def match_all_theory(exprs: list[Expr], s: State, kb: KnowledgeBase) -> tuple[bool, list[Formula], State, list[tuple[str, ...]]]:
+CALC_PREMISE = 'calc-premise'      # the keyword of a part of a premise computed by the calculator (`calc_premise`)
+
+def calc_premise(expr: Expr, s: State, kb: KnowledgeBase) -> Optional[Formula]:
+    # with `calc on`: `expr` (a part of a premise) with the values of `s`, if it has no variable
+    # without value and computes to true -- as a stand-in formula with the keyword `CALC_PREMISE`,
+    # in no theory: `impl_elim` puts it into the certificate's `calc`, which the kernel computes again
+    if not kb.calc or contains_unbound_var(expr, s, kb):
+        return None
+    ground = apply_subst(expr, s, kb)
+    if not (numeric_comparison_holds(ground, kb) or numeric_comparison_holds(calculate_normalized(ground, kb), kb)):
+        return None
+    return Formula(kb, ground, '', '', '', '', 'calc', keyword=CALC_PREMISE)
+
+def match_all_theory(exprs: list[Expr], s: State, kb: KnowledgeBase, calc_state: Optional[State] = None) -> tuple[bool, list[Formula], State, list[tuple[str, ...]]]:
     # returns: success, the facts that matched, the state, and the fresh names of the `forall`s
-    # stripped from `exprs` (for the certificate, see `Certificate`)
+    # stripped from `exprs` (for the certificate, see `Certificate`); `calc_state`: the values the
+    # conclusion gave (`impl_elim`), with which a part may be computed (`calc_premise`)
     match exprs:
 
         # we unified all `exprs`, done!
@@ -12332,13 +13413,13 @@ def match_all_theory(exprs: list[Expr], s: State, kb: KnowledgeBase) -> tuple[bo
         # also one that is stored differently (`∀ x P x` is stored without its `∀`)
         case [first, _, *rest] if is_bool_var_token(s.walk(first), kb) and not all(is_bool_var_token(s.walk(e), kb) for e in exprs):
             others = [e for e in exprs if not is_bool_var_token(s.walk(e), kb)]
-            return match_all_theory(others + [e for e in exprs if is_bool_var_token(s.walk(e), kb)], s, kb)
+            return match_all_theory(others + [e for e in exprs if is_bool_var_token(s.walk(e), kb)], s, kb, calc_state)
         # a conjunct that is a flat operator of statement variables without values (`%A ∨ %B ∨ %C` of
         # "or-elim-3") fits only the few facts with that operator, so it goes first: otherwise each
         # `%A ⇒ %D` next to it fits every rule whose conclusion fits the goal, k³ combinations
         case [first, *rest] if any(flat_of_bool_vars(s.walk(e), kb) for e in rest) and not flat_of_bool_vars(s.walk(first), kb):
             front = [e for e in exprs if flat_of_bool_vars(s.walk(e), kb)]
-            return match_all_theory(front + [e for e in exprs if not flat_of_bool_vars(s.walk(e), kb)], s, kb)
+            return match_all_theory(front + [e for e in exprs if not flat_of_bool_vars(s.walk(e), kb)], s, kb, calc_state)
         case [expr, *tail]:
             budget_step()       # (one step of the search: a premise against the facts)
             # iterate over all formulas of the theory -- skipping those that can't unify with `expr`
@@ -12377,10 +13458,19 @@ def match_all_theory(exprs: list[Expr], s: State, kb: KnowledgeBase) -> tuple[bo
                         continue
                     if not all(valid_binder_conditions(e, kb) for e in tail_local):
                         continue    # see the same check in `impl_elim`
-                    success, found_formulas, s_final, strips = match_all_theory(tail_local, s_local, kb)
+                    success, found_formulas, s_final, strips = match_all_theory(tail_local, s_local, kb, calc_state)
                     if success:
                         #debug(f'`{expr_str(expr, kb)}` against `{expr_str(candidate.simplified_expr, kb)}` with substitution {s_final}`')
                         return True, [candidate, *found_formulas], s_final, strips   # match was found!  BINGO!
+            # no fact, but with `calc on` a part may compute to true, if the conclusion gave all the
+            # variables of the premise their values (`calc_state`, see `impl_elim`): `0 < 1` of `$m > 0`
+            # with `$m := 1` -- nothing is guessed, not even a value that a fact of another part gives
+            # (`$a = $b ∧ $b = $c` of a transitivity would compute every `$b = $c`)
+            computed = calc_premise(expr, calc_state, kb) if calc_state is not None else None
+            if computed is not None:
+                success, found_formulas, s_final, strips = match_all_theory(tail, s, kb, calc_state)
+                if success:
+                    return True, [computed, *found_formulas], s_final, strips
             # no match so far, however, a universally quantified `expr` (e.g. one half of a
             # conjunctive premise) matches the stored facts only without its outer `forall`s,
             # since those are removed from all facts -- with fresh variables that must stay
@@ -12397,7 +13487,7 @@ def match_all_theory(exprs: list[Expr], s: State, kb: KnowledgeBase) -> tuple[bo
                 s_stripped = s_sorted
                 for fresh_v in fresh_vars:
                     s_stripped = s_stripped.block_eigen(fresh_v)
-                success, found_formulas, s_final, strips = match_all_theory([stripped, *tail], s_stripped, kb)
+                success, found_formulas, s_final, strips = match_all_theory([stripped, *tail], s_stripped, kb, calc_state)
                 if success:
                     return True, found_formulas, s_final, [fresh_vars, *strips]
             # still no match, however, possibly `expr` is a conjunction that we can split into pieces
@@ -12406,7 +13496,7 @@ def match_all_theory(exprs: list[Expr], s: State, kb: KnowledgeBase) -> tuple[bo
                 case [Token(label='SYMBOL', value=v), *exprs] if v == AND_SYMBOL:
                     # the only place where we might call `match_all_theory` with a list longer than one
                     assert len(exprs) > 0
-                    return match_all_theory(exprs + tail, s, kb)  # try to match the arguments of the conjunction
+                    return match_all_theory(exprs + tail, s, kb, calc_state)  # try to match the arguments of the conjunction
             # still no match, so we return `None` and an empty list
             return False, [], State.empty(), []  # could not find a match among the candidate `patterns`
 
@@ -12503,12 +13593,43 @@ def impl_elim(expr: Expr, expr_free_vars: frozenset[str], proven_formula: Formul
     # however, we must not change bound variables, so we block the free variables of `expr` since they are universally quantified
     blocked_as_domain = frozenset(s.blocked_as_domain | expr_free_vars)
     s = State(s.subst, blocked_as_domain, s.blocked_as_range, s.eigen)   # (a new use: no `poly_sort` yet)
+    if premise is not None and is_implication(expr):
+        # an implication that is an instance of the whole formula is a restatement, before the
+        # premise search below (which also ends with this match when it fails): a conclusion that
+        # is a statement variable (`(X ∧ (X ⇒ Y) ∧ (Y ⇒ Z)) ⇒ Z` with `var Z`) fits every goal,
+        # also the restated implication, and its premise was searched among all the rules first
+        s_whole = _first_or_none(unify_exprs_with_patterns([(expr, formula_expr)], s, kb))
+        if s_whole is not None:
+            return record_certificate(Certificate('rule', expr, expr_free_vars, proven_formula, 'fact', formula_expr, values=resolved_values(s_whole)), kb), s_whole
     s_final: Optional[State] = State.empty()
     matched_formulas: Optional[list[Formula]] = None      # (set when the premise was found, below)
     def conclusion_matches(readings: list[tuple[Expr, tuple[str, ...]]], s: State) -> Iterator[tuple[State, Expr, tuple[str, ...]]]:
         for c, fresh in readings:
             for s_m in unify_exprs_with_patterns([(expr, c)], s, kb):
                 yield s_m, c, fresh
+        yield from fact_guided_matches(*readings[0], s)
+    def fact_guided_matches(conclusion: Expr, conclusion_fresh_vars: tuple[str, ...], s: State) -> Iterator[tuple[State, Expr, tuple[str, ...]]]:
+        # last, for a conclusion `sub $v $a %P` whose `%P` a premise `∀ (...) %P` fixes ("forall-cond-elim"):
+        # `%P` from each fact that fits that premise, then the goal against the known body (`sub_solutions`,
+        # case 1). Taking the goal apart instead finds a hole at some but not all occurrences of a term
+        # only for up to `MAX_HOLES` of them: the instance `k := n` of `∀ k ∈ Nat (k <= n ⇒ g(n+k) = h(n) + k*n)`,
+        # `n` 7 times, 3 of them the hole, was not found (proofs/debug/forall-cond-instance-many-occurrences.kurt)
+        if premise is None or not is_sub(conclusion):
+            return
+        body = conclusion[3]
+        if not (isinstance(body, Token) and is_bool_var_token(s.walk(body), kb)):
+            return
+        conjuncts = premise[1:] if is_op_expr(premise, AND_SYMBOL) and isinstance(premise, list) else [premise]
+        for part in conjuncts:
+            if not (is_forall(part, kb) and isinstance(part, list) and isinstance(part[-1], Token) and part[-1].value == body.value):
+                continue
+            quick = HeadsFilter(part, kb)
+            for candidate in kb.theory_candidates(part):
+                if quick.rejects(candidate) or (not kb.calc and cannot_unify(candidate.simplified_expr, part, kb)):
+                    continue
+                for s_fact in unify_exprs_with_patterns([(candidate.simplified_expr, part)], s, kb):
+                    for s_m in unify_exprs_with_patterns([(expr, conclusion)], s_fact, kb):
+                        yield s_m, conclusion, conclusion_fresh_vars
     for s_matched, conclusion, conclusion_fresh_vars in conclusion_matches([(conclusion, conclusion_fresh_vars)] + readings, s):
         #f'impl_elim: matched `{expr}` with conclusion `{expr_str(conclusion, kb)}` with substitution {s_matched}')
         if premise is None:
@@ -12551,7 +13672,10 @@ def impl_elim(expr: Expr, expr_free_vars: frozenset[str], proven_formula: Formul
                 s_local = s_local.unblock(fresh_v).block_eigen(fresh_v)
 
             # search for the premise as well, i.e., match the theory against the `premise`
-            success, matched_formulas, s_final, strips = match_all_theory([premise_local], s_local, kb)
+            # (with `calc on`, a part of the premise may be computed -- only if the conclusion gave
+            # all the variables of the premise their values: `calc_premise`)
+            calc_state = s_local if kb.calc and not contains_unbound_var(premise_local, s_local, kb) else None
+            success, matched_formulas, s_final, strips = match_all_theory([premise_local], s_local, kb, calc_state)
             if success and not one_poly_sort(premise_fresh_vars, s_final, kb, conclusion_fresh_vars):
                 success = False     # (the premise fixed another sort for the use than its `∀ $$w`)
             if success and not sub_sorts_hold(conclusion, s_final, kb):
@@ -12578,7 +13702,8 @@ def impl_elim(expr: Expr, expr_free_vars: frozenset[str], proven_formula: Formul
         assert matched_formulas is not None     # (the loop above only ends with a premise through `success`)
         cert = record_certificate(Certificate('rule', expr, expr_free_vars, proven_formula, 'impl', formula_expr,
                                        premise_fresh_vars, conclusion_fresh_vars, resolved_values(s_final),
-                                       list(matched_formulas), strips), kb)
+                                       [f for f in matched_formulas if f.keyword != CALC_PREMISE], strips,
+                                       calc=[f.expr for f in matched_formulas if f.keyword == CALC_PREMISE]), kb)
 
     return cert, s_final    # bingo!  found an implication (and a substitution)
 
@@ -12923,7 +14048,7 @@ def calculator_hint(goal: Expr, kb: KnowledgeBase) -> Optional[str]:
 
 def has_division_by_zero(e: Expr) -> bool:
     if isinstance(e, list):
-        if (len(e) == 3 and isinstance(e[0], Token) and e[0].value == '/' and isinstance(e[2], Token)
+        if (len(e) == 3 and isinstance(e[0], Token) and e[0].value == '_/_' and isinstance(e[2], Token)
                 and e[2].label in ('INT', 'FLOAT') and e[2].value == 0):
             return True
         return any(has_division_by_zero(child) for child in e)
@@ -12931,7 +14056,9 @@ def has_division_by_zero(e: Expr) -> bool:
 
 def nested_conditioned_hint(goal: Expr, kb: KnowledgeBase) -> Optional[str]:
     # a fact `∀ x ∈ V ∀ y ∈ V P` whose body fits the goal, `P` for `a`, `b`, but whose conditions (`a ∈ V`, `b ∈ V`) are not all
-    # known: it takes one "forall-cond-elim" per `∀`, so say which conditions are missing (todo 82; the search finds the steps itself)
+    # known: it takes one "forall-cond-elim" per `∀`, so say which conditions are missing (todo 82; the search finds the steps itself).
+    # Of several such facts (`V2` over `V`, `W2` over `W`), the one with the fewest missing conditions, the latest of equals.
+    best: Optional[tuple[int, str]] = None
     for f in reversed(list(kb.all_theory())):
         layers, inner = peel_conditioned(f.simplified_expr, kb)
         if len(layers) < 2:
@@ -12966,9 +14093,12 @@ def nested_conditioned_hint(goal: Expr, kb: KnowledgeBase) -> Optional[str]:
             where = f' (line {f.line})' if f.label and f.line else ''
             text = f'`{name}`{where} has {len(layers)} quantifiers with conditions: it gives this line by {len(layers)} "forall-cond-elim" {steps}'
             if missing:
-                return text + f', but {", ".join(missing)} {"is" if len(missing) == 1 else "are"} not known'
-            return text + ' -- all its conditions are known'
-    return None
+                text += f', but {", ".join(missing)} {"is" if len(missing) == 1 else "are"} not known'
+            else:
+                text += ' -- all its conditions are known'
+            if best is None or len(missing) < best[0]:
+                best = (len(missing), text)
+    return best[1] if best is not None else None
 
 def conditioned_implication_hint(goal: Expr, kb: KnowledgeBase) -> Optional[str]:
     # a fact `∀ x ∈ A (P x ⇒ Q x)` whose conclusion fits the goal `Q a`: two rules, "forall-cond-elim" (the condition `a ∈ A`), then
@@ -13846,7 +14976,8 @@ def multi_rewrite(expr: Expr, filename: str, s: State, kb: 'KnowledgeBase') -> O
                 run_state.multi_rewrite_depth -= 1
             if printing():
                 for g in kb.theory[before:]:            # the step, and those of the rest (found quietly)
-                    log(kb, g.formula_str(kb), g.reason, kb.level)
+                    if not g.instance_step:
+                        log(kb, g.formula_str(kb), g.reason, kb.level)
             return found
     return None
 
@@ -13920,7 +15051,14 @@ def conditional_rewrite(expr: Expr, expr_free_vars: frozenset[str], filename: st
             return True             # transitivity (`chain =`): two facts give the instance
         return not (isinstance(conclusion, list) and len(conclusion) > 1 and all(is_var_token(a, kb) for a in conclusion[1:]))
     specific = [f for f in kb.all_theory() if formula_kind(f, kb) == 'rule' and specific_conclusion(f)]
+    # with `calc on`, also an equation without conditions, `A(0, $n) = $n + 1`, whose instance is
+    # computed, `A(0, 1) = 2`: rewriting with the equation itself ("equal-elim", `guided_rewrite`)
+    # gives `A(0, 1 + 1)`, not `A(0, 2)` -- as for a rule with conditions, the instance is a step
+    # of its own (`17a`, "by A-zero"), proven as that line would be. Only an equation of the
+    # instance's relation, one side with the head of `a` or `b` (only saves time)
+    equations = [f for f in kb.all_theory() if formula_kind(f, kb) == 'fact' and is_equation_fact(f.simplified_expr, kb)] if kb.calc else []
     for a, b in pairs[:GUIDED_CANDIDATES]:
+        heads = {head_of(a), head_of(b)} - {None}
         for rule, b_var in rules:
             relation = rewriting_relation(rule, b_var, kb)
             if relation is None or bool_expr(a, kb) != kb.has_role(relation, 'equivalence'):
@@ -13928,23 +15066,33 @@ def conditional_rewrite(expr: Expr, expr_free_vars: frozenset[str], filename: st
             instance: Expr = [Token('SYMBOL', relation), a, b]
             instance_r = rename_all_vars(instance, kb)
             instance_free = frozenset(free_bound_vars(instance_r, kb)[0])
-            for candidate in specific:
+            fitting = [f for f in equations if equation_fits(f.simplified_expr, relation, heads)]
+            for candidate in specific + fitting:
                 cert, _ = impl_elim(instance_r, instance_free, candidate, filename, State.empty(), kb)
                 if cert is None:
                     continue
                 line_str = next_sub_line(kb)
                 reason = step_reason([cert], filename, line_str)
                 step = Formula(kb, instance, expr_str(instance, kb), line_str, filename, '', reason, keyword='')
+                step.instance_step = True   # (not printed: the rewriting step cites it by its rule, `cite`; `cert` shows its certificate)
                 kb.theory_append(step)
                 if s.lookup(b_var) is None and not s.occurs(b_var, b) and kb.is_bool(b_var) == bool_expr(b, kb) and not bare_operator_for(b_var, b, kb):   # (the kind, as `compatible`)
                     found, s_matched = impl_elim(expr, expr_free_vars, rule, filename, s.bind(b_var, b), kb)
                     if found is not None:
-                        if printing():
-                            log(kb, step.formula_str(kb), reason, kb.level)
                         return [found], s_matched
                 kb.theory.pop()             # it didn't help
                 break
     return None
+
+def is_equation_fact(e: Expr, kb: 'KnowledgeBase') -> bool:
+    # `l = r` (or `l ⇔ r`), a fact (see `conditional_rewrite`)
+    return (isinstance(e, list) and len(e) == 3 and isinstance(e[0], Token) and isinstance(e[0].value, str)
+            and (kb.has_role(e[0].value, 'equality') or kb.has_role(e[0].value, 'equivalence')))
+
+def equation_fits(e: Expr, relation: str, heads: set[object]) -> bool:
+    # the equation `e` is of `relation`, and one of its sides has one of the `heads`
+    assert isinstance(e, list) and isinstance(e[0], Token)
+    return e[0].value == relation and (head_of(e[1]) in heads or head_of(e[2]) in heads)
 
 def rewriting_relation(rule: 'Formula', b_var: str, kb: 'KnowledgeBase') -> Optional[str]:
     # the relation of the rewriting rule's premise `$a = $b` (or `%a iff %b`)
@@ -14101,7 +15249,7 @@ def term_without_continuation(pending: tuple[Expr, str, int], filename: str, kb:
     # showed it (or the end of the file) is read again after it
     term, text, term_line = pending
     column = count_leading_spaces(text)
-    e = KurtException(f'EvalError: must be a statement, got `{expr_str(term, kb)}`', column=column, line=term_line, filename=filename)
+    e = KurtException(not_a_statement(term, kb), column=column, line=term_line, filename=filename)
     where = '\n' if filename in ('<stdin>', '<shell>') else f'\nFile `{filename}`, line {term_line}:\n'
     e.msg = f'{where}{text}\n{" " * column}^\n' + e.msg
     e.reread = True
@@ -14270,7 +15418,8 @@ def scan_parse_check_eval_line(input_line: str, lexer_state: LexerState, kb: Kno
         assert lhs is not None
         # the claim `lhs RESULT rhs`, from the parts as written, then read like any line (the bound
         # variables, then `inline` -- `a > c` is `c < a` --, `flat` and `sym`)
-        claim: Expr = [resulting_op, deepcopy_expr(lhs), source[2]]
+        result_head = resulting_op if kb.is_shape(str(resulting_op.value)) else shape_head(resulting_op, infix_shape(str(resulting_op.value)))
+        claim: Expr = [result_head, deepcopy_expr(lhs), source[2]]
         claim = symmetrize_all(flatten_all(expand_inlines(mark_bound_variables(claim, kb), kb), kb), kb)
         expr_list[0] = claim
         infer_line_sorts([claim], '', kb_predecessor)    # (the sorts of the claim: `= c` after `a < b` is `a < c`, todo 34)
@@ -14383,8 +15532,10 @@ def scan_parse_check_eval_line(input_line: str, lexer_state: LexerState, kb: Kno
         run_state.used_symbols.clear()
         run_state.implicit_constants.clear()
         run_state.implicit_bool_signatures.clear()
+        line_kb = kb      # (the line's level: its declarations are written there)
         try:
-            with users_comment(input_line):
+            # what the line writes waits until its inferred declarations are written (`held_back`)
+            with users_comment(input_line), held_back() as line_output:
                 kb = eval_expression(keyword_token, expr_list, input_line, label, kb, line, filename, local) # evaluation
         except KurtException as e:
             # the line closed blocks and then failed: they stay closed (their levels are detached,
@@ -14410,20 +15561,29 @@ def scan_parse_check_eval_line(input_line: str, lexer_state: LexerState, kb: Kno
             run_state.new_symbols.clear()
         sorted_now = commit_line_sorts(kb) if keyword_token is None or keyword_token.value not in SHOWING_KEYWORDS else []
         if printing() and (keyword_token is None or keyword_token.value != 'load'):   # (a `load` checks other files)
+            # the declarations the line inferred, before the line: where they would be written in the file
             note_indirect_symbols(kb, filename)
-            for symbol in run_state.implicit_constants:
-                log(kb, f'const {run_state.written_names.get(symbol, symbol)}', Reason('', 'added constant', 'declaration'), kb.level)
+            def known_by_name(symbol: str) -> bool:
+                # another shape of the token was a constant before the line (`-_`, when `_-_` is used first): nothing new to say
+                return any(other != symbol and other not in run_state.implicit_constants and line_kb.is_const(other)
+                           for other in line_kb.operator_shapes(op_token_of(symbol)))
+            shown_constants = [run_state.written_names.get(symbol, out_symbol(symbol, line_kb)) for symbol in run_state.implicit_constants
+                               if not known_by_name(symbol)]
+            for shown in dict.fromkeys(shown_constants):       # (`-` once, for `_-_` and `-_`)
+                log(line_kb, f'const {shown}', Reason('', 'added constant', 'declaration'), line_kb.level)
             for symbol, positions, how in sorted_now:
                 # `real x ; sort inferred`, `real + 1 2 ; sort by default`: what the line gave a sort (todo 34)
-                shown = 'numbers' if symbol == NUMBERS_KEY else symbol.split('$$$', 1)[0] if '$$$' in symbol else symbol
+                # (an operator, a function symbol by its shape, as the declaration is written: `real _+_ 0 1 2`, `real f_ 0 1`)
+                shown = 'numbers' if symbol == NUMBERS_KEY else declared_name(symbol, line_kb)
                 for sort in sorted(set(positions.values())):
                     places = ' '.join(str(p) for p in sorted(p for p, s in positions.items() if s == sort))
                     kind = {'inferred': 'sort inferred', 'default': 'sort by default', 'def': 'sort of its definition'}.get(how[0], 'sort')
-                    log(kb, f'{sort} {shown}{"" if places == "0" else " " + places}', Reason('', kind, 'declaration'), kb.level)
+                    log(line_kb, f'{sort} {shown}{"" if places == "0" else " " + places}', Reason('', kind, 'declaration'), line_kb.level)
             for symbol, signature in run_state.implicit_bool_signatures:
                 positions = ' '.join(str(position) for position in signature)
-                shown_symbol = symbol.split('$$$', 1)[0] if '$$$' in symbol else symbol
-                log(kb, f'prop {shown_symbol} {positions}', Reason('', 'added statement places', 'declaration'), kb.level)
+                shown_symbol = declared_name(symbol, line_kb)   # (`prop _xor_ 0 1 2`: it reads back)
+                log(line_kb, f'prop {shown_symbol} {positions}', Reason('', 'added statement places', 'declaration'), line_kb.level)
+        release_held(line_output)
         run_state.implicit_constants.clear()
         run_state.implicit_bool_signatures.clear()
 
@@ -14622,6 +15782,8 @@ def unused_lines(events: list[dict]) -> tuple[set[int], dict[int, str]]:
     by_label = {e['label']: i for i, e in enumerate(steps) if e.get('label')}
     by_line = {e['line']: i for i, e in enumerate(steps) if own_line(e)}
     def refs(e: dict) -> list[str]:
+        if e.get('cites'):
+            return [str(r) for r in e['cites']]        # (a step citing an instance by its rule: all it cites, `Reason.cites`)
         return [str(r) for step in (e.get('steps') or [{'rule': e.get('rule'), 'uses': e.get('uses', [])}])
                 for r in [step.get('rule')] + list(step.get('uses') or []) if r is not None]
     def cited(i: int) -> list[int]:
@@ -14743,7 +15905,7 @@ def foundation(f: 'Formula', kb: Optional[KnowledgeBase] = None) -> list[dict]:
             discharged.update(h.id for h in block.theory if h.keyword == 'use' and any(h.expr is a for a in block.mode_args))
             if block.pick_fact is not None:
                 discharged.add(block.pick_fact.id)
-        if cert.kind in ('calc', 'calc-fact'):
+        if cert.kind in ('calc', 'calc-fact') or cert.calc:
             text, files = calculator_bindings(cert, kb)
             note('calc', g, text, bound_in=files)      # (`bound_in`: the files whose `builtin`s it computes with)
         for h in certificate_uses(cert):    # (the edges `rests_on_admission` follows, too)
@@ -14753,8 +15915,9 @@ def foundation(f: 'Formula', kb: Optional[KnowledgeBase] = None) -> list[dict]:
     return sorted(found.values(), key=lambda p: (os.path.basename(p['file']), p['file'], line_number(p['line']), p['line'], p['kind']))
 
 def statement_text(f: 'Formula') -> str:
-    # the statement as written, without its label: `A implies B` of `use A implies B "ab"`
-    return re.sub(r'\s*(\blocal\s*)?"[^"]*"\s*$', '', f.input_line) if f.expr != todo_token else ''
+    # the statement as written, without its label (and the spaces before a comment): `A implies B`
+    # of `use A implies B "ab"`
+    return re.sub(r'\s*(\blocal\s*)?"[^"]*"\s*$', '', f.input_line).rstrip() if f.expr != todo_token else ''
 
 def builtin_origin(symbol: str, kb: KnowledgeBase) -> Optional[str]:
     # the file whose `builtin` bound `symbol` to the calculator (None: the core, or not known)
@@ -14768,8 +15931,9 @@ def calculator_bindings(cert: 'Certificate', kb: Optional[KnowledgeBase]) -> tup
     # calculator (`+` add, `=` equal of number.kurt)`, and those files
     if kb is None:
         return 'computed by the calculator', []
-    exprs = [cert.goal] + ([cert.rule.expr] if cert.rule is not None else [])
-    bound = sorted({t.value for e in exprs for t in get_token_set(e) if isinstance(t.value, str) and kb.get_builtins(t.value)})
+    # (a rule with parts of its premise computed, `cert.calc`: those parts)
+    exprs = list(cert.calc) if cert.kind == 'rule' else [cert.goal] + ([cert.rule.expr] if cert.rule is not None else [])
+    bound = sorted({t.value for e in exprs for t in get_token_set(e) if isinstance(t.value, str) and kb.get_builtins(t.value)}, key=shown_builtin_symbol)
     if not bound:
         return 'computed by the calculator', []
     by_file: dict[Optional[str], list[str]] = {}
@@ -15153,7 +16317,9 @@ def validate_against_loader(bundle: ExportBundle, loader: 'KnowledgeBase', fname
         for symbol, positions in sorted(signatures.items()):
             here = {other: there for other, there in loader.profiles_of(symbol).items() if set(there) & set(positions)}
             if sort in here and sorted(here[sort]) != sorted(positions):
-                raise KurtException(f'EvalError: `{symbol}` is declared differently here and in `{fname}` -- rename it in one of them')
+                raise KurtException(f'EvalError: `{out_symbol(symbol, loader)}` is declared differently here and in `{fname}` -- rename it in one of them')
+            if sort in here:
+                continue      # (the same signature on both sides; next to a widening, `ereal converges 2`, its places have two sorts here)
             if here and overload_problem(sort, symbol, positions, here, UnionSorts(loader.all_subsorts() | bundle.subsorts)) is None:
                 continue      # (the sorts of both sides together: the subsorts of the file are not the loader's yet)
             for position in positions:
@@ -15215,6 +16381,12 @@ def validate_against_loader(bundle: ExportBundle, loader: 'KnowledgeBase', fname
             where = bundle_defs.get(sym) or loader_defs.get(sym)
             assert where is not None
             raise KurtException(f'EvalError: `{sym}` is defined in `{where[0]}` (line {where[1]}), but is another `{sym}` on the other side of `load {fname}` -- rename it in one of them')
+    # the shapes of both sides together are read in one way (`check_shape_forest`): on a scratch level, the loader stays as it is
+    scratch = KnowledgeBase(parent=loader, mode=('sandbox', []), tmp=True)
+    scratch.infix, scratch.prefix, scratch.postfix, scratch.mixfix = dict(bundle.infix), dict(bundle.prefix), dict(bundle.postfix), dict(bundle.mixfix)
+    scratch.lbp = dict(bundle.lbp)
+    symbols_changed()
+    scratch.check_shape_forest(f' (`load {os.path.basename(fname)}`)')
 
 def require_assertions() -> None:
     # `python -O`/`-OO` remove the `assert`s, and with them internal soundness checks (see `main`):
@@ -15335,6 +16507,7 @@ class RunConfig:
     kurtc: bool = False                   # write and use `.kurtc` certificate files (`check_file` only)
     comment_indent: int = 42              # the column where the reasons start (after the line numbers)
     line_numbers: bool = True             # the number of each source line in front of its output
+    all_lines: bool = False               # the empty and comment-only lines of the file in the output too (`--all-lines`)
     untrusted_paths: tuple[str, ...] = () # source directories searched before `paths`, without granting trust
     overlays: tuple[tuple[str, str], ...] = () # current editor text by absolute source filename
     all_errors: bool = False              # all errors of the file, not only the first (`--all-errors`; the editors)
@@ -15382,8 +16555,8 @@ class CheckResult:
         return find_foundation(self.foundations, label)
 
     def to_json(self) -> str:
-        # for graders and editors (`kurt --json FILE`)
-        public = {f.name: getattr(self, f.name) for f in dataclasses.fields(self) if not f.name.startswith('_')}
+        # for graders and editors (`kurt --json FILE`); without the certificates: their form is Kurt's own, `.kurtc` keeps them
+        public = {f.name: getattr(self, f.name) for f in dataclasses.fields(self) if not f.name.startswith('_') and f.name != 'certificates'}
         return json.dumps(public | {'complete': self.complete}, ensure_ascii=False, indent=1)
 
     @property
@@ -15447,6 +16620,22 @@ def is_pristine_theory(name: str, text: str) -> bool:
     except (OSError, UnicodeDecodeError):
         return False
 
+_theory_texts: dict[str, str] = {}
+
+def theory_of_text(text: str) -> Optional[str]:
+    # the theory of Kurt whose text is `text`, word for word, under whatever name (the playground
+    # checks the text of its editor as `proof.kurt`: `set.kurt` opened there, its roles were
+    # refused) -- it declares exactly what `load` of that theory declares, so it is trusted as it
+    if not _theory_texts:
+        for name in [*theory_names(), 'minimal']:
+            packaged = packaged_theory_file(name + '.kurt')
+            if packaged is not None:
+                try:
+                    _theory_texts[packaged.read_text(encoding='utf-8')] = name
+                except (OSError, UnicodeDecodeError):
+                    pass
+    return _theory_texts.get(text)
+
 def _fresh_run_state(config: RunConfig) -> RunState:
     paths = [Path(p) for p in config.paths]
     untrusted = [Path(p) for p in config.untrusted_paths]
@@ -15455,7 +16644,7 @@ def _fresh_run_state(config: RunConfig) -> RunState:
     return RunState(theory_path=[*untrusted, *([Path.cwd()] if config.search_cwd else []), *paths, *packaged_theory_paths], strict_mode=config.strict,
                     trusted_paths=list(paths), untrusted_names=untrusted_names, source_overlays=overlays,
                     kurtc_enabled=config.kurtc, comment_indent=config.comment_indent,
-                    line_numbers=config.line_numbers, all_errors=config.all_errors, progress=config.progress,
+                    line_numbers=config.line_numbers, all_lines=config.all_lines, all_errors=config.all_errors, progress=config.progress,
                     time_limit=config.time_limit, step_limit=config.step_limit, cancel=config.cancel, profile=config.profile)
 
 # a session's run state is `run_state` while it is active: one session at a time (several threads
@@ -15569,13 +16758,17 @@ class Session:
             stream.name = name
             run_state._loading_in_progress.add(name)        # (the main file: the files it loads are below it)
             pristine = is_pristine_theory(name, text)         # (a theory of Kurt, unchanged: trusted as its file)
-            if not pristine:
+            verbatim = not pristine and theory_of_text(text) is not None   # (its text under another name, the playground's)
+            if verbatim:
+                run_state.theory_text_names.add(name)
+            elif not pristine:
                 run_state.untrusted_names.add(name)
             try:
                 bundle = checked_exports(name, stream, None, kb, main=True)
             finally:
                 run_state._loading_in_progress.discard(name)
-                if not pristine:
+                run_state.theory_text_names.discard(name)
+                if not pristine and not verbatim:
                     run_state.untrusted_names.discard(name)
             validate_against_loader(bundle, kb, name)
             apply_exports(kb, bundle)
@@ -15942,6 +17135,15 @@ class LanguageServer:
                 events.setdefault(e['line'] - 1, []).append(e)
         return events
 
+    def line_declarations(self, uri: str) -> dict[int, list[str]]:
+        # the declarations Kurt inferred at a line (`const A`, `prop A 0`), by their line (0-based), for the hover
+        declarations: dict[int, list[str]] = {}
+        result = self.results.get(uri)
+        for e in (result.events if result else []):
+            if e.get('kind') == 'declaration' and e.get('line') and e.get('text'):
+                declarations.setdefault(e['line'] - 1, []).append(str(e['text']))
+        return declarations
+
     def line_outputs(self, uri: str) -> dict[int, list[str]]:
         # what the lines printed besides a reason, by their line (0-based): `builtin`, `infix`,
         # `theory` without arguments, `cert 14`, ... -- it doesn't fit into a reason at the line's end
@@ -15955,6 +17157,80 @@ class LanguageServer:
     HOVER_OUTPUT_LINES: int = 60          # (more: the shell or `kurt FILE` shows it all)
 
     def hover(self, params: dict) -> Optional[dict]:
+        # the line's hover (`line_hover`); on a fixed token of a mixfix symbol (the `:` or `→` of `f : A → B`), what that is first
+        found = self.line_hover(params)
+        uri, n = params['textDocument']['uri'], params['position']['line']
+        lines = self.texts.get(uri, '').split('\n')
+        note = self.mixfix_note(uri, lines[n], params['position'].get('character', 0)) if n < len(lines) else ''
+        if not note:
+            return found
+        value = found['contents']['value'] if found else ''
+        return {'contents': {'kind': 'markdown', 'value': f'{note}\n\n{value}' if value else note}}
+
+    def mixfix_note(self, uri: str, line: str, lsp_character: int) -> str:
+        # the mixfix symbol whose fixed token is under the cursor, `f : A → B` (todo 73): its shape, where it is declared,
+        # and how an `inline` reads it -- from the declarations known at the end of the file (not on its own `arity` line,
+        # whose hover says it)
+        result = self.results.get(uri)
+        kb = result._kb if result is not None else None
+        code = without_comment(line)
+        col = lsp_utf16_to_python(line, lsp_character)
+        if kb is None or col >= len(code) or code.split()[:1] == ['arity']:
+            return ''
+        seen: set[str] = set()
+        for node in kb.levels():
+            for shape, (parts, lbp, rbp, written) in node.mixfix.items():
+                if shape in seen:
+                    continue
+                seen.add(shape)
+                fixed = {part for part in parts + (mixfix_parts(written) or []) if part != '_'}
+                if not any(self.token_at(code, col, token) for token in fixed):
+                    continue
+                powers = ' '.join(str(p) for p in (lbp, rbp) if p is not None)
+                origin = node.property_origins.get('mixfix', {}).get(shape)
+                where = f', {os.path.basename(origin[0])}:{origin[1]}' if origin else ''
+                shown_parts = mixfix_parts(written) or parts
+                names = iter('fABCDEGH' if shown_parts.count('_') == 3 else 'abcdefgh')
+                params = [next(names) if part == '_' else part for part in shown_parts]
+                example = ' '.join(params)
+                text = (f'**mixfix symbol** `{written}` (`notation {written}{" " + powers if powers else ""}`{where}): `{example}` is one term '
+                        f'with {shown_parts.count("_")} arguments; ' + ', '.join(f'`{t}`' for t in shown_parts if t != '_')
+                        + ' are its parts, no symbols of their own')
+                entry = kb.all_inlines().get(shape)
+                if entry is not None:
+                    flat: list[str] = []
+                    def collect(p: Any) -> None:
+                        if isinstance(p, str):
+                            flat.append(p)
+                        else:
+                            for x in p:
+                                collect(x)
+                    collect(entry[0])
+                    with contextlib.suppress(Exception):         # (only words: a hover never fails)
+                        right = expr_normal(entry[1], kb)
+                        if right.startswith('(') and right.endswith(')'):
+                            right = right[1:-1]
+                        mapping = dict(zip(flat, (x for x, part in zip(params, shown_parts) if part == '_')))
+                        right = re.sub(r'\$[\w$]+', lambda m: mapping.get(m.group(0), m.group(0)), right)
+                        text += f' -- read as `{right}` (an `inline`)'
+                return text
+        return ''
+
+    @staticmethod
+    def token_at(code: str, col: int, token: str) -> bool:
+        # is `token` written in `code` over the column `col`? (a word only as a whole word: `to`, not the `to` of `total`)
+        start = code.find(token)
+        while start >= 0:
+            end = start + len(token)
+            word = token[:1].isalnum() or token[:1] == '_'
+            whole = not word or ((start == 0 or not (code[start - 1].isalnum() or code[start - 1] == '_'))
+                                 and (end == len(code) or not (code[end].isalnum() or code[end] == '_')))
+            if start <= col < end and whole:
+                return True
+            start = code.find(token, start + 1)
+        return False
+
+    def line_hover(self, params: dict) -> Optional[dict]:
         # the line with its reason, and its certificate (as `cert` shows it), whose places are links;
         # or what the line printed (`builtin`, `cert 14`, ...)
         uri, n = params['textDocument']['uri'], params['position']['line']
@@ -16000,6 +17276,11 @@ class LanguageServer:
             rests = foundation_in_short(theorem, links=True)
             rests = f'**rests on:** {rests[len("rests on: "):]}'
             details = f'{rests}\n\n{details}' if details else rests
+        inferred = self.line_declarations(uri).get(n)
+        if inferred:
+            # what Kurt declared at this line, as it prints it under the line (`--strict` asks for them in the file)
+            said = f'**inferred:** {", ".join(f"`{d}`" for d in inferred)} -- declared at their first use'
+            details = f'{details}\n\n{said}' if details else said
         return {'contents': {'kind': 'markdown', 'value': f'```kurt\n{text}\n```' + (f'\n\n{details}' if details else '')
                              + (f'\n\n{output}' if output else '')}}
 
@@ -16066,8 +17347,26 @@ class LanguageServer:
         def number(i: int) -> str:
             return first[i].strip('"') if len(first) > i else '?'
         more = ' (and the others of the list)' if len(names) > 1 else ''
+        letters = iter('abcdefghijklmnop')               # (the arguments of a mixfix example, `if a then b else c`)
         if not rest and keyword in LIST_PROPERTY_KEYWORDS + ('const', 'var', 'sort', 'prop', 'chain', 'alias'):
             return f'**{keyword}:** lists every symbol declared so with `{keyword}`, with its level and where it was declared'
+        if keyword == 'notation' and rest:
+            # by the kind of its shape, as the texts below say it: `_+_ 60 60` as an infix operator `+ 60 60`, ...
+            parts = notation_parts(number(0)) or []
+            powers = first[1:]
+            fixed = [part for part in parts if part != '_']
+            if parts[:1] == parts[-1:] == ['_'] and len(parts) == 3 and len(powers) == 2:
+                keyword, first = 'infix', [parts[1]] + powers
+            elif len(parts) == 2 and parts[1] == '_' and len(powers) == 1:
+                keyword, first = 'prefix', [parts[0]] + powers
+            elif len(parts) == 2 and parts[0] == '_' and len(powers) == 1:
+                keyword, first = 'postfix', [parts[1]] + powers
+            elif len(parts) == 3 and parts[1] == '_' and len(fixed) == 2 and not powers:
+                keyword, first = 'brackets', fixed
+            elif len(fixed) == 1 and parts[0] != '_' and not powers:
+                keyword, first = 'arity', [parts[0], str(len(parts) - 1)]
+            else:
+                keyword = 'arity'                        # (a mixfix shape: its text below)
         texts: dict[str, Callable[[], str]] = {
             'var': lambda: f'**variable{"s" if len(names) > 1 else ""}:** {listed} stand{"" if len(names) > 1 else "s"} for anything -- in a `use`, a `def` or a proved fact, a rule '
                    f'holds for every value of them (as `$x` does, without a declaration)',
@@ -16106,10 +17405,15 @@ class LanguageServer:
                         else 'left-associative') + more,
             'prefix': lambda: f'**prefix operator** `{number(0)}`, before its argument (`{number(0)} a`), binding power {number(1)}{more}',
             'postfix': lambda: f'**postfix operator** `{number(0)}`, after its argument (`a{number(0)}`), binding power {number(1)}{more}',
-            'arity': lambda: (f'**arity:** `{number(0)}` takes {number(1)} argument{"" if number(1) == "1" else "s"}, written after '
+            'arity': lambda: (f'**mixfix symbol** `{number(0)}`: written around its arguments, one term with '
+                      f'{number(0).count("_")} of them, an argument at each `_` (`{" ".join(next(letters) if p == "_" else p for p in mixfix_parts(number(0)) or [])}`); '
+                      + ', '.join(f'`{p}`' for p in mixfix_parts(number(0)) or [] if p != '_') + ' are its parts, no symbols of their own'
+                      + (f'; binding power{"s" if len(first) > 2 else ""} {", ".join(first[1:])} of the argument{"s" if len(first) > 2 else ""} at its end{"s" if len(first) > 2 else ""}' if len(first) > 1 else '')
+                      if mixfix_parts(number(0)) is not None else
+                      f'**arity:** `{number(0)}` takes {number(1)} argument{"" if number(1) == "1" else "s"}, written after '
                       f'it (`{number(0)} {" ".join("abcdefgh"[:int(number(1))]) if number(1).isdigit() and int(number(1)) <= 8 else "a b"}`)'
                       + more if number(1).isdigit() and len(first) == 2 and '(' not in rest else
-                      f'**arity:** `{rest}` -- the shape of the arguments as they are written: `_` an argument, `(_, _)` a pair; Kurt checks each use'),
+                      f'**arity:** `{rest}` -- the shape of the arguments as they are written: `_` an argument, `(_,_)` a pair; Kurt checks each use'),
             'prop': lambda: (f'**statement:** {listed} {"are statements" if len(names) > 1 else "is a statement"}: '
                      f'{"their values are" if len(names) > 1 else "its value is"} true or false'
                      if all(len(n.split()) == 1 for n in names) else
@@ -16740,7 +18044,7 @@ def next_steps(kb: KnowledgeBase, lexer_state: 'LexerState') -> list[str]:
     # its goal and then `qed`, in a chain its relation, after `case` the other alternatives
     steps: list[str] = []
     if lexer_state.chained_ops:
-        steps.append(f'{lexer_state.chained_ops[-1].value} ')
+        steps.append(f'{op_token_of(str(lexer_state.chained_ops[-1].value))} ')     # (`implies`, not its shape `_implies_`)
     if kb.show:
         steps.append('proof')
     if kb.mode_str == 'proof' and kb.parent is not None and kb.parent.show:
@@ -16756,7 +18060,7 @@ def next_steps(kb: KnowledgeBase, lexer_state: 'LexerState') -> list[str]:
         cased = [done] + [f.expr[1] for f in parent.theory if is_implication(f.expr) and equal_expr(f.expr[2], goal, kb)
                           and isinstance(f.reason, Reason) and [rule for rule, _, _ in f.reason.steps] == ['impl-intro']]   # (the results of closed cases)
         for f in parent.all_theory():
-            if is_op_expr(f.expr, 'or') and any(equal_expr(d, done, kb) for d in f.expr[1:]):
+            if is_op_expr(f.expr, OR_SYMBOL) and any(equal_expr(d, done, kb) for d in f.expr[1:]):
                 rest = [d for d in f.expr[1:] if not any(equal_expr(d, c, kb) for c in cased)]
                 steps += [f'case {expr_str(d, kb)}' for d in rest] or [expr_str(goal, kb)]
                 break
@@ -16883,7 +18187,7 @@ def note_indirect_symbols(kb: KnowledgeBase, filename: str) -> None:
     direct = file_level(kb).direct_loads
     noted = run_state.indirect_noted.setdefault(filename, set())
     by_origin: dict[str, list[str]] = {}
-    for symbol in sorted(run_state.used_symbols):
+    for symbol in sorted(run_state.used_symbols, key=shown_builtin_symbol):
         origin = kb.get_declared_in(symbol)
         if origin is not None and origin != filename and origin not in direct:
             run_state.indirect_report.setdefault(filename, {}).setdefault(origin, set()).add(symbol)
@@ -16891,7 +18195,7 @@ def note_indirect_symbols(kb: KnowledgeBase, filename: str) -> None:
                 by_origin.setdefault(origin, []).append(symbol)
     for origin, symbols in sorted(by_origin.items()):
         noted.add(origin)
-        names = ', '.join(f'`{shown_builtin_symbol(sym)}`' for sym in symbols)
+        names = ', '.join(f'`{name}`' for name in dict.fromkeys(shown_builtin_symbol(sym) for sym in symbols))
         theory = os.path.basename(origin).removesuffix('.kurt')
         log(kb, f'; note: {names} {"comes" if len(symbols) == 1 else "come"} from `{theory}.kurt`, which this file doesn\'t load itself -- `load {theory}` makes it independent of what the other files load', '', kb.level)
 
@@ -16912,6 +18216,7 @@ def read_eval_loop(input_stream: IO[str], kb: KnowledgeBase,
     input_line = ''
     skip_deeper_than: Optional[int] = None   # skip the rest of an `expect` block after its error
     skip_proof_at: Optional[int] = None      # ... and the `proof` of a `show` that failed (all errors)
+    blank_lines: list[int] = []              # the empty lines read while skipping: printed if the block ended before them
     run_state.accepted_lines[input_stream.name] = []   # the accepted lines, for `save`
     pending: list[str] = []                  # the lines of the statement being read
     replay: Optional[str] = None             # a line to evaluate again (after an `expect` closed)
@@ -16983,14 +18288,30 @@ def read_eval_loop(input_stream: IO[str], kb: KnowledgeBase,
                 # a blank line for readability inside a `proof`/`assume` block). Only skipped
                 # when not `continued`, i.e. not already mid-statement (an unclosed bracket
                 # spanning a blank line is still part of that statement, not a new one).
+                if is_file:
+                    # printed as written: the output reads like the file -- but not inside a block that is skipped
+                    # (an `expect` block after its error): an empty line there waits for the next line to tell
+                    if skip_deeper_than is not None and new_line.strip() == '':
+                        blank_lines.append(line)
+                    elif skip_deeper_than is not None and count_leading_spaces(new_line) > skip_deeper_than:
+                        blank_lines.clear()
+                    else:
+                        for blank in blank_lines:
+                            log_source_line('', blank)
+                        blank_lines.clear()
+                        log_source_line(new_line, line)
                 run_state.accepted_lines[input_stream.name].append(new_line)
                 line += 1
                 continue
             if not continued and skip_deeper_than is not None:
                 if count_leading_spaces(new_line) > skip_deeper_than:
+                    blank_lines.clear()
                     line += 1
                     continue      # still inside the `expect` block whose error was confirmed
                 skip_deeper_than = None
+                for blank in blank_lines:
+                    log_source_line('', blank)      # (the empty lines after the block)
+                blank_lines.clear()
             if not continued and skip_proof_at is not None:
                 at, skip_proof_at = skip_proof_at, None
                 if count_leading_spaces(new_line) == at and new_line.split()[0] == 'proof':
@@ -17174,6 +18495,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument('-a', '--all-errors',   action='store_true', help='go on checking after an error, and show all errors (by default only the first one; the editors show all)')
     parser.add_argument('--budget', metavar='SECONDS', type=float, help=f'the budget of the search for one line: a line that takes longer fails with a `ResourceError` (neither proved nor refuted); by default {CLI_BUDGET:g} s (the editors: 30 s); 0: none')
     parser.add_argument('--profile',            action='store_true', help='after the check, print the slowest lines of the file: the time and the search steps of each')
+    parser.add_argument('--all-lines',    action='store_true', help='print the empty lines and the lines with only a comment too, as written: the output reads like the file')
     parser.add_argument('--no-line-numbers',    action='store_true', help='print the output without the numbers of the source lines in front (the reasons then start with them, `; 5 by 3(4)`)')
     parser.add_argument('--no-kurtc',           action='store_true', help='neither write nor use `.kurtc` files (the certificates of a checked file, see doc/kurt-ref.md)')
     parser.add_argument('--json',               action='store_true', help='check the file and print the result as JSON: each line as an event (its id, kind, rule, the lines it uses), the error, the todos -- for graders and editors')
@@ -17181,11 +18503,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument('--latex',     action='store_true', help='check the file and write it as LaTeX, FILE.tex: each line in mathematical notation (the `tex` of the theories) with its reason, and the certificates')
     parser.add_argument('--markdown', action='store_true', help='the same as Markdown, FILE.md (the formulas in `$...$`)')
     parser.add_argument('--lean',       action='store_true', help='check the file and write it as Lean 4, FILE.lean: the steps from their certificates, the rules as theorems where a `lean` line proves them, else as axioms (a prototype; what isn\'t translated is a `sorry`)')
+    parser.add_argument('--annotate',  action='store_true', help='check the file and write a copy of it with the reason of each checked line as a comment (`; by 3(4)`), FILE.annotated.kurt: only comments are added, the lines keep their numbers; a Kurt file that checks again')
     parser.add_argument('--unused',             action='store_true', help='check the file, then name the lines of its proofs that nothing cites (the editors grey them out)')
     parser.add_argument('--foundation', nargs='?', const=True, default=False, metavar='LABEL',
                         help='check the file, then show for each fact at its top level what it rests on: the axioms, definitions, `todo`s and calculator steps behind its proof, by file -- and for each of these, the facts resting on it; '
                              '`--foundation LABEL FILE`: only the fact with this label (or at this line)')
-    parser.add_argument('-o', '--output', metavar='FILE', help='with --latex, --markdown or --lean: write to FILE instead of next to the file; `-o -` to standard output (for a pipe, e.g. `kurt --lean p.kurt -o - | lean --stdin`)')
+    parser.add_argument('-o', '--output', metavar='FILE', help='with --latex, --markdown, --lean or --annotate: write to FILE instead of next to the file; `-o -` to standard output (for a pipe, e.g. `kurt --lean p.kurt -o - | lean --stdin`)')
     parser.add_argument('--share',              action='store_true', help='print the playground link of the proof in `filename` (`https://www.kurt-lang.org/#proof=...`: its text, UTF-8, in base64 with the URL-safe alphabet, no padding); the file is not checked')
     parser.add_argument('--unshare',            metavar='LINK',      help='print the proof of a playground link (or of the code after `#proof=`), e.g. `kurt --unshare LINK > proof.kurt`')
     parser.add_argument('--deps',               action='store_true', help='show the files that `filename` loads, with the state of their certificates (then checks it quietly, for the symbols used without loading their theory)')
@@ -17246,7 +18569,7 @@ TEX_NAMES = {
     'sub': r'\mathrm{sub}', '|': r'\mid', '{': r'\{', '}': r'\}', '_': r'\_', '#': r'\#', '&': r'\&',
 }
 TEX_UNICODE = {v: k for k, v in REPLACEMENTS.items() if len(v) == 1 and k not in ('\\b', '\\d', '\\neg', '\\bottom', '\\equiv') and k not in LATEX_SYNONYMS} \
-    | {'⊥': r'\bot', '≡': r'\equiv', '¬': r'\lnot', '·': r'\cdot', '⁻¹': r'^{-1}', '∣': r'\mid', '⟂': r'\perp',
+    | {'⊥': r'\bot', '≡': r'\equiv', '¬': r'\lnot', '·': r'\cdot', '⁻¹': r'^{-1}', 'ᵀ': r'^{\top}', '⟂': r'\perp',
        # Kurt's shortcuts that are no LaTeX commands
        '∧': r'\land', '∨': r'\lor', '⇐': r'\Leftarrow', '□': r'\Box', '◇': r'\Diamond',
        # capital Greek letters that look like Latin ones have no commands in LaTeX
@@ -17264,6 +18587,7 @@ def tex_name(name: str, kb: KnowledgeBase) -> str:
     declared = kb.all_tex().get(name)
     if declared is not None and '$' not in declared:
         return declared
+    name = out_symbol(name, kb)                 # (an operator by its token, `_and_` -> `and`)
     if name.startswith(('$', '%')) and len(name) > 1:
         if name[1:] in TEX_CLASHES:
             return r'\mathsf{' + tex_name(name[1:], kb) + '}'
@@ -17307,7 +18631,7 @@ def is_signed(e: Expr, lbp: int, kb: KnowledgeBase) -> bool:
     if not (isinstance(e, list) and len(e) == 2 and isinstance(e[0], Token) and isinstance(e[0].value, str)
             and kb.get_prefix(e[0].value) is not None):
         return False
-    infix = kb.get_infix(e[0].value)
+    infix = kb.get_infix(infix_shape(op_token_of(e[0].value)))     # (of the infix shape of its token: `-_` and `_-_`)
     return infix is not None and lbp >= infix[0]
 
 def tex_expr(e: Expr, kb: KnowledgeBase, outer: int = 0) -> str:
@@ -17504,6 +18828,52 @@ def document_and_result(path: str, fmt: str, config: Optional[RunConfig] = None)
     out += ['', r'\end{document}']
     return '\n'.join(out) + '\n', result
 
+#############################################################
+## export: a checked file with its reasons (`kurt --annotate`) ##
+#############################################################
+
+# `kurt --annotate proof.kurt` writes proof.annotated.kurt: the file as written, each checked line
+# with its reason as a comment (`B    ; by 3(4)`) -- only comments are added, so the lines keep their
+# numbers and the reasons cite them; the declarations Kurt inferred are not written (it infers them
+# again). A Kurt file that checks again, with the same result. Annotating an annotated file gives the
+# same file: a line that already ends with its reason keeps it as it is.
+
+def annotated_line(line: str, reason: str, column: int) -> str:
+    # the line with Kurt's reason as a comment: aligned at `column`, after the author's comment if
+    # the line has one (`B   ; mine ; by 3(4)`); a line that already ends with it is left as it is
+    code = line.rstrip()
+    at = comment_column(code)
+    if at is not None and code.endswith('; ' + reason) and len(code) - len(reason) - 2 >= at:
+        return code
+    if at is not None:
+        return f'{code} ; {reason}'
+    return f'{code:<{column}}; {reason}' if len(code) < column else f'{code}  ; {reason}'
+
+def annotated_text(path: str, config: Optional[RunConfig] = None, text: Optional[str] = None) -> tuple[str, CheckResult]:
+    # the annotated file of `kurt --annotate` and the result of its check (nothing to write if it
+    # failed); `text`: the text to annotate instead of the file's (its `load`s are found from `path`).
+    # Only comments are added: the lines and their numbers stay those of the file, and the declarations
+    # Kurt inferred are not written (it infers them again when the annotated file is checked)
+    config = config or RunConfig()
+    source = Path(path).read_text(encoding='utf-8') if text is None else text
+    lines = source.removeprefix('\ufeff').splitlines()
+    session = Session(config)
+    result = session.check_file(path) if text is None else session.check_text(source, name=path)
+    if not result.ok:
+        return '', result
+    # the reasons of the checked lines (a line's own: its number is the line's, not `9a`, `7-8`)
+    reasons: dict[int, list[str]] = {}
+    for ev in result.events:
+        n = ev.get('line')
+        if isinstance(n, int) and ev.get('id') == str(n) and ev.get('kind') not in ('expect', 'close', 'error'):
+            reason = ev.get('reason', '')
+            reason = reason[len(str(n)):].strip() if reason.startswith(f'{n} ') else reason
+            if reason and reason not in reasons.setdefault(n, []):
+                reasons[n].append(reason)
+    out = [annotated_line(line, '; '.join(reasons[n]), config.comment_indent) if reasons.get(n) and not LEAN_PROOF_LINE.match(line) else line
+           for n, line in enumerate(lines, start=1)]
+    return '\n'.join(out) + '\n', result
+
 #########################################################
 ## export: a checked file as Lean 4 (`kurt --lean`) ##
 #########################################################
@@ -17517,7 +18887,7 @@ def document_and_result(path: str, fmt: str, config: Optional[RunConfig] = None)
 #   the type its arity and `prop` declaration give it. `implies`, `and`, `or`, `not`, `iff`, `true`,
 #   `false`, `=`, `≠`, `forall`, `exists` are Lean's own. A `flat`/`sym` operator comes with its
 #   associativity/commutativity as an axiom (what the declaration asserts), and `a · b · c` is
-#   nested. A symbol that is applied and also an object (`f a`, `f ∈ (A → B)`) is an `Obj`, applied
+#   nested. A symbol that is applied and also an object (`f a`, `f : A → B`) is an `Obj`, applied
 #   with `k_apply` (`find_mixed`).
 # - With set.kurt's `lean Obj ZFSet` (set.kurt, every theory of numbers), `Obj` is Mathlib's
 #   `ZFSet` and a sort with a `lean` type (`lean real ℝ`) that type, embedded into the sets by the
@@ -17535,16 +18905,19 @@ def document_and_result(path: str, fmt: str, config: Optional[RunConfig] = None)
 #   forms (`and`/`or` flat and symmetric, `=` symmetric, the `flat`/`sym` operators) are allowed for
 #   by a fallback with `and_comm`, `and_assoc`, ..., and `grind` as the last resort; a conjunct of
 #   one fact ("and-elim") is first its projection by position, `h.2.2.1` (`projection`). A `case` step
-#   (`case-elim`) is `rcases` on the disjunction.
+#   (`case-elim`) is `rcases` on the disjunction. In plain Lean, where the step's formulas are the
+#   goal and the facts as Lean has them (`lean_same`: no reordering), it is just the term, `have f5 :
+#   B := f3 f4`, `f7 (P := B) ⟨f4, f6⟩`, `f4.2.1`, without the fallbacks (`plain_step`).
 # - A closed block is a `have ... := by intro ...; ...; exact ...` (`assume`, `case`: `intro h`;
 #   `let`: `intro x`, with a condition also `intro h`; `pick`: `obtain ⟨c, h⟩`), a `show`/`proof` a
-#   `theorem`.
+#   `theorem`. An `assume A` ending in `false` gives `A ⇒ false` and `¬A`: the block once, the
+#   second its first (`same_block`).
 #
 # What isn't translated yet (numbers, `calc`, a step whose rule has no Lean statement) becomes a
 # `sorry` with a comment -- never a wrong statement; `strict` (`export_lean`) makes it an error
 # instead. See the end of the output for what was left out.
 
-LEAN_NATIVE_INFIX = {'implies': '→', 'and': '∧', 'or': '∨', 'iff': '↔', '=': '=', 'neq': '≠'}   # (`neq`: equality.kurt's `≠`)
+LEAN_NATIVE_INFIX = {'_implies_': '→', '_and_': '∧', '_or_': '∨', '_iff_': '↔', '_=_': '=', '_neq_': '≠'}   # (`neq`: equality.kurt's `≠`)
 LEAN_NATIVE_CONST = {'true': 'True', 'false': 'False'}
 LEAN_BINDERS = {'forall': '∀', 'exists': '∃'}
 LEAN_CARRIER = 'Obj'       # `lean Obj ZFSet`: the Lean type of Kurt's objects (with Mathlib), see `LeanTranslator`
@@ -17552,17 +18925,21 @@ LEAN_ZFSET = 'ZFSet'       # `lean Obj ZFSet` (set.kurt): the objects are Mathli
 LEAN_SORT_PREFIX = 'sort '   # `lean real ℝ`: the Lean type of the sort `real`, stored as `sort real` (a sort is no symbol)
 LEAN_PROFILE = ' @'         # `lean complex ^ k_cpow $1 $2`: the `complex` profile of `^`, stored as `^ @complex` (decision 19 of dev/todo-sorts.md)
 LEAN_COMPLEX = 'ℂ'          # `lean complex ℂ` (complex.kurt): a type above the numbers' `ℝ`, embedded into the sets by `k_embC` (`LeanWriter.complex_preamble`)
+LEAN_EREAL = 'EReal'        # `lean ereal EReal` (sequences.kurt): the extended reals, ∞ and -∞ beyond `ℝ`, embedded into the sets by `k_embE` (`LeanWriter.ereal_preamble`)
 LEAN_GENERIC = 'α'         # the type of the unsorted variables of a generic theorem (`LeanTranslator.statement`)
-LEAN_OPAQUE = 'opaque'     # `lean - opaque $1`: no Lean meaning (a constant of its own, an `axiom`)
+LEAN_OPAQUE = 'opaque'     # `lean -_ opaque $1`: no Lean meaning (a constant of its own, an `axiom`)
 LEAN_MEMBER = 'member'     # `lean Nat member $1 ∈ Set.range (fun n : ℕ => (n : Obj))`: what membership in the constant means
+LEAN_INDUCTIVE = 'inductive'   # `lean has inductive` (lambda.kurt): an inductive predicate, the theories' rules its constructors (`LeanWriter.inductives`)
 LEAN_PROOF_TOKEN = 'LEANPROOF'   # `lean "label" TACTIC`: the label (the tactic is the next token, a STRING)
 
-def lean_key_shown(key: str) -> str:
-    # a key of `KnowledgeBase.lean` as the declaration writes it: `real` for `sort real`, `complex ^` for `^ @complex`
+def lean_key_shown(key: str, kb: 'KnowledgeBase', written: Optional[str] = None) -> str:
+    # a key of `KnowledgeBase.lean` as the declaration writes it: `real` for `sort real`, `complex _^_` for `_^_ @complex`
     if LEAN_PROFILE in key:
         op, sort = key.split(LEAN_PROFILE, 1)
-        return f'{sort} {shown_builtin_symbol(op)}'
-    return shown_builtin_symbol(key.removeprefix(LEAN_SORT_PREFIX))
+        return f'{sort} {declared_name(op, kb)}'
+    if key.startswith(LEAN_SORT_PREFIX):
+        return key.removeprefix(LEAN_SORT_PREFIX)
+    return shown_builtin_symbol(key) if '$$$' in key else declared_name(key, kb, written)
 
 class LeanUnsupported(Exception):
     pass
@@ -17635,6 +19012,9 @@ def lean_ident(name: str) -> str:
         return f'P_{lean_ident(name[1:])}'
     if name.startswith('$'):
         return f'x_{lean_ident(name[1:])}'
+    kind, token = shape_kind_token(name)
+    if kind and token:
+        name = token                            # an operator by its token, `_subset_` -> `subset`
     if re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*', name):
         return f'k_{name}' if name in LEAN_KEYWORDS else name
     # (`λ`, `Π`, `Σ` are tokens of Lean, not letters of an identifier)
@@ -17656,7 +19036,7 @@ class LeanTranslator:
         self.laws: dict[str, str] = {}              # Lean name -> declaration: what `flat`/`sym` assert (associativity, commutativity)
         self.binders: dict[str, tuple[str, str]] = {}   # a binder's shape -> its Lean name and type (a higher-order constant)
         self.defined: set[str] = set()              # the Lean names of `def`s (a `def`, not an `axiom`)
-        self.mixed: set[str] = set()                # symbols used as a function and as an object (`f a`, `f ∈ A → B`): `Obj`, applied with `k_apply`
+        self.mixed: set[str] = set()                # symbols used as a function and as an object (`f a`, `f : A → B`): `Obj`, applied with `k_apply`
         self.missing: list[str] = []                # what wasn't translated
         self.members: dict[str, str] = {}           # a set constant -> the declarations that say what membership in it means (`lean Nat member ...`)
         self.infos: dict[int, tuple] = {}           # id of a formula -> its free variables, schema, the types of its variables, generic or not (`statement`)
@@ -17678,6 +19058,9 @@ class LeanTranslator:
         # the complex numbers (`lean complex ℂ`, complex.kurt): their own embedding into the sets, `k_embC`
         self.complex = self.zfset and self.num is not None and any(
             k.startswith(LEAN_SORT_PREFIX) and v.get(0, '').strip() == LEAN_COMPLEX for k, v in self.maps.items())
+        # the extended reals (`lean ereal EReal`, sequences.kurt): their own embedding into the sets, `k_embE`
+        self.ereal = self.zfset and self.num is not None and any(
+            k.startswith(LEAN_SORT_PREFIX) and v.get(0, '').strip() == LEAN_EREAL for k, v in self.maps.items())
         self.casts = self.number_casts()
         self.model_definitions()
 
@@ -17707,7 +19090,9 @@ class LeanTranslator:
             raise LeanGeneric()
         if want == 'Obj' and self.is_number_type(have):
             # (a complex number by `k_embC`, which embeds a real as `k_emb` does: `real ⊂ complex`)
-            return f'(k_embC {text})' if have == LEAN_COMPLEX and self.complex else f'(k_emb {text})'
+            if have == LEAN_COMPLEX and self.complex:
+                return f'(k_embC {text})'
+            return f'(k_embE {text})' if have == LEAN_EREAL and self.ereal else f'(k_emb {text})'
         if 'Prop' in (have, want) or '→' in have or '→' in want:
             return text                          # (Lean's own check decides, as before)
         if (have, want) in self.casts:
@@ -17737,7 +19122,7 @@ class LeanTranslator:
         if name == LEAN_CARRIER or name.startswith(LEAN_SORT_PREFIX):
             return None
         template = self.maps.get(name, {}).get(nargs)
-        if template is None or template.split()[0] in (LEAN_OPAQUE, LEAN_MEMBER):
+        if template is None or template.split()[0] in (LEAN_OPAQUE, LEAN_MEMBER, LEAN_INDUCTIVE):
             return None
         return template
 
@@ -17765,7 +19150,7 @@ class LeanTranslator:
                 return self.num is not None
             case Token(label='SYMBOL', value=v) if isinstance(v, str):
                 return v in LEAN_NATIVE_CONST or v.startswith(('$', '%')) or kb.is_var(v) or self.mapped(v, 0) is not None
-            case [Token(label='SYMBOL', value=op), *args] if isinstance(op, str) and (op in LEAN_NATIVE_INFIX or op in LEAN_BINDERS or op == 'not'):
+            case [Token(label='SYMBOL', value=op), *args] if isinstance(op, str) and (op in LEAN_NATIVE_INFIX or op in LEAN_BINDERS or op == NOT_SYMBOL):
                 return all(self.all_mapped(a, kb) for a in args)
             case [Token(label='SYMBOL', value=op), *args] if isinstance(op, str) and not kb.is_binder(op):
                 return self.mapped(op, len(args)) is not None and all(self.all_mapped(a, kb) for a in args)
@@ -17814,7 +19199,7 @@ class LeanTranslator:
             params = ' '.join(f'a{i}' for i in range(1, arity + 1))
             body = re.sub(r'\$(\d+)', lambda m: f'a{m.group(1)}', template[4:].strip())
             binders = f' ({params} : Obj)' if arity else ''
-            self.members[ident] = f'@[irreducible] noncomputable def {ident}{binders} : Obj := {body}   -- `lean {name} def ...`'
+            self.members[ident] = f'@[irreducible] noncomputable def {ident}{binders} : Obj := {body}   -- `lean {shown_builtin_symbol(name)} def ...`'
         return ident
 
     def apply_template(self, name: str, template: str, args: list[str], kb: KnowledgeBase) -> str:
@@ -17853,10 +19238,10 @@ class LeanTranslator:
         t = lean_type or self.position_type(name, 1, kb) or 'Obj'
         if kb.is_flat(name):
             self.laws.setdefault(f'{lean}_assoc', f'theorem {lean}_assoc : ∀ (a b c : {t}), {op(op("a", "b"), "c")} = {op("a", op("b", "c"))} := by\n'
-                                                  f'  intro a b c; {proof}   -- `flat {name}`')
+                                                  f'  intro a b c; {proof}   -- `flat {out_symbol(name, kb)}`')
         if kb.is_sym(name):
             self.laws.setdefault(f'{lean}_comm', f'theorem {lean}_comm : ∀ (a b : {t}), {op("a", "b")} = {op("b", "a")} := by\n'
-                                                 f'  intro a b; {proof}   -- `sym {name}`')
+                                                 f'  intro a b; {proof}   -- `sym {out_symbol(name, kb)}`')
         if kb.is_flat(name) and kb.is_sym(name):
             self.laws.setdefault(f'{lean}_left_comm', f'theorem {lean}_left_comm : ∀ (a b c : {t}), {op("a", op("b", "c"))} = {op("b", op("a", "c"))} := by\n'
                                                       f'  intro a b c; {proof}')
@@ -17882,7 +19267,7 @@ class LeanTranslator:
         return self.kb.is_bool(name) or name.startswith('%')
 
     def find_mixed(self, exprs: list, links: list[tuple[str, Expr]], kb: KnowledgeBase) -> None:
-        # Kurt has one sort: `f` can be applied, `f a`, and be an object, `f ∈ (A → B)` (a mapping as
+        # Kurt has one sort: `f` can be applied, `f a`, and be an object, `f : A → B` (a mapping as
         # a set of pairs, set.kurt). Lean's `f : Obj → Obj` can't be an `Obj`: such a symbol is an
         # `Obj`, and `f a` is `k_apply f a`. A variable with such a value (or a value used so) is one too.
         applied: set[str] = set()
@@ -17938,6 +19323,7 @@ class LeanTranslator:
         # numbers says of an embedded number (`k_emb_inj`, `k_lift_emb`)
         extra = ['k_emb_inj'] + (['k_lift_emb'] if self.num is not None else []) if self.zfset else []
         extra += ['k_embC_inj', 'k_embC_ofReal'] if self.complex else []
+        extra += ['k_embE_inj', 'k_embE_coe'] if self.ereal else []
         return ', '.join([LEAN_AC] + extra + list(self.laws))
 
     def declared_arity(self, name: str, kb: KnowledgeBase) -> int:
@@ -17958,6 +19344,9 @@ class LeanTranslator:
             raise LeanUnsupported(f'`{name}` with {nargs} arguments')
         key = name if arity == self.declared_arity(name, kb) else f'{name}/{arity}'
         lean = lean_ident(name) if key == name else f'{lean_ident(name)}_{arity}'
+        if key == name and shape_kind_token(name)[0] not in ('', 'infix') and kb.is_shape(name) \
+                and len(kb.operator_shapes(op_token_of(name))) > 1:
+            lean = f'{lean_ident(name)}_{arity}'     # (`-_` besides `_-_`: `k_u2d_1` besides `k_u2d`)
         # the type of an argument: `Prop` if `prop` says so, or if it gets a statement (Kurt's light
         # type check allows `□ X` with `prop b` only for the result); a sort's type (`ℝ` for a
         # number), an object otherwise
@@ -17979,16 +19368,16 @@ class LeanTranslator:
             # is `b + a` -- in Lean, associativity and commutativity, used like `and_assoc`, `and_comm`
             t, eq = types[0], '↔' if result == 'Prop' else '='
             if kb.is_flat(name):
-                self.laws[f'{lean}_assoc'] = f'axiom {lean}_assoc : ∀ (a b c : {t}), {lean} ({lean} a b) c {eq} {lean} a ({lean} b c)   -- `flat {name}`'
+                self.laws[f'{lean}_assoc'] = f'axiom {lean}_assoc : ∀ (a b c : {t}), {lean} ({lean} a b) c {eq} {lean} a ({lean} b c)   -- `flat {out_symbol(name, kb)}`'
             if kb.is_sym(name):
-                self.laws[f'{lean}_comm'] = f'axiom {lean}_comm : ∀ (a b : {t}), {lean} a b {eq} {lean} b a   -- `sym {name}`'
+                self.laws[f'{lean}_comm'] = f'axiom {lean}_comm : ∀ (a b : {t}), {lean} a b {eq} {lean} b a   -- `sym {out_symbol(name, kb)}`'
             if kb.is_flat(name) and kb.is_sym(name):
                 self.laws[f'{lean}_left_comm'] = (f'theorem {lean}_left_comm : ∀ (a b c : {t}), {lean} a ({lean} b c) {eq} {lean} b ({lean} a c) := by\n'
                                                   f'  intro a b c; rw [← {lean}_assoc, {lean}_comm a b, {lean}_assoc]')
         return lean
 
     def curried(self, name: str, kb: KnowledgeBase) -> Optional[int]:
-        # a constant over a tuple, `arity coprime (_, _)` (one argument, a pair): in Lean a function
+        # a constant over a tuple, `arity coprime (_,_)` (one argument, a pair): in Lean a function
         # of the components, `coprime a b` -- a tuple of Kurt has no Lean type (`(a, b)` would be an
         # opaque pairing without projections, over which a `def` couldn't say anything), so the
         # number of the components, and a use with a tuple that isn't written out is not translated
@@ -18183,13 +19572,13 @@ class LeanTranslator:
                     c = sub_term(condition, (x,))[0]
                     inner = f'{c} → {inner}' if op == 'forall' else f'{c} ∧ {inner}'
                 return f'({LEAN_BINDERS[op]} ({lean_ident(x)} : {t}), {inner})', 'Prop'
-            case [Token(label='SYMBOL', value='not'), a]:
+            case [Token(label='SYMBOL', value='not_'), a]:
                 return f'(¬ {sub_term(a)[0]})', 'Prop'
             case [Token(label='SYMBOL', value=op), *args] if isinstance(op, str) and op in LEAN_NATIVE_INFIX and len(args) >= 2:
-                if len(args) > 2 and op not in ('and', 'or'):
+                if len(args) > 2 and op not in (AND_SYMBOL, OR_SYMBOL):
                     raise LeanUnsupported(f'`{op}` with {len(args)} arguments')
                 parts = [sub_term(a) for a in args]
-                if op in ('=', 'neq'):
+                if op in (EQUAL_SYMBOL, '_neq_'):
                     # `=` of Kurt takes any two values: a number and a set are compared as sets
                     (ta, ha), (tb, hb) = parts
                     if ha != hb and self.zfset:
@@ -18216,8 +19605,16 @@ class LeanTranslator:
                     # a theory's `lean` for the binder (`lean lim (limUnder (nhdsWithin $1 {$1}ᶜ) $2)`):
                     # the condition and the body as functions, the arguments between, the parts of a
                     # range `(a, b)` each a place of its own (`sum i (a, b) T`: $1 a, $2 b, $3 the body)
+                    middle = self.spliced(body[:-1])
+                    texts = [sub_term(m) for m in middle]
+                    if len(middle) == len(body) - 1:
+                        # (an argument where the place takes a larger type of numbers, a real limit of
+                        # `converges` in `EReal`: its cast, `((L : ℝ) : EReal)`)
+                        wants = [self.position_type(op, i, kb) for i in range(2, len(texts) + 2)]
+                        texts = [(self.coerce(t, have, want), want) if (have, want) in self.casts else (t, have)
+                                 for (t, have), want in zip(texts, wants)]
                     places = ([lam(condition)] if condition is not None else []) + \
-                             [sub_term(m)[0] for m in self.spliced(body[:-1])] + [lam(body[-1])]
+                             [t for t, _ in texts] + [lam(body[-1])]
                     return self.apply_template(op, template, places, kb), result
                 middle_parts = [sub_term(m) for m in body[:-1]]
                 middle = [p[0] for p in middle_parts]
@@ -18532,6 +19929,35 @@ class LeanTranslator:
 
 LEAN_AC = 'and_comm, and_assoc, and_left_comm, or_comm, or_assoc, or_left_comm, eq_comm'
 
+def lean_same(t1: Expr, t2: Expr, kb: KnowledgeBase, bmap1: Optional[dict] = None, bmap2: Optional[dict] = None) -> bool:
+    # the same formula as Lean reads it: `equal_expr` without its leniency for the `sym` operators
+    # (Lean's `A ∧ B` is not `B ∧ A`), only the names of bound variables may differ -- where it
+    # holds, a step is a plain `exact` (`LeanWriter.plain_step`), no fallback for Kurt's normal forms
+    bmap1, bmap2 = bmap1 or {}, bmap2 or {}
+    match (t1, t2):
+        case (Token(label=l1, value=v1), Token(label=l2, value=v2)):
+            if l1 != l2:
+                return False
+            if v1 in bmap1 or v2 in bmap2:
+                return bmap1.get(v1) == v2 and bmap2.get(v2) == v1
+            return v1 == v2
+        case ([Token(label='SYMBOL', value=op1), cond1, *tail1], [Token(label='SYMBOL', value=op2), cond2, *tail2]) \
+                if isinstance(op1, str) and op1 == op2 and kb.is_binder(op1) and len(tail1) == len(tail2) and tail1:
+            if not (is_bound_condition(cond1) or isinstance(cond1, Token)) or not (is_bound_condition(cond2) or isinstance(cond2, Token)):
+                return False                       # (a rule's `sub` condition: not compared)
+            bv1, c1 = unpack_condition(cond1, kb)
+            bv2, c2 = unpack_condition(cond2, kb)
+            if (c1 is None) != (c2 is None) or kb.variable_sorts(bv1) != kb.variable_sorts(bv2):
+                return False
+            inner1, inner2 = {**bmap1, bv1: bv2}, {**bmap2, bv2: bv1}
+            if c1 is not None and c2 is not None and not lean_same(c1, c2, kb, inner1, inner2):
+                return False
+            return (all(lean_same(a, b, kb, bmap1, bmap2) for a, b in zip(tail1[:-1], tail2[:-1]))
+                    and lean_same(tail1[-1], tail2[-1], kb, inner1, inner2))
+        case ([*children1], [*children2]) if len(children1) == len(children2):
+            return all(lean_same(a, b, kb, bmap1, bmap2) for a, b in zip(children1, children2))
+    return False
+
 class LeanWriter:
     def __init__(self, recorder: LeanRecorder, kb: KnowledgeBase, source: str) -> None:
         self.r = recorder
@@ -18599,6 +20025,124 @@ class LeanWriter:
         return (f'first | exact {term} | (have r := {term}; simp only [{ac}] at r ⊢; exact r){cast}'
                 f' | (have r := {term}; (try simp only [{ac}] at r ⊢); first | done | {self.t.grind()})')
 
+    # --- the plain steps: `exact f12`, `exact f7 f12`, `exact f3 (x := a) ⟨f5, f6⟩` ---
+    # Where the formulas of a step are, as Lean reads them, the goal and the cited facts themselves
+    # (`lean_same`: the same trees, no reordering by Kurt's normal forms), the step is a plain `exact`,
+    # without the fallbacks of `exactly`/`step`. Only in plain Lean (no `lean Obj`): with Mathlib a
+    # term's Lean form depends on its types and casts, which the trees don't show.
+
+    def plain(self) -> bool:
+        return self.t.carrier is None and not self.t.casts
+
+    def exact_or(self, term: str, have: Optional[Expr], goal: Optional[Expr], kb, statement: bool = False) -> str:
+        # `exact term` if `term` (a name) proves `have` and that is the goal, else `exactly`'s fallbacks.
+        # The goal is a statement (`statement`: `∀ (x y), ...` of its variables, as `have`'s), or what is
+        # left after `intro` (its variables are Lean's local ones: `have` must have none, else it is a `∀`)
+        if self.plain() and have is not None and goal is not None:
+            if self.same_statement(have, goal, kb) if statement else (not self.t.info(have, kb)[0] and lean_same(have, goal, kb)):
+                return f'exact {term}'
+        return self.exactly(term)
+
+    def goal_after(self, e, names: list[str], kb) -> Optional[Expr]:
+        # the goal of `have ... : ∀ (x y), e` after `intro names`: `e` with its variables, in order, renamed to them
+        order = self.t.schema_of(e, kb)[0]
+        if len(order) != len(names):
+            return None
+        return self.renamed(e, order, names)
+
+    @staticmethod
+    def renamed(e, old: list[str], new: list[str]) -> Expr:
+        # the variables `old` renamed to `new`, all at once (through names of no variable: one may be another's new name)
+        for k, v in enumerate(old):
+            if v != new[k]:
+                e = k_rename(e, v, f'{v}\0{k}')
+        for k, v in enumerate(old):
+            if v != new[k]:
+                e = k_rename(e, f'{v}\0{k}', new[k])
+        return e
+
+    def same_statement(self, e1, e2, kb) -> bool:
+        # `∀ (x y), e1` is `∀ (u v), e2` for Lean: the same up to the names of the variables, in the order of
+        # their first occurrence (`statement`), with the same types
+        o1, s1, t1, g1 = self.t.info(e1, kb)
+        o2, s2, t2, g2 = self.t.info(e2, kb)
+        if len(o1) != len(o2) or s1 or s2 or g1 or g2:
+            return False
+        if any(self.t.var_type(a, kb, t1) != self.t.var_type(b, kb, t2) for a, b in zip(o1, o2)):
+            return False
+        return lean_same(self.renamed(e1, o1, o2), e2, kb)
+
+    def instance_expr(self, e, values: dict, kb, extra: AbstractSet[str] = frozenset()) -> Optional[Expr]:
+        # the statement of `name args` (`arguments`) as a Kurt formula -- `e` with the values -- if
+        # every variable of `e` gets one (a value, or itself from `extra`), and the values have no
+        # variable of their own (a `_` for Lean); None if it isn't that simple
+        order, schema, _, generic = self.t.info(e, kb)
+        if generic or any(v not in values and (v not in extra or v in schema) for v in order):
+            return None
+        used = {v: values[v] for v in order if v in values}
+        try:
+            binders = k_binder_variables(e, kb)
+            for v, value in values.items():
+                # (a bound variable of the rule with a variable as its value: renamed, as `k_instance` does)
+                if v in binders and isinstance(value, Token) and value.label == 'SYMBOL' and isinstance(value.value, str) \
+                        and value.value != v and kb.is_var(value.value):
+                    e = k_rename(e, v, value.value)
+            # (a substitution, `sub x a A`, is Lean's `(fun x => A) a`, which `exact` reduces: evaluated)
+            instance = k_evaluate(k_instantiate(e, used, k_dependencies(e, kb), kb), kb)
+            if any(isinstance(t.value, str) and t.value == SUB_SYMBOL for t in get_token_set(instance)):
+                return None
+            if not k_free(instance, kb) <= set(self.scope):
+                return None
+        except (KernelReject, KurtException):
+            return None
+        return instance
+
+    def plain_step(self, cert, kb, goal: Optional[Expr], term: str, names: list[str]) -> Optional[str]:
+        # a rule step as one `exact`: the rule's instance is the goal (a fact), or its premise is the
+        # cited facts and its conclusion the goal (`exact rule fact`, `exact rule ⟨fact1, fact2⟩`)
+        if not self.plain() or goal is None or cert.premise_fresh or cert.conclusion_fresh or any(cert.fact_fresh):
+            return None
+        rule = cert.rule
+        e = rule.simplified_expr
+        stated = e if rule.direction_of is None else rule.direction_of
+        if stated is not e:
+            # one direction of an `iff`, `(f3 ...).mp`: its sides as they stand in the `iff`
+            if not (is_implication(e) and isinstance(stated, list) and len(stated) == 3
+                    and ((e[1] is stated[1] and e[2] is stated[2]) or (e[1] is stated[2] and e[2] is stated[1]))):
+                return None
+        if stated is not e and self.instance_expr(stated, cert.values, kb) is None:   # (every variable of the `iff` has a value)
+            return None
+        instance = self.instance_expr(e, cert.values, kb)
+        if instance is None:
+            return None
+        if cert.form == 'fact':
+            return f'exact {term}' if not cert.facts and lean_same(instance, goal, kb) else None
+        if cert.form != 'impl' or not is_implication(instance) or not cert.facts or not lean_same(instance[2], goal, kb):
+            return None
+        facts = []
+        for f, n in zip(cert.facts, names):
+            if f.direction_of is not None:
+                return None
+            fact = self.instance_expr(f.simplified_expr, cert.values, kb, extra=set(self.scope))
+            if fact is None:
+                return None
+            arg = self.instance(f, n, cert.values, kb)
+            facts.append((fact, arg if ' ' not in arg else f'({arg})'))
+        premise = instance[1]
+        if len(facts) == 1:
+            return f'exact {term} {facts[0][1]}' if lean_same(premise, facts[0][0], kb) else None
+        if not (is_op_expr(premise, AND_SYMBOL) and len(premise) == len(facts) + 1):
+            return None
+        # (the conjuncts of the premise in their order, each by a fact: `⟨f5, f6⟩`, Lean's `∧` nested to the right)
+        args, unused = [], list(facts)
+        for part in premise[1:]:
+            match = next((x for x in unused if lean_same(part, x[0], kb)), None)
+            if match is None:
+                return None
+            unused.remove(match)
+            args.append(match[1])
+        return f"exact {term} ⟨{', '.join(args)}⟩"
+
     def instance(self, f, name: str, values: dict, kb) -> str:
         # a fact with the certificate's values for its variables (and those introduced in the
         # proof for themselves)
@@ -18606,8 +20150,8 @@ class LeanWriter:
         args = self.t.arguments(e, values, kb, self.scope, extra=tuple(self.scope))
         return f'{name} {" ".join(args)}' if args else name
 
-    def step(self, cert, kb, indent: str) -> list[str]:
-        # tactic lines proving the goal of a certificate
+    def step(self, cert, kb, indent: str, goal: Optional[Expr] = None) -> list[str]:
+        # tactic lines proving the goal of a certificate (`goal`: the goal as Lean has it, if known)
         ac = self.t.ac()
         if cert.kind == 'top':
             return [f'{indent}trivial']
@@ -18615,10 +20159,15 @@ class LeanWriter:
             # a flat disjunction and one implication per alternative (`nary_case_elim`): the cases
             # of the disjunction, each closed by its implication
             names = [self.require(f, kb) for f in cert.facts]
+            if (plain := self.plain_cases(cert, names, kb, goal)) is not None:
+                return [f'{indent}{line}' for line in plain]
             haves = [f'have d := {self.instance(cert.facts[0], names[0], {}, kb)}']
             haves += [f'have i{k} := {self.instance(f, n, {}, kb)}' for k, (f, n) in enumerate(zip(cert.facts[1:], names[1:]), start=1)]
             cases = [f'rcases d with {" | ".join("h" for _ in names[1:])}']
-            cases += [f'({self.exactly(f"(i{k} h)")})' for k in range(1, len(names))]
+            # (each case tries every implication: with `calc on`, the alternatives of the disjunction
+            # may be in another order than the implications -- `x ≤ 0 ∨ 0 + 1 ≤ x` sorted as computed, 2026-12-04)
+            tries = ' | '.join(f'({self.exactly(f"(i{k} h)")})' for k in range(1, len(names)))
+            cases += [f'(first | {tries})' for _ in range(1, len(names))]
             return [f'{indent}({"; ".join(haves + cases)})']
         if cert.kind in ('calc', 'calc-fact') and self.t.carrier is not None:
             return [f'{indent}{self.calculation(cert, kb)}']
@@ -18637,11 +20186,16 @@ class LeanWriter:
         if direction:
             term = f'({term}){direction}'
         names = [self.require(f, kb) for f in cert.facts]
+        if (plain := self.plain_projection(cert, names, kb, goal) or self.plain_step(cert, kb, goal, term, names)) is not None:
+            return [f'{indent}{plain}']
         facts = ', '.join(names)
-        elim = f'solve_by_elim [And.intro{", " + facts if facts else ""}]'
+        elim =f'solve_by_elim [And.intro{", " + facts if facts else ""}]'
         # the last resort: Lean's `grind`, with just the rule and the facts of the certificate (it
         # uses the local ones by itself) -- for Kurt's normal forms inside a fact, like `or` reordered
         filled = [f'have h{k} := {self.instance(f, n, cert.values, kb)}' for k, (f, n) in enumerate(zip(cert.facts, names), start=1)]
+        # (the parts of the premise the calculator computed, `cert.calc`: proved by `norm_num` and
+        # given to the tactics below like the facts, so that `grind` and `simp` see them too)
+        filled += [f'have h{k} : {self.t.expr(c, kb)} := (by norm_num)' for k, c in enumerate(cert.calc, start=len(filled) + 1)]
         hs = [f'h{k}' for k in range(1, len(filled) + 1)]
         targets = ' '.join(['r'] + hs)
         grind = '(' + '; '.join([f'have r := {term}'] + filled + [f'(try simp only [{ac}] at {targets} ⊢)', f'first | done | {self.t.grind()}']) + ')'
@@ -18669,6 +20223,7 @@ class LeanWriter:
         # one `simp` over the whole conjunction can take Lean longer than its heartbeats allow)
         by_parts = (f"(apply {term}; (repeat' apply And.intro); all_goals first | assumption"
                     + (f' | solve_by_elim [{facts}]' if facts else '')
+                    + (' | (norm_num; done)' if cert.calc else '')      # (a part computed by the calculator)
                     + f' | (simp only [{ac}] at ⊢; first | assumption | done))')
         # a conjunct of the one fact ("and-elim"): first picked by its position in Lean's
         # right-nested `∧` (`h.2.2.1`) -- Kurt's flat `and` has its own order, and the `simp` with
@@ -18687,7 +20242,7 @@ class LeanWriter:
             return None
         f = cert.facts[0]
         e = f.simplified_expr
-        if f.direction_of is not None or not (isinstance(e, list) and isinstance(e[0], Token) and e[0].value == 'and'):
+        if f.direction_of is not None or not (isinstance(e, list) and isinstance(e[0], Token) and e[0].value == AND_SYMBOL):
             return None
         conjuncts = e[1:]
         k = next((i for i, c in enumerate(conjuncts) if equal_expr_alpha(c, cert.goal, kb, {}, {})), None)
@@ -18695,6 +20250,43 @@ class LeanWriter:
             return None
         path = '.2' * k + ('.1' if k < len(conjuncts) - 1 else '')
         return f'({self.instance(f, names[0], cert.values, kb)}){path}'
+
+    def plain_cases(self, cert, names: list[str], kb, goal: Optional[Expr]) -> Optional[list[str]]:
+        # a `case` step as `rcases d with h | h` and `· exact i1 h` per case, where each implication
+        # goes from its alternative (in the order of the disjunction) to the goal, as Lean has them
+        if not self.plain() or goal is None or any(f.direction_of is not None for f in cert.facts):
+            return None
+        facts: list[Expr] = []
+        for f in cert.facts:
+            if (e := self.instance_expr(f.simplified_expr, {}, kb, extra=set(self.scope))) is None:
+                return None
+            facts.append(e)
+        if not facts or not is_op_expr(facts[0], OR_SYMBOL) or len(facts[0]) != len(facts):
+            return None
+        terms = []
+        for f, n in zip(cert.facts, names):
+            arg = self.instance(f, n, {}, kb)
+            terms.append(arg if ' ' not in arg else f'({arg})')
+        for branch, implication in zip(facts[0][1:], facts[1:]):
+            if not (is_implication(implication) and lean_same(implication[1], branch, kb) and lean_same(implication[2], goal, kb)):
+                return None
+        return [f"rcases {terms[0]} with {' | '.join('h' for _ in terms[1:])}"] + [f'· exact {t} h' for t in terms[1:]]
+
+    def plain_projection(self, cert, names: list[str], kb, goal: Optional[Expr]) -> Optional[str]:
+        # `exact f5.2.1` alone, where that conjunct of the fact is the goal as Lean has it
+        if not self.plain() or goal is None or len(cert.facts) != 1 or cert.facts[0].direction_of is not None:
+            return None
+        f = cert.facts[0]
+        fact = self.instance_expr(f.simplified_expr, cert.values, kb, extra=set(self.scope))
+        if fact is None or not is_op_expr(fact, AND_SYMBOL) or len(fact) < 3:
+            return None
+        conjuncts = fact[1:]
+        k = next((i for i, c in enumerate(conjuncts) if lean_same(c, goal, kb)), None)
+        if k is None:
+            return None
+        arg = self.instance(f, names[0], cert.values, kb)
+        path = '.2' * k + ('.1' if k < len(conjuncts) - 1 else '')
+        return f'exact {arg if " " not in arg else f"({arg})"}{path}'
 
     def calculation(self, cert, kb) -> str:
         # a step of the calculator (`calc on`): the goal computes to true ('calc'), or a fact
@@ -18773,7 +20365,7 @@ class LeanWriter:
             self.scope |= set(names)
             try:
                 e = f.simplified_expr
-                conjuncts = len(e) - 1 if isinstance(e, list) and isinstance(e[0], Token) and e[0].value == 'and' else 1
+                conjuncts = len(e) - 1 if isinstance(e, list) and isinstance(e[0], Token) and e[0].value == AND_SYMBOL else 1
                 if len(certs) > 1 and conjuncts != len(certs):
                     # not one certificate per conjunct: a link of a chain, `5 = 2 + 3 ≤ 7`, whose
                     # certificates are those of the calculator for the computed links (`5 ≤ 7`) --
@@ -18781,11 +20373,13 @@ class LeanWriter:
                     if not (self.t.carrier is not None and all(c.kind == 'calc' for c in certs)):
                         raise LeanUnsupported('certificates that are not one per conjunct')
                     certs = certs[:1]
+                goal = self.goal_after(e, names, kb)
                 if len(certs) == 1:
-                    return intro + self.step(certs[0], kb, indent)
+                    return intro + self.step(certs[0], kb, indent, goal)
                 lines = intro + [f"{indent}refine ⟨{', '.join('?_' for _ in certs)}⟩"]
-                for c in certs:
-                    lines += [f'{indent}·'] + self.step(c, self.r.levels[kb_id], indent + '  ')
+                for k, c in enumerate(certs):
+                    part = e[k + 1] if goal is not None and conjuncts == len(certs) else None
+                    lines += [f'{indent}·'] + self.step(c, self.r.levels[kb_id], indent + '  ', part)
                 return lines
             finally:
                 self.scope = saved
@@ -18793,15 +20387,19 @@ class LeanWriter:
             # a conjunction of the lines before it (`conjuncts_before`): each conjunct by its line
             kb = self.r.levels[kb_id]
             names = [self.require(g, kb) for g in payload]
+            closed = not self.t.schema_of(f.simplified_expr, kb)[0]
             return [f"{indent}refine ⟨{', '.join('?_' for _ in names)}⟩"] + \
-                   [f'{indent}· {self.exactly(n)}' for n in names]
+                   [f'{indent}· {self.exact_or(n, g.simplified_expr if g.direction_of is None else None, c if closed else None, kb)}'
+                    for n, g, c in zip(names, payload, f.simplified_expr[1:])]
         if kind == 'block':
             cert, block_id = payload
             return self.block(cert, block_id, f, indent)
         if kind == 'proof':
             block_id, last = payload
             body = self.body(block_id, indent)
-            return body + [f'{indent}{self.exactly(self.require(last, self.r.levels[block_id]))}']
+            block = self.r.levels[block_id]
+            name = self.require(last, block)
+            return body + [f'{indent}{self.exact_or(name, last.simplified_expr if last.direction_of is None else None, f.simplified_expr, block, statement=True)}']
         raise LeanUnsupported(kind)
 
     def block(self, cert, block_id: int, f, indent: str) -> list[str]:
@@ -18813,20 +20411,26 @@ class LeanWriter:
         saved = set(self.scope)
         self.scope |= set(goal_vars)
         try:
-            return self.block_lines(cert, block, block_id, intros, indent)
+            return self.block_lines(cert, block, block_id, intros, indent, self.goal_after(f.simplified_expr, goal_vars, parent))
         finally:
             self.scope = saved
 
-    def block_lines(self, cert, block, block_id: int, intros: list[str], indent: str) -> list[str]:
+    def block_lines(self, cert, block, block_id: int, intros: list[str], indent: str, result: Optional[Expr] = None) -> list[str]:
+        # (`result`: the block's formula as Lean has it after `intro intros`, if known)
         lines = [f"{indent}intro {' '.join(intros)}"] if intros else []
         hyps = [g for g in self.formulas[block_id] if g.id not in self.justification and g.keyword != 'def']   # (a `def` of the block: see `body`)
+        given, goal = None, None                 # (the assumption and the last goal, as Lean has them)
         match cert.kind:
             case 'impl-intro' | 'not-intro':
+                if cert.kind == 'impl-intro' and result is not None and is_implication(result) and len(result) == 3:
+                    given, goal = result[1], result[2]
+                elif cert.kind == 'not-intro' and result is not None and is_not(result) and len(result) == 2:
+                    given, goal = result[1], Token('SYMBOL', FALSE_SYMBOL)
                 assumption = hyps[0] if hyps else None
                 if assumption is None:
                     lines.append(f'{indent}intro _')
                 else:
-                    lines += self.restate(assumption, block, indent)
+                    lines += self.restate(assumption, block, indent, given=given)
             case 'forall-intro':
                 # `let x, y`: `intro x y`; a condition (`let x ∈ A`: `∀ x, x ∈ A → ...`) is an
                 # assumption, one of the block's facts, in the order of the `let`
@@ -18848,22 +20452,54 @@ class LeanWriter:
             case _:
                 raise LeanUnsupported(f'the block rule `{cert.kind}`')
         lines += self.body(block_id, indent)
-        lines.append(f'{indent}{self.exactly(self.require(cert.rule, block))}')
+        last = cert.rule
+        lines.append(f'{indent}{self.exact_or(self.require(last, block), last.simplified_expr if last.direction_of is None else None, goal, block)}')
         return lines
 
-    def restate(self, f, kb, indent: str, introduced: str | None = None) -> list[str]:
+    def restate(self, f, kb, indent: str, introduced: str | None = None, given: Optional[Expr] = None) -> list[str]:
         # an assumption (introduced by `intro`, or by `obtain` as `introduced`), stated again as Kurt
-        # stores it: with the names of its variables that the certificates use
+        # stores it: with the names of its variables that the certificates use -- or just introduced
+        # with its name, if it is the formula Lean introduces (`given`)
+        stmt, order, _ = self.t.statement(f.simplified_expr, kb)
+        if not introduced and not order and self.plain() and given is not None and lean_same(f.simplified_expr, given, kb):
+            return [f'{indent}intro {self.name(f)}']
         h = introduced or f'h_{self.name(f)}'
         lines = [] if introduced else [f'{indent}intro {h}']
-        stmt, order, _ = self.t.statement(f.simplified_expr, kb)
         # (with free variables, `∀ x y, ...`: `intro x y`, then `h` for these -- `apply` finds the order)
         intro = f"intro {' '.join(lean_ident(v) for v in order)}; first | exact {h} | (apply {h} <;> assumption) | solve_by_elim [{h}] | " if order else 'first | '
         return lines + [f'{indent}have {self.name(f)} : {stmt} := by {intro}{self.exactly(h)[len("first | "):]}']
 
+    def same_block(self, g, done: dict[int, Formula], kb) -> Optional[str]:
+        # an `assume A` block ending in `false` gives `A ⇒ false` and `¬A`, two formulas of one
+        # block: the second is the first (in Lean `¬A` is `A → False`), its block isn't written
+        # again. `done`: the block ids written so far, with the formula each gave
+        just = self.justification.get(g.id)
+        if just is None or just[0] != 'block':
+            return None
+        block_id = just[1][1]
+        if block_id not in done:
+            done[block_id] = g
+            return None
+        prev = done[block_id]
+        if self.names.get(prev.id) in self.untranslated or prev.id not in self.names:
+            return None
+        def negation(e) -> Optional[Expr]:
+            # `A` of `¬A` or of `A ⇒ false`
+            if is_not(e) and len(e) == 2:
+                return e[1]
+            if is_implication(e) and len(e) == 3 and isinstance(e[2], Token) and e[2].value == FALSE_SYMBOL:
+                return e[1]
+            return None
+        a, b = negation(prev.simplified_expr), negation(g.simplified_expr)
+        if a is None or b is None or not lean_same(a, b, kb) \
+                or self.t.schema_of(prev.simplified_expr, kb)[0] != self.t.schema_of(g.simplified_expr, kb)[0]:
+            return None
+        return self.names[prev.id]
+
     def body(self, kb_id: int, indent: str) -> list[str]:
         # `have`s for the formulas of a block that steps or closed blocks gave
         lines = []
+        done: dict[int, Formula] = {}
         kb = self.r.levels[kb_id]
         for g in self.formulas.get(kb_id, []):
             if g.id not in self.justification and g.keyword == 'def' and g.def_symbol is not None:
@@ -18886,15 +20522,38 @@ class LeanWriter:
                 self.t.missing.append(f'line {g.line} `{g.input_line}` ({e})')
                 lines.append(f'{indent}-- line {g.line}: {g.input_line} -- not translated: {e}')
                 continue
+            if (prev := self.same_block(g, done, kb)) is not None:
+                lines.append(f'{indent}have {name} : {stmt} := {prev}')
+                continue
             try:
                 proof = self.proof_of(g, kb_id, indent + '  ')
             except LeanUnsupported as e:
                 self.sorries += 1
                 self.t.missing.append(f'line {g.line} `{g.input_line}` ({e})')
                 proof = [f'{indent}  sorry   -- not translated: {e}']
-            lines.append(f'{indent}have {name} : {stmt} := by')
-            lines += proof
+            term = self.plain_term(proof)
+            if term is not None:
+                lines.append(f'{indent}have {name} : {stmt} := {term}')     # (a plain `exact`: the term itself)
+            else:
+                lines.append(f'{indent}have {name} : {stmt} := by')
+                lines += proof
         return lines
+
+    @staticmethod
+    def line_comment(f) -> str:
+        # `-- line 3: A ⇒ B` over a theorem (a block's lines `3-8` without a text of their own)
+        text = (f.input_line or '').strip()
+        return f'-- line {f.line}' + (f': {text}' if text else '')
+
+    @staticmethod
+    def plain_term(proof: list[str]) -> Optional[str]:
+        # the term of a proof that is one plain `exact` (`plain_step`, `exact_or`), else None
+        if len(proof) != 1:
+            return None
+        line = proof[0].strip()
+        if not line.startswith('exact ') or any(c in line for c in ('|', ';', '--', '<;>')):
+            return None
+        return line.removeprefix('exact ')
 
     def local_definition(self, f, kb, indent: str) -> list[str]:
         # a `def` inside a block (todo 77): its symbol is a constant of the proof there, with its
@@ -18919,9 +20578,9 @@ class LeanWriter:
     def definition_sides(self, f, e, kb):
         # the sides of a `def` (`e`, or one direction of it): the symbol applied to its parameters,
         # the right side, the parameters, their names (variables), and whether it is an `iff`
-        if not (isinstance(e, list) and len(e) == 3 and isinstance(e[0], Token) and e[0].value in ('=', 'iff')):
+        if not (isinstance(e, list) and len(e) == 3 and isinstance(e[0], Token) and e[0].value in (EQUAL_SYMBOL, IFF_SYMBOL)):
             raise LeanUnsupported('a `def` not with `=` or `iff`')
-        is_prop = e[0].value == 'iff'
+        is_prop = e[0].value == IFF_SYMBOL
         head = lambda side: side.value if isinstance(side, Token) else (side[0].value if isinstance(side[0], Token) else None)
         sides = [s for s in e[1:] if head(s) == f.def_symbol]
         if len(sides) != 1:
@@ -19015,7 +20674,7 @@ class LeanWriter:
                 self.justification[f.id] = ('certs', [w[1] for w in waiting])   # a conjunction, one certificate per conjunct
                 waiting.clear()
             elif not waiting and f.keyword == '' and isinstance(f.simplified_expr, list) and isinstance(f.simplified_expr[0], Token) \
-                    and f.simplified_expr[0].value == 'and' and (parts := self.conjuncts_before(f, kid, kb)) is not None:
+                    and f.simplified_expr[0].value == AND_SYMBOL and (parts := self.conjuncts_before(f, kid, kb)) is not None:
                 # a conjunction after its conjuncts, each a line of its own (`35a`, `35b`: `0 ∈ V ∧ ∀ $u
                 # ∈ $M (...)` right after the `let u ∈ $M` that gives the second part) -- and-intro
                 self.justification[f.id] = ('conj', parts)
@@ -19077,6 +20736,7 @@ class LeanWriter:
             with contextlib.suppress(LeanUnsupported):
                 self.definition(f, kb)
         out = []
+        done: dict[int, Formula] = {}             # (`same_block`)
         for kind, x, kb in self.r.events:
             if kind != 'formula' or id(kb) != self.top:
                 continue
@@ -19102,6 +20762,10 @@ class LeanWriter:
                 self.t.missing.append(f'line {f.line} `{f.input_line}` ({e})')
                 out += [f'-- line {f.line}: {f.input_line} -- not translated: {e}', f'theorem {name} : True := by sorry', '']
                 continue
+            if (prev := self.same_block(f, done, kb)) is not None:
+                self.globals.add(name)
+                out += [self.line_comment(f), f'theorem {name} : {stmt} := {prev}', '']
+                continue
             try:
                 proof = self.proof_of(f, id(kb), '  ')
             except LeanUnsupported as e:
@@ -19109,7 +20773,7 @@ class LeanWriter:
                 self.t.missing.append(f'line {f.line} `{f.input_line}` ({e})')
                 proof = [f'  sorry   -- not translated: {e}']
             self.globals.add(name)
-            out += [f'-- line {f.line}: {f.input_line}', f'theorem {name} : {stmt} := by'] + proof + ['']
+            out += [self.line_comment(f), f'theorem {name} : {stmt} := by'] + proof + ['']
         if self.t.carrier is None:
             header = [f'-- {self.source}, translated from Kurt by `kurt --lean` (a prototype); check with `lean`']
             objects = ['axiom Obj : Type']
@@ -19123,10 +20787,12 @@ class LeanWriter:
                       'set_option linter.unnecessarySeqFocus false']
             objects = [f'abbrev Obj : Type := {self.t.carrier}   -- `lean {LEAN_CARRIER} {self.t.carrier}`: Kurt\'s objects']
             if self.t.zfset:
-                objects = self.zfset_preamble() + (self.complex_preamble() if self.t.complex else [])
+                objects = self.zfset_preamble() + (self.complex_preamble() if self.t.complex else []) \
+                    + (self.ereal_preamble() if self.t.ereal else [])
         header += ['set_option linter.unusedSimpArgs false   -- the fallback for Kurt\'s normal forms lists all of them',
                    'set_option maxHeartbeats 2000000   -- (steps with large conjunctions of defined predicates need more than the default)',
                    'namespace Kurt   -- Kurt\'s symbols, apart from Lean\'s own names (`Nat`, `Pow`, ...)', ''] + objects + ['']
+        inductives = self.inductives()         # (first: their constructors may need more symbols)
         symbols = [f'axiom {lean} : {t}' for lean, t in self.t.symbols.values() if lean not in self.t.defined]
         symbols += [f'axiom {lean} : {t}   -- a binder' for lean, t in self.t.binders.values()]
         symbols += [m for m in self.t.members.values() if m]
@@ -19134,7 +20800,75 @@ class LeanWriter:
         footer = []
         if self.t.missing:
             footer = ['', '/- not translated:'] + [f'   - {m}' for m in self.t.missing] + ['-/']
-        return '\n'.join(header + symbols + [''] + self.decls + [''] + out + ['end Kurt'] + footer) + '\n'
+        return '\n'.join(header + symbols + [''] + inductives + self.decls + [''] + out + ['end Kurt'] + footer) + '\n'
+
+    def inductives(self) -> list[str]:
+        # `lean has inductive` (lambda.kurt): the relation is an inductive predicate of Lean, its
+        # constructors the axioms (`use`) that conclude it, one each, named after its label -- the
+        # least relation closed under the rules, so that each rule is a theorem (`lean "abstraction"
+        # intros; apply has.abstraction <;> assumption`), nothing assumed about the relation. A premise
+        # `A ∧ B` is curried (Lean doesn't take the relation inside `∧`); a rule with the relation
+        # elsewhere in a premise (`¬`, `∨`, ...) is no constructor (it stays an axiom). Several
+        # relations in one `mutual` block (a rule of one may have another as a premise: `value` in `⇝`'s)
+        kb = self.t.kb
+        relations = sorted((name for name, v in self.t.maps.items() if v.get(0, '').strip() == LEAN_INDUCTIVE), key=op_token_of)
+        if not relations:
+            return []
+        def mentions(e) -> bool:
+            if isinstance(e, Token):
+                return e.label == 'SYMBOL' and e.value in relations
+            return any(mentions(c) for c in e)
+        def atom(e) -> Optional[str]:
+            # the relation of `has Γ M A` (none of them in its arguments)
+            match e:
+                case [Token(label='SYMBOL', value=head), *args] if isinstance(head, str) and head in relations and not any(mentions(a) for a in args):
+                    return head
+            return None
+        def horn(e: Expr) -> tuple[Expr, Optional[str]]:
+            # `A ∧ B ⇒ C` as `A ⇒ (B ⇒ C)`, and the relation of the conclusion (None: no constructor)
+            match e:
+                case [Token(label='SYMBOL', value='_implies_') as imp, premise, c]:
+                    rest, head = horn(c)
+                    match premise:
+                        case [Token(label='SYMBOL', value='_and_'), *ps]:
+                            pass
+                        case _:
+                            ps = [premise]
+                    if any(mentions(p) and atom(p) is None for p in ps):
+                        return e, None
+                    for p in reversed(ps):
+                        rest = [imp, p, rest]
+                    return rest, head
+                case Token():
+                    return e, None
+            return e, atom(e)
+        clauses: dict[int, tuple[Formula, Expr, Optional[str]]] = {}
+        for node in kb.levels():
+            for g in node.theory:
+                if g.keyword == 'use' and g.id not in clauses:
+                    clauses[g.id] = (g, *horn(g.simplified_expr))
+        blocks: dict[str, list[str]] = {}
+        while todo := [r for r in relations if r in self.t.symbols and r not in blocks]:
+            for r in todo:             # (used: by the file, or by a constructor of another one)
+                lean, t = self.t.symbols[r]
+                self.t.defined.add(lean)
+                lines = [f'inductive {lean} : {t} where   -- `lean {out_symbol(r, kb)} {LEAN_INDUCTIVE}`: the least relation closed under its rules']
+                try:
+                    for _, (g, e, head) in sorted(clauses.items()):
+                        if head == r:
+                            name = lean_ident(re.sub(r'\W', '_', g.label)) if g.label else f'rule{g.id}'
+                            stmt, _, _ = self.t.statement(e, kb)
+                            where = f'{os.path.basename(g.filename)}:{g.line}' + (f' "{g.label}"' if g.label else '')
+                            lines.append(f'  | {name} : {stmt}   -- {where}')
+                except LeanUnsupported as e:
+                    self.t.defined.discard(lean)     # (an axiom then: a rule not translated would be one about it)
+                    self.t.missing.append(f'`{r}` as an inductive relation ({e})')
+                    lines = []
+                blocks[r] = lines
+        lines = [line for r in sorted(blocks, key=op_token_of) for line in blocks[r]]      # (by name: `has`, `reduces`, `value`)
+        if sum(1 for b in blocks.values() if b) > 1:
+            lines = ['mutual'] + lines + ['end']
+        return lines + [''] if lines else []
 
     def complex_preamble(self) -> list[str]:
         # `lean complex ℂ` (complex.kurt, `real ⊂ complex`): the complex numbers are Mathlib's, a real
@@ -19177,6 +20911,34 @@ class LeanWriter:
                 '@[simp] theorem k_cpow_one (z : ℂ) : k_cpow z 1 = z := by simpa using k_cpow_natCast z 1',
                 '@[simp] theorem k_cpow_ofNat (z : ℂ) (n : ℕ) [n.AtLeastTwo] : k_cpow z (no_index (OfNat.ofNat n : ℂ)) = z ^ (OfNat.ofNat n : ℕ) := by',
                 '  simpa using k_cpow_natCast z (OfNat.ofNat n)']
+
+    def ereal_preamble(self) -> list[str]:
+        # `lean ereal EReal` (sequences.kurt, `real ⊂ ereal`): the extended reals are Mathlib's, a real
+        # where an extended real is required its cast `((x : ℝ) : EReal)`, ∞ and -∞ are `⊤` and `⊥`. Among
+        # the sets a real is the same object as the extended real it is: `k_embE` embeds `(x : EReal)` as
+        # `k_emb x`, and `⊤`, `⊥` at two von Neumann levels above those of all the reals and of the
+        # complex numbers (`k_embC`: below `type + type`) -- injective, a definition, nothing assumed
+        top = 'Ordinal.type (WellOrderingRel : ℝ → ℝ → Prop)'
+        return ['-- the extended reals among the sets (`lean ereal EReal`): a real is embedded as itself, ∞ and -∞ above',
+                'noncomputable def k_embE (z : EReal) : Obj :=',
+                f'  if z = ⊤ then ZFSet.vonNeumann ({top} + ({top} + 1))',
+                f'  else if z = ⊥ then ZFSet.vonNeumann ({top} + ({top} + 2))',
+                '  else k_emb z.toReal',
+                '@[simp] theorem k_embE_coe (x : ℝ) : k_embE (x : EReal) = k_emb x := by simp [k_embE]',
+                'theorem k_embE_injective : Function.Injective k_embE := by',
+                f'  have low : ∀ (x : ℝ) (o : Ordinal), k_emb x ≠ ZFSet.vonNeumann ({top} + o) := by',
+                '    intro x o h',
+                '    have h2 := Ordinal.typein_lt_type (WellOrderingRel : ℝ → ℝ → Prop) x',
+                '    rw [ZFSet.vonNeumann_injective h] at h2',
+                '    exact absurd h2 (not_lt.mpr le_self_add)',
+                f'  have two : ZFSet.vonNeumann ({top} + ({top} + 1)) ≠ ZFSet.vonNeumann ({top} + ({top} + 2)) := by',
+                '    intro h',
+                '    have h2 := add_left_cancel (add_left_cancel (ZFSet.vonNeumann_injective h))',
+                '    exact absurd h2 (by norm_num)',
+                '  intro z w h',
+                '  induction z using EReal.rec <;> induction w using EReal.rec <;> simp [k_embE] at h ⊢',
+                '  all_goals first | exact h | exact absurd h (low _ _) | exact absurd h.symm (low _ _) | exact absurd h two | exact absurd h.symm two',
+                '@[simp] theorem k_embE_inj (a b : EReal) : k_embE a = k_embE b ↔ a = b := k_embE_injective.eq_iff']
 
     def zfset_preamble(self) -> list[str]:
         # `lean Obj ZFSet` (set.kurt): Kurt's objects are Mathlib's ZF sets (`ZFSet`, a model of
@@ -19268,7 +21030,7 @@ def main() -> None:
     # shell) with the same options
     config = RunConfig(strict=args.strict, paths=(args.path,) if args.path else (),
                        kurtc=not args.no_kurtc, comment_indent=args.comment_indent,
-                       line_numbers=not args.no_line_numbers, all_errors=args.all_errors,
+                       line_numbers=not args.no_line_numbers, all_lines=args.all_lines, all_errors=args.all_errors,
                        time_limit=(CLI_BUDGET if args.budget is None else args.budget) or None, profile=args.profile)
     if args.lsp:
         # a language server for editors: its own sessions, one per check (not inside this one,
@@ -19347,17 +21109,17 @@ def run_command_line(args: argparse.Namespace, session: 'Session', kb: Knowledge
         sys.exit(0 if ok else 1)
 
 
-    # the file as LaTeX, Markdown or Lean, written next to it -- or to `-o FILE`, `-o -` to stdout
+    # the file as LaTeX, Markdown, Lean or annotated, written next to it -- or to `-o FILE`, `-o -` to stdout
     # (then whatever Kurt says goes to stderr, and a failed check writes nothing: no half document in a pipe)
     formats = [(fmt, ext) for wanted, fmt, ext in ((args.latex, 'latex', '.tex'), (args.markdown, 'markdown', '.md'),
-                                                    (args.lean, 'lean', '.lean')) if wanted]
+                                                    (args.lean, 'lean', '.lean'), (args.annotate, 'annotate', '.annotated.kurt')) if wanted]
     if args.output is not None and not formats:
-        sys.exit('-o needs --latex, --markdown or --lean')
+        sys.exit('-o needs --latex, --markdown, --lean or --annotate')
     if formats:
         if args.filename is None:
-            sys.exit('--latex, --markdown and --lean need a file')
+            sys.exit('--latex, --markdown, --lean and --annotate need a file')
         if args.output is not None and len(formats) > 1:
-            sys.exit('-o takes one of --latex, --markdown, --lean')
+            sys.exit('-o takes one of --latex, --markdown, --lean, --annotate')
         fname = args.filename if args.filename.endswith('.kurt') else args.filename + '.kurt'
         if args.output is not None and os.path.abspath(args.output) == os.path.abspath(fname):
             sys.exit(f'-o {args.output}: that is the file being checked')
@@ -19370,6 +21132,11 @@ def run_command_line(args: argparse.Namespace, session: 'Session', kb: Knowledge
                 if fmt == 'lean':
                     text, missing = export_lean(fname)
                     note = f' ({len(missing)} thing(s) not translated, see its end)' if missing else ''
+                elif fmt == 'annotate':
+                    text, result = annotated_text(fname, session.config)
+                    note = ''
+                    if not result.ok:
+                        sys.exit(f'{fname}: {result.error}')      # (nothing is written)
                 else:
                     text, result = document_and_result(fname, fmt, session.config)
                     note = ''

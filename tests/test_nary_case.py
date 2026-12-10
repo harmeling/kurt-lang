@@ -60,7 +60,7 @@ class TestNaryCase(unittest.TestCase):
         # Boolean operator named `or` must not silently give it logical disjunction semantics.
         with self.assertRaises(kurt.KurtException) as caught:
             self.run_source('\n'.join([
-                'infix or 14 14', 'prop or 0 1 2', 'flat or', 'sym or',
+                'notation _or_ 14 14', 'prop _or_ 0 1 2', 'flat or', 'sym or',
                 'prop A, B, G', 'use A or B', 'use A implies G', 'use B implies G', 'G',
             ]))
         self.assertEqual(caught.exception.kind, 'ProofError')
@@ -70,7 +70,7 @@ class TestNaryCase(unittest.TestCase):
         # disjunction`), and its general elimination rule: a file's own `or` with its own rule
         # uses that rule as any other, but not the n-ary shortcut (2026-10-09: engine roles)
         certs = self.run_source('\n'.join([
-            'infix or 14 14', 'prop or 0 1 2', 'flat or', 'sym or',
+            'notation _or_ 14 14', 'prop _or_ 0 1 2', 'flat or', 'sym or',
             'prop A, B, C', 'var A, B, C',
             'use (A or B) and (A implies C) and (B implies C) implies C',
             'prop P, Q, G', 'use P or Q', 'use P implies G', 'use Q implies G', 'G',

@@ -94,7 +94,7 @@ class TestLanguageServer(unittest.TestCase):
                 found = server.hover({'textDocument': {'uri': uri}, 'position': {'line': line, 'character': 0}})
                 return found['contents']['value'] if found else None
             self.assertIn('; premise:   `A` (line 4)', hover(5) or '')
-            self.assertIn('builtin not negation', hover(6) or '')
+            self.assertIn('builtin not_ negation', hover(6) or '')
             theory = hover(7) or ''
             self.assertIn('"and-intro"', theory)
             self.assertIn('more lines', theory)                       # (long: only the first lines)
@@ -107,7 +107,7 @@ class TestLanguageServer(unittest.TestCase):
         # an inspection says what it does, with its own symbols
         with tempfile.TemporaryDirectory() as tmp:
             uri = 'file://' + os.path.join(tmp, 'd.kurt')
-            text = ('var a, b\nconst pi    ; a comment\ninfix ++ 50 50\ninfix ^^ 75 74\narity f 2\narity g (_, _)\n'
+            text = ('var a, b\nconst pi    ; a comment\nnotation _++_ 50 50\nnotation _^^_ 75 74\narity f 2\nnotation g(_,_)\n'
                     'load number\ncalc on\ntex pi \\pi\n; only a comment\n')
             server = kurt.LanguageServer(io.BytesIO(), io.BytesIO())
             server.texts[uri], server.versions[uri] = text, 1
@@ -120,11 +120,35 @@ class TestLanguageServer(unittest.TestCase):
             self.assertIn('left-associative', hover(2) or '')
             self.assertIn('right-associative', hover(3) or '')
             self.assertIn('`f` takes 2 arguments', hover(4) or '')
-            self.assertIn('`g (_, _)`', hover(5) or '')
+            self.assertIn("`g(_,_)`", hover(5) or "")
             self.assertIn('**theory:**', hover(6) or '')                    # (a reason: as before)
             self.assertIn('**calculator on:**', hover(7) or '')
             self.assertIn('write `pi` as `\\pi`', hover(8) or '')
             self.assertIsNone(hover(9))                               # a comment: nothing
+
+    def test_hover_on_a_mixfix_symbol(self):
+        # the `:` and `→` of `f : A → B` are parts of set.kurt's mixfix `_:_→_`: the hover says so, where it is declared,
+        # and how its `inline` reads it; elsewhere on the line, the line's hover alone (todo 73)
+        with tempfile.TemporaryDirectory() as tmp:
+            uri = 'file://' + os.path.join(tmp, 'm.kurt')
+            text = 'load set\nconst f, A, B\nuse f : A → B\nnotation if_then_else_ 5\nprop total\nuse total\n'
+            server = kurt.LanguageServer(io.BytesIO(), io.BytesIO())
+            server.texts[uri], server.versions[uri] = text, 1
+            server.check(uri)
+            self.assertEqual(server.results[uri].errors, [])
+            def hover(line, character):
+                found = server.hover({'textDocument': {'uri': uri}, 'position': {'line': line, 'character': character}})
+                return found['contents']['value'] if found else ''
+            for character in (6, 10):                                   # `:` and `→`
+                said = hover(2, character)
+                self.assertTrue(said.startswith('**mixfix symbol** `_:_→_` (`notation _:_→_ 25 25`, set.kurt:'), said)
+                self.assertIn('read as `f ∈ (map A B)`', said)
+                self.assertIn('use f ∈ (map A B)', said)                # (the line's hover after it)
+            self.assertNotIn('mixfix', hover(2, 4))                     # (on `f`)
+            self.assertNotIn('mixfix', hover(5, 5))                     # (`total` is no `to`)
+            declared = hover(3, 0)
+            self.assertIn('**mixfix symbol** `if_then_else_`', declared)
+            self.assertIn('`if a then b else c`', declared)
 
     def test_an_open_theory_of_kurt_stays_trusted(self):
         # clicking through the repository opened equality.kurt: every open file was an unsaved
@@ -148,6 +172,19 @@ class TestLanguageServer(unittest.TestCase):
         self.assertEqual(diagnostics[0]['range']['start']['line'], load_line)
         self.assertTrue(diagnostics[0]['message'].startswith('in equality.kurt, line '))
         self.assertIn('unsaved in the editor', diagnostics[0]['message'])
+
+    def test_the_text_of_a_theory_under_another_name(self):
+        # the playground checks its editor's text as /play/proof.kurt: set.kurt opened there had its
+        # `builtin` lines refused (2026-12-04) -- its text, word for word, is trusted as the theory
+        text = (PROJECT_ROOT / 'src' / 'kurt' / 'theories' / 'set.kurt').read_text(encoding='utf-8')
+        server = kurt.LanguageServer(io.BytesIO(), io.BytesIO())
+        uri = 'file:///play/proof.kurt'
+        server.texts[uri], server.versions[uri] = text, 1
+        server.check(uri)
+        self.assertEqual(server.results[uri].errors, [])
+        server.texts[uri] = text + '\n; edited\n'          # changed: an ordinary file, its roles refused
+        server.check(uri)
+        self.assertTrue(any('setbrackets' in e['message'] for e in server.results[uri].errors))
 
     def test_heat_notifications_only_for_an_editor_that_asks(self):
         # `kurt/progress` (the line being checked) and `kurt/profile` (time and steps per line) for an editor that tints the

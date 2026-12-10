@@ -3,6 +3,7 @@
 ; operator declared `sym` or `flat`, and not inside a proof block (found in the soundness review
 ; of 2026-09-29, doc/kurt-soundness.md §8.17) -- each of these used to give `1 = 2` or `false`
 load number, logic
+calc on
 expect "EvalError"
     def c = $y                      ; `c = 1` and `c = 2`
 expect "EvalError"
@@ -19,11 +20,11 @@ expect "EvalError"
 ; `sym`/`flat` are claims about an operator, which a `def` can't keep (`sym`/`flat` declare the
 ; operator a constant, so the `def` finds no new symbol -- and says why, since 2026-10-17, todo 33:
 ; before, it said "remove its `const`", which nobody wrote)
-infix ## 60 60
+notation _##_ 60 60
 sym ##
 expect "EvalError" "`##` is declared `sym` or `flat`, which `def` would have to prove"
     def $a ## $b = $a - $b          ; `1 - 2 = 2 - 1`
-infix #& 60 60
+notation _#&_ 60 60
 flat #&
 expect "EvalError" "`#&` is declared `sym` or `flat`, which `def` would have to prove"
     def $a #& $b = $a - $b
@@ -31,7 +32,7 @@ expect "EvalError" "`#&` is declared `sym` or `flat`, which `def` would have to 
 ; a new symbol must head the defined expression, not be an argument of an existing operator
 expect "EvalError"
     def $x * k = $x                 ; `0 * k` is `0` by "mul-zero", so `0 = $x` for every `$x`
-infix is 30 30
+notation _is_ 30 30
 const is
 expect "EvalError"
     def $f is injective iff forall $x forall $y ($f $x = $f $y ⇒ $x = $y)
@@ -39,7 +40,6 @@ def injective($f) iff forall $x forall $y ($f $x = $f $y ⇒ $x = $y)
 
 ; what a `def` is for still works
 def h($x) = $x * $x
-infix ∘ 40 40
-def ($f ∘ $g) $x = $f ($g $x)       ; curried: `∘` applied to `$f`, `$g`, and the result to `$x`
-calc on
+notation _⊙_ 40 40
+def ($f ⊙ $g) $x = $f ($g $x)       ; curried: `⊙` applied to `$f`, `$g`, and the result to `$x`
 h(3) = 9

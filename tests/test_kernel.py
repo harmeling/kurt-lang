@@ -262,7 +262,7 @@ class TestKernelRejects(unittest.TestCase):
             other = [v for v in cert.values if v not in (hole, iff, b)]
             changed = {}
             for name, op in [('%b := P', token('P'))] if 'P' in kurt.expr_str(cert.goal, kb) else [('%b := =', token('='))]:
-                fact = fact_named(kb, 'R ((not (not P)) c c)' if op.value == 'P' else 'R ((not (not (=))) c c)')
+                fact = fact_named(kb, 'R ((not (not P)) c c)' if op.value == 'P' else 'R ((not (not _=_)) c c)')
                 facts = [f if f.label != 'rnn' else fact for f in cert.facts]
                 values = {**cert.values, hole: [token('R'), [x, token('c'), token('c')]], b: op,
                           iff: [token('not'), [token('not'), op]], **{v: op for v in other}}
@@ -273,7 +273,7 @@ class TestKernelRejects(unittest.TestCase):
         from unittest import mock
         with mock.patch.object(kurt, 'bare_operator_as_statement', lambda e, kb: False):
             for text, name in [('use R (not (not (P c c))) "rnn"\nuse R ((not (not P)) c c)\nR (P c c)', '%b := P'),
-                               ('use R (not (not (c = c))) "rnn"\nuse R ((not (not (=))) c c)\nR (c = c)', '%b := =')]:
+                               ('use R (not (not (c = c))) "rnn"\nuse R ((not (not _=_)) c c)\nR (c = c)', '%b := =')]:
                 verdicts = self.verdicts('load propositional, equality\nprop R 0 1, P\narity R 1, P 2\nconst c\n' + text, variants,
                                          lambda cert: cert.rule is not None and cert.rule.label == 'iff-subst')
                 self.assert_rejected({name: verdicts[name]}, {name: 'is not a formula'})

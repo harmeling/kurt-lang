@@ -1,4 +1,4 @@
 ; a file that ends inside a statement (see ../eof-mid-statement-rejected.kurt)
-brackets { }
+notation {_}
 parse {0, 1, 2
 true

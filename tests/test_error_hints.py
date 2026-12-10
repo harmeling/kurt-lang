@@ -15,6 +15,12 @@ class TestErrorHints(unittest.TestCase):
         self.assertIn('give the bound variable another name', self.error('load logic\nconst x\n∃ x (x = x)\n'))
         self.assertIn('give the bound variable a new name', self.error('load set\nconst A\nlet x\n    ∃ x ∈ A (x = x)\n'))
 
+    def test_the_gone_divides_symbol(self):
+        # `∣` (U+2223) is gone (2026-12-08): an old line with it says what to write
+        self.assertIn('write `a divides b`', self.error('load divisibility\nuse 2 ∣ 4\n'))
+        self.assertIn('write `a divides b`', self.error('load divisibility\nconst n\nshow 2 ∣ n\nproof\n    todo\nqed\n'))
+        self.assertTrue(kurt.check_text('load divisibility\nuse 2 divides 4\n').ok)
+
     def test_a_name_with_an_underscore(self):
         error = self.error('load propositional\nconst odd_sum\n')
         self.assertIn('`odd_sum` is not one name', error)
@@ -67,7 +73,7 @@ class TestErrorHints(unittest.TestCase):
         self.assertTrue(result.ok, result.error)
 
     def test_the_arity_of_a_loaded_theory_is_not_offered_to_be_declared(self):
-        # `max(a, b)`: the advice "declare `arity max (_, _)`" is impossible for a symbol of a theory of Kurt
+        # `max(a, b)`: the advice "declare `arity max (_,_)`" is impossible for a symbol of a theory of Kurt
         error = self.error('load analysis\nconst a, b\nuse max(a, b) = a\n')
         self.assertIn('write `max a b` (that is how analysis.kurt declares `max`)', error)
         self.assertNotIn('declare `arity', error)
@@ -85,7 +91,7 @@ class TestErrorHints(unittest.TestCase):
         self.assertIn('line 4:\nshow A and\n', error)
 
     def test_a_definition_named_sub_says_that_sub_is_kurts_own(self):
-        # (2026-11-02: it said "write `sub a b`, or declare `arity sub (_, _)`", but `sub` has three places, minimal.kurt)
+        # (2026-11-02: it said "write `sub a b`, or declare `arity sub (_,_)`", but `sub` has three places, minimal.kurt)
         error = self.error('load set\nvar U, V\nset U, V\ndef sub(U, V) ≡ U ⊂ V "sub"\n')
         self.assertIn('`sub` is a name of Kurt itself', error)
         self.assertNotIn('declare `arity', error)

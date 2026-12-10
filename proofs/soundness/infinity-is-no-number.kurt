@@ -1,0 +1,63 @@
+; ∞ and -∞ (sequences.kurt, sort `ereal`, real ⊂ ereal): they are limits of `converges`, but no
+; numbers -- no arithmetic, no order, no rule about a real limit `$L` applies to them. What follows
+; from `converges n ∞ n` is what is true: n has no limit among the numbers ("infinity-no-limit")
+load sequences
+
+; no arithmetic and no order on ∞: sort errors
+expect "TypeError"
+    ∞ - ∞ = 0
+expect "TypeError"
+    ∞ + 1 > ∞
+expect "TypeError"
+    -∞ < 0
+expect "TypeError"
+    - ∞ = -∞                                    ; (`-∞` is one symbol, `- ∞` the real minus of ∞)
+expect "TypeError"
+    ∀ x (abs(x - ∞) < 1)
+expect "TypeError"
+    converges n (∞ + 1) n
+
+use converges n ∞ n "n-infinity"
+
+; the definition by ε and N is for a real limit: its instance with ∞ is not even a statement
+expect "TypeError"
+    ∀ ε > 0 ∃ N ∀ m ∈ Nat (m > N  ⇒  abs(m - ∞) < ε)
+; "converges-lim" is for a real limit: `lim` is a number, ∞ is not
+expect "ProofError"
+    (lim n ∈ Nat ∞ n) = ∞
+expect "ProofError"
+    (lim n ∈ Nat ∞ n) = -∞
+; the point of `lim` may be ∞, but the rules by ε and δ are for a number: their instance at ∞ is not even a statement
+expect "TypeError"
+    ∀ e > 0 ∃ d > 0 ∀ y ((0 < abs(y - ∞) ∧ abs(y - ∞) < d)  ⇒  abs((1 / y) - 0) < e)
+expect "ProofError"
+    (lim y ∞ (1 / y)) = 0
+; the limit laws are for real limits
+expect "TypeError"
+    converges n (∞ + 1) (n + 1)
+expect "ProofError"
+    converges n ∞ (n + n)                       ; true, but not by "converges-add"
+; ∞ is no number, and not -∞
+expect "ProofError"
+    ∞ ∈ Real
+expect "ProofError"
+    ∞ = -∞
+expect "ProofError"
+    converges n -∞ n
+expect "ProofError"
+    false
+
+; a new constant at the place of the limit is a number, as before ∞ existed
+let L
+    assume converges n L n
+        abs(1 - L) >= 0                         ; (`L` a real: `abs` takes it)
+        ∞ = L                                   ; "converges-unique" is for every limit
+        L ∈ Real
+        ∞ ∈ Real
+        false                                   ; "infinity-not-real": the two limits contradict
+; so n has no limit among the numbers (true)
+∀ L ¬ converges n L n
+; the two series rules stay for real values: `series` is a number
+use converges n ∞ (sum i (1, n) (1 / i)) "harmonic-infinity"
+expect "ProofError"
+    series i 1 (1 / i) = ∞

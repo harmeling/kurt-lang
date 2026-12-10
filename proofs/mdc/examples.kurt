@@ -1,0 +1,47 @@
+; examples of Blue Note 142, checked with the rules of mdc.kurt, one rule per line
+load mdc
+
+; example 2: the differential of xᵀ A x, for a constant matrix A
+use constant A
+use vector x
+d (xᵀ * A * x) = d (xᵀ) * A * x + xᵀ * d (A * x)            ; product rule
+d (A * x) = d A * x + A * d x
+d A = 0
+d (A * x) = 0 * x + A * d x
+0 * x = 0
+d (A * x) = 0 + A * d x
+0 + A * d x = A * d x
+d (A * x) = A * d x
+d (xᵀ * A * x) = d (xᵀ) * A * x + xᵀ * A * d x
+d (xᵀ) = (d x)ᵀ
+d (xᵀ * A * x) = (d x)ᵀ * A * x + xᵀ * A * d x
+vector (d x)                                                 ; (d x)ᵀ A x is a scalar ...
+vector (A * x)
+scalar ((d x)ᵀ * A * x)
+((d x)ᵀ * A * x)ᵀ = (d x)ᵀ * A * x                           ; ... so it is its own transpose
+((d x)ᵀ * A * x)ᵀ = (A * x)ᵀ * (d x)ᵀᵀ
+(d x)ᵀᵀ = d x
+((d x)ᵀ * A * x)ᵀ = (A * x)ᵀ * d x
+(A * x)ᵀ = xᵀ * Aᵀ
+((d x)ᵀ * A * x)ᵀ = xᵀ * Aᵀ * d x
+(d x)ᵀ * A * x = xᵀ * Aᵀ * d x
+d (xᵀ * A * x) = xᵀ * Aᵀ * d x + xᵀ * A * d x
+xᵀ * (Aᵀ + A) * d x = xᵀ * Aᵀ * d x + xᵀ * A * d x
+d (xᵀ * A * x) = xᵀ * (Aᵀ + A) * d x                         ; so D φ(x) = xᵀ (Aᵀ + A)
+
+; example 3: the differential of tr(Xᵀ X)
+d (tr (Xᵀ * X)) = tr (d (Xᵀ * X))
+d (Xᵀ * X) = d (Xᵀ) * X + Xᵀ * d X
+d (Xᵀ) = (d X)ᵀ
+d (Xᵀ * X) = (d X)ᵀ * X + Xᵀ * d X
+d (tr (Xᵀ * X)) = tr ((d X)ᵀ * X + Xᵀ * d X)
+tr ((d X)ᵀ * X + Xᵀ * d X) = tr ((d X)ᵀ * X) + tr (Xᵀ * d X)
+tr ((d X)ᵀ * X) = tr (((d X)ᵀ * X)ᵀ)                         ; the trace of the transpose
+((d X)ᵀ * X)ᵀ = Xᵀ * (d X)ᵀᵀ
+(d X)ᵀᵀ = d X
+((d X)ᵀ * X)ᵀ = Xᵀ * d X
+tr ((d X)ᵀ * X) = tr (Xᵀ * d X)
+d (tr (Xᵀ * X)) = tr ((d X)ᵀ * X) + tr (Xᵀ * d X)
+d (tr (Xᵀ * X)) = tr (Xᵀ * d X) + tr (Xᵀ * d X)
+tr (Xᵀ * d X) + tr (Xᵀ * d X) = 2 * tr (Xᵀ * d X)
+d (tr (Xᵀ * X)) = 2 * tr (Xᵀ * d X)                          ; so D φ(X) = 2 (vec X)ᵀ

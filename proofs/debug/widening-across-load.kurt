@@ -1,0 +1,5 @@
+; a file that loads sequences can load another file that loads sequences: `converges` has the
+; signature `real` at 1 2 3 and the widening `ereal` at 2 on both sides, the same signatures
+; (the check of the loaded file took the widening for a second sort of the place)
+load sequences
+load "helpers/loads-sequences.kurt"

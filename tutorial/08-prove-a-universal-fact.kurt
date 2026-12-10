@@ -6,6 +6,7 @@
 ; block. Kurt applies universal introduction.
 
 load logic, equality
+calc on
 
 show forall x (x = x)
 proof
@@ -20,7 +21,6 @@ qed
 ; an assumption inside the block:
 
 load logic, number
-calc on              ; for evaluating `1>0` below
 
 show forall x > 1 (x > 0)
 proof

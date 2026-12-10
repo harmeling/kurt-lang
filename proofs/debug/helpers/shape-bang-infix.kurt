@@ -1,0 +1,5 @@
+; `_!_`, an infix operator on the same token as `_!` (for proofs/debug/shapes-share-a-token.kurt)
+load equality
+notation _!_ 82 82
+const a, b
+use a ! b = b ! a "bang-infix"

@@ -20,13 +20,13 @@ load propositional, equality, logic
 
 sort ty, tm
 arity fn 2, ap 2, has 2, thm 1
-prop has 0, thm 0
+prop has__ 0, thm_ 0
 const o, i, fn, ap, Imp, All, K, S, I, has, thm
 ty o, i
-ty fn 0 1 2
-tm ap 0 1 2, Imp, All, K, S, I
-tm has 1, thm 1
-ty has 2
+ty fn__ 0 1 2
+tm ap__ 0 1 2, Imp, All, K, S, I
+tm has__ 1, thm_ 1
+ty has__ 2
 var A, B, C
 ty A, B, C
 var P, Q, R, M, N, F, G

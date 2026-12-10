@@ -1,0 +1,20 @@
+; the sequence 1/n tends to 0
+load sequence-lemmas      ; the theory of sequences, and the lemma of this proof
+calc on
+
+; proved in sequence-lemmas.kurt: if m is beyond 1/ε, then 1/m is below ε ("recip-small")
+
+show converges n 0 (1 / n)
+proof
+    let ε > 0                                       ; for every ε > 0 ...
+        ∃ N ∈ Nat (N > 1 / ε)                       ; ... Archimedes gives a natural number beyond 1/ε
+        pick N ∈ Nat ∧ N > 1 / ε
+            let m ∈ Nat
+                assume m > N                        ; every m beyond N ...
+                    m > 1 / ε                       ; ... is also beyond 1/ε,
+                    abs(1 / m) < ε                  ; so 1/m is below ε
+                    abs(1 / m - 0) < ε              ; (the distance of 1/m to the limit 0)
+            ∃ K ∀ m ∈ Nat (m > K  ⇒  abs(1 / m - 0) < ε)   ; N is the bound the definition asks for
+qed
+
+(lim n ∈ Nat ∞ (1 / n)) = 0                         ; so the limit of 1/n is 0 ("converges-lim")

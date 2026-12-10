@@ -9,11 +9,10 @@ proof
         ε / 3 > 0
         let y
             assume 0 < abs(y - 2) ∧ abs(y - 2) < ε / 3
-                abs(y - 2) < ε / 3
                 (3 * y + 1) - 7 = 3 * y - 6                         ; by add-sub, computing `7 - 1`
                 (y - 2) * 3 = 3 * y - 6                             ; by distrib-sub, computing `2 * 3`
                 (3 * y + 1) - 7 = (y - 2) * 3
-                abs(y - 2) * 3 < (ε / 3) * 3                        ; by lt-mul-pos
+                abs(y - 2) * 3 < (ε / 3) * 3                        ; by gt-mul-pos
                 3 ≠ 0
                 (ε / 3) * 3 = ε                                     ; by div-mul
                 3 >= 0
