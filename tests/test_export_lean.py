@@ -23,6 +23,7 @@ from tests.utils import PROJECT_ROOT
 # otherwise; KURT_REQUIRE_MATHLIB=1 (the CI job `lean-mathlib`) makes a missing project an error.
 
 KURT = PROJECT_ROOT / 'src' / 'kurt' / 'kurt.py'
+LEAN_EXPORT_SECONDS = 600   # one `kurt --lean --no-kurtc`: a proof that loads divisibility takes 50 s here, over 120 s on a slow CI runner
 LEAN = shutil.which('lean') or next((p for p in [os.path.expanduser('~/.elan/bin/lean')] if os.path.isfile(p)), None)
 TOOLCHAIN = (PROJECT_ROOT / 'scripts' / 'lean-toolchain').read_text(encoding='utf-8').strip()
 _toolchain_version = re.search(r'v(\d+)\.(\d+)', TOOLCHAIN)
@@ -191,7 +192,7 @@ def translate(proof: str, tmp: str) -> tuple[subprocess.CompletedProcess, str]:
     shutil.copy(PROJECT_ROOT / proof, copy)
     for sibling in (PROJECT_ROOT / proof).parent.glob('*.kurt'):     # what the proof may `load` (mafi1: `load matrices`)
         shutil.copy(sibling, tmp)
-    result = subprocess.run([sys.executable, str(KURT), '--lean', '--no-kurtc', copy], capture_output=True, text=True, timeout=120, cwd=tmp)
+    result = subprocess.run([sys.executable, str(KURT), '--lean', '--no-kurtc', copy], capture_output=True, text=True, timeout=LEAN_EXPORT_SECONDS, cwd=tmp)
     return result, os.path.join(tmp, 'proof.lean')
 
 
@@ -201,7 +202,7 @@ def export_text(source: str) -> str:
         path = os.path.join(tmp, 'proof.kurt')
         with open(path, 'w', encoding='utf-8') as fh:
             fh.write(source)
-        result = subprocess.run([sys.executable, str(KURT), '--lean', '--no-kurtc', path], capture_output=True, text=True, timeout=120, cwd=tmp)
+        result = subprocess.run([sys.executable, str(KURT), '--lean', '--no-kurtc', path], capture_output=True, text=True, timeout=LEAN_EXPORT_SECONDS, cwd=tmp)
         assert result.returncode == 0, result.stderr
         return Path(tmp, 'proof.lean').read_text(encoding='utf-8')
 
@@ -626,7 +627,7 @@ class TestExportLeanMathlib(unittest.TestCase):
             with self.subTest(rule=rule), tempfile.TemporaryDirectory() as tmp:
                 Path(tmp, 'mytheory.kurt').write_text(f'load number\nuse {rule} "my-rule"\nlean "my-rule" intros; ring\n', encoding='utf-8')
                 Path(tmp, 'proof.kurt').write_text('load mytheory\nconst x\nx + 0 = x\n' if accepted else 'load mytheory\nconst x\nx + 1 = x\n', encoding='utf-8')
-                result = subprocess.run([sys.executable, str(KURT), '--lean', '--no-kurtc', 'proof.kurt'], capture_output=True, text=True, timeout=120, cwd=tmp)
+                result = subprocess.run([sys.executable, str(KURT), '--lean', '--no-kurtc', 'proof.kurt'], capture_output=True, text=True, timeout=LEAN_EXPORT_SECONDS, cwd=tmp)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 text = Path(tmp, 'proof.lean').read_text(encoding='utf-8')
                 self.assertRegex(text, r'"my-rule": proved in Lean .*\ntheorem f\d+ : .*\n  intros; ring')

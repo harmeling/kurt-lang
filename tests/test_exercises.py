@@ -37,7 +37,8 @@ def check(path: str) -> tuple[bool, int, str]:
 
 
 def grade(names: tuple[str, str]) -> tuple[bool, str]:
-    return grade_exercise.grade(Path(names[0]), Path(names[1]))
+    # a larger budget than the grader's 30 s: a line of 2 s here took over 30 s on a slow CI runner
+    return grade_exercise.grade(Path(names[0]), Path(names[1]), budget=300)
 
 
 def run(f, items):

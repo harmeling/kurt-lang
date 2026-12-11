@@ -241,11 +241,15 @@ class TestLeftoversOfTheSecondHunt(unittest.TestCase):
         # `1 ∈ {-1, 2}` after a set of three was used took 81 s: the multi-place rewrite took the
         # generated schema `$y2 ∈ {$y1, $y2}` as a base and tried to rewrite its variables into
         # numbers (`cannot_be_rewritten`); 6 s now -- a generous bound against a relapse
+        # (the time of `load natural` alone is taken off: it is most of it, and a slow CI runner is 3x slower)
         import time
+        start = time.monotonic()
+        kurt.check_text('load natural\ncalc on\n')
+        loading = time.monotonic() - start
         start = time.monotonic()
         result = kurt.check_text('load natural\ncalc on\n2 ∈ {1, 2, 3}\nexpect "ProofError"\n    1 ∈ {-1, 2}\nexpect "ProofError"\n    5 ∈ {1, ..., 3}\n')
         self.assertTrue(result.ok, result.error)
-        self.assertLess(time.monotonic() - start, 45)
+        self.assertLess(time.monotonic() - start - loading, 30)
 
     def test_many_case_blocks_with_many_rules_stay_fast(self):
         # n `case` blocks, each deriving `G` from one of n rules `Ai ∧ K ⇒ G`, with n unrelated
