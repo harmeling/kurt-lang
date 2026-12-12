@@ -2,21 +2,27 @@
 
 <img src="https://raw.githubusercontent.com/harmeling/kurt-syntax/main/images/logo.svg" alt="the logo of Kurt: ⊢kurt" width="96" align="right">
 
-Kurt is a programming language for writing mathematical proofs in a form close to how people write
-them — one claim per line, blocks for assumptions and cases — and a checker that tells you
-immediately, line by line, whether each step follows. It is meant for students learning to prove
-things, much like running tests while learning to program. Kurt has been developed by Stefan
-Harmeling (TU Dortmund) since 2016.
+Kurt is a proof language in which a proof is readable, structured and automatically checked. Each
+line states one claim. Blocks for assumptions, cases, arbitrary objects and witnesses are indented,
+so the structure of the argument is visible on the page. Kurt checks every line and says why it
+holds, or which premise is missing. You don't write the reasons and need no tactics: Kurt finds
+the rules in the theories the proof loads.
 
-**Status: 0.14, a public beta.** Kurt is used for teaching, but the language isn't frozen yet: a
+As machines get better at finding proofs, it matters more that people can read and understand
+them, one step at a time. Kurt is made for this reader, whether the proof comes from a person or a
+machine. Whoever writes proofs, or learns to write them, gets the feedback that tests give to
+programmers: on each line, within seconds. Kurt has been developed by Stefan Harmeling (TU
+Dortmund) since 2016.
+
+**Status: 0.14, a public beta.** The language isn't frozen yet: a
 proof written for 0.14 may need small changes for 1.0. `CHANGELOG.md` marks each such change as
 "breaking" (for 0.14, e.g. operators are declared with `notation _+_ 60 60`, and the value `f(a)` of a
 mapping has no sort of its own).
 
 **Try it in your browser**, without installing anything:
 [www.kurt-lang.org](https://www.kurt-lang.org), the playground. It runs the same Kurt in the
-browser, with the tutorial, the keyword lessons, the exercises, and the proofs of a lecture
-(mafi1). A link can open one of these files, e.g. for a course:
+browser, with the tutorial, the keyword lessons, the exercises, example proofs
+and the proofs of a lecture (mafi1). A link can open one of these files:
 [`www.kurt-lang.org/#file=exercises/01-knights-and-knaves/2-two-islanders.kurt`](https://www.kurt-lang.org/#file=exercises/01-knights-and-knaves/2-two-islanders.kurt)
 (`#file=` and the file's path in the playground; see `doc/kurt-ref.md`, §1).
 A whole proof can be a link too (`#proof=` and its text, which the playground's Share button makes):
@@ -78,15 +84,15 @@ same indentation rules as a file.
   arithmetic, natural numbers with induction, divisibility, finite sets, complex numbers, analysis
   (sums, limits, derivatives, integrals), groups, fields, vector spaces, matrices, the lambda calculus
   and modal logic T (with `⊢ A` for "A is a theorem", modus ponens and necessitation).
-  Even the grammar is declared there (`notation`, `binder`, `chain`), so students can read why a
-  step goes through.
+  Even the grammar is declared there (`notation`, `binder`, `chain`), so a reader can look up
+  what each step rests on.
 - **A kernel checks every step again**: the search hands each accepted step to a small checker
   as a certificate. `cert N` shows the certificate of line `N`. The certificates of a checked
   file are kept in a `.kurtc` file, and next time the kernel checks them again, without any
   search.
 - **Exact arithmetic** with `calc on`: `0.1 + 0.2 = 0.3` holds, and `1 / 3` stays a fraction.
-- **For grading**: `kurt --strict` rejects axioms (`use`), `todo` and new rules outside the
-  theories that come with Kurt.
+- **Strict checking**, e.g. for grading: `kurt --strict` rejects axioms (`use`), `todo` and new
+  rules outside the theories that come with Kurt.
 - **Documents**: `kurt --latex FILE` and `kurt --markdown FILE` write the checked proof with its
   reasons in mathematical notation (`-o OUT` elsewhere, `-o -` to the standard output);
   `kurt --lean FILE` a Lean 4 file that Lean checks (with Mathlib for the numbers; what isn't translated yet is a `sorry`); `kurt --annotate FILE` a copy of the file with
@@ -94,7 +100,7 @@ same indentation rules as a file.
   proofs that nothing cites; `kurt --foundation FILE` shows what each theorem rests on (which
   axioms, definitions and `todo`s), for choosing a trusted set of theories.
 - **No dependencies**: one Python file. It's also available as a single self-contained script
-  with all theories embedded, to hand out in a course.
+  with all theories embedded, e.g. to hand out in a course.
 
 ## Installing
 
@@ -110,7 +116,7 @@ any project environment:
 
     uv tool install kurt-lang
 
-**Without installing**, for a course: download the single self-contained `kurt.py` of the
+**Without installing**: download the single self-contained `kurt.py` of the
 latest release,
 
     https://github.com/harmeling/kurt-lang/releases/latest/download/kurt.py
@@ -170,18 +176,19 @@ Light yet: the kernel still shares the parser and the normal forms with the sear
 
 ## Proofs people can read
 
-Kurt was made for teaching, and so a Kurt proof is meant to be read by a person: one claim per
-line, each with the reason Kurt found for it. That may matter beyond teaching too. As language
-models get better at finding proofs, a person still needs to understand what was proven and how;
-a checker says that a proof is correct, a readable proof also lets someone follow it. Kurt could
-be one way to write such proofs. Kurt is a small checker, far from
-the libraries and the reach of Lean, Isabelle or Coq, and time will tell whether it is useful for
-this.
+A checker says that a proof is correct. A readable proof also lets someone follow it: in Kurt,
+one claim per line, each with the reason Kurt found for it. Kurt is a small checker, far from the
+libraries and the reach of Lean, Isabelle or Coq. Ten open problems, from Zorn's lemma to algebraic
+geometry, show where it stands and where it could go:
+[the discussions of the open problems](https://github.com/harmeling/kurt-lang/discussions/12).
+Progress, partial results and failed attempts are welcome there.
 
 ## AI assistance
 
-Stefan Harmeling has designed and developed Kurt since 2016, and AI tools have helped with
-parts of the work:
+Stefan Harmeling has developed Kurt since 2016, up to a working checker with the proof blocks,
+the search and some of the theory files. Since September 2026, AI coding agents have extended it
+together with him, adding the kernel, the sorts and the editor support, among other things. The AI
+tools used:
 
 - **ChatGPT**, used in interactive chat to figure out bugs and details of the search procedure,
   in particular how to generate all possible matches.

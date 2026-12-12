@@ -55,6 +55,15 @@ class TestCertificates(unittest.TestCase):
         self.assertEqual(cert.form, 'fact')
         self.assertIn(['c'], [[kurt.expr_str(v, kurt.initial_kb)] for v in cert.values.values()])
 
+    def test_premise_covered_by_two_conjunctions(self):
+        # the premise `%A and %B` with the values `P and Q`, `R and S` is flattened to `P and Q and R and S`:
+        # no part is a fact alone, each fact covers two of them, and the one that covers `P` doesn't fit
+        # where `R` is the first part left (the kernel tries it, then the other fact)
+        text = 'prop P, Q, R, S\nuse (%A and %B) implies (%A implies %B)  "r"\nuse P and Q\nuse R and S\n(P and Q) implies (R and S)'
+        found = [v['as is'] for cert, v in check_during_run(text, lambda cert, kb: {})
+                 if cert.kind == 'rule' and cert.rule is not None and cert.rule.label == 'r']
+        self.assertEqual(found, [None])
+
 
 def check_during_run(text: str, variants) -> list[tuple[kurt.Certificate, dict]]:
     # run `text`; for each certificate, `variants(cert, kb)` gives changed
@@ -548,6 +557,17 @@ class TestKernelRejectsEachCheck(unittest.TestCase):
                              {'an assume block': 'not a `let` block', 'no names': 'without its names',
                               'not new': '`P` was not new'})
 
+    def test_let_of_a_variable_fixed_outside(self):
+        # `$y` is fixed by the enclosing `assume P $y`: a `let` of it would turn the one `$y` into "for all y"
+        # (the evaluator refuses `let $y` there, only a forged certificate gets it to the kernel)
+        def variants(cert, kb):
+            if cert.kind != 'forall-intro':
+                return {}
+            return {'fixed outside': block_with(cert, let_names=['$y'])}
+        text = 'load logic\nprop P\narity P 1\nconst P\nuse P $z\nassume P $y\n    let x\n        P x\n    forall x (P x)\ntrue'
+        self.assert_rejected(self.verdicts(text, lambda c: c.kind == 'forall-intro', variants),
+                             {'fixed outside': '`$y` was not new'})
+
     def test_pick_block(self):
         def variants(cert, kb):
             if cert.kind != 'exists-elim':
@@ -708,6 +728,24 @@ class TestKernelHelpersRefuse(unittest.TestCase):
                 call()
         self.assertIsNone(kurt.k_reading(e, kb))
 
+    def test_bound_name_known_only_by_its_sort(self):
+        # a condition without the mark of its bound variable (the parser marks every condition it reads, so
+        # only one the kernel builds is like this): `y` is known only by `real y`, no constant, no operator
+        kb = kernel_env_after('load set\nconst A\nset A\nreal y\ntrue')
+        self.assertFalse(kb.is_const('y') or kb.is_var('y'))
+        self.assertEqual(kurt.k_bound([token('∈'), token('y'), token('A')], kb), 'y')
+
+    def test_a_question_with_keywords_is_not_remembered(self):
+        # the kernel asks its environment with positional arguments only, so those answers are remembered;
+        # one with keywords is passed on each time
+        calls = []
+        def ask(s, *, level=0):
+            calls.append((s, level))
+            return level
+        env = kurt.KernelEnv(self.kb)
+        self.assertEqual([env._call('ask', ask, 'x', level=1) for _ in range(2)], [1, 1])
+        self.assertEqual(calls, [('x', 1), ('x', 1)])
+
     def test_instantiate_finds_the_scopes_itself(self):
         P = lambda t: [token('P'), t]
         self.assertEqual(kurt.k_instantiate(P(token('x')), {'x': token('D')}, {}, self.kb), P(token('D')))
@@ -816,6 +854,18 @@ class TestKernelErrorStops(unittest.TestCase):
             self.run_rejecting('prop A\nuse A\nA and A')
         self.assertIn('rejected for the test', e.exception.msg)
         self.assertEqual(e.exception.kind, 'KernelError')
+
+    def test_a_crash_of_the_kernel_is_a_rejection(self):
+        def crash(cert, kb):
+            raise ValueError('a bug in the kernel')
+        verify = kurt.kernel_verify
+        kurt.kernel_verify = crash
+        try:
+            with self.assertRaises(kurt.KernelError) as e:
+                run_with_certificates('prop A\nuse A\nA and A')
+        finally:
+            kurt.kernel_verify = verify
+        self.assertIn('the kernel failed: ValueError: a bug in the kernel', e.exception.msg)
 
     def test_expect_does_not_catch_it(self):
         with self.assertRaises(kurt.KurtException) as e:
