@@ -8,9 +8,10 @@ immediately, line by line, whether each step follows. It is meant for students l
 things, much like running tests while learning to program. Kurt has been developed by Stefan
 Harmeling (TU Dortmund) since 2016.
 
-**Status: 0.12, a public beta.** Kurt is used for teaching, but the language isn't frozen yet: a
-proof written for 0.12 may need small changes for 1.0 (for 0.11 to 0.12: the "breaking changes" in
-`CHANGELOG.md`, e.g. `load numbers` is `load number`, and `bindop` is `binder`).
+**Status: 0.14, a public beta.** Kurt is used for teaching, but the language isn't frozen yet: a
+proof written for 0.14 may need small changes for 1.0. `CHANGELOG.md` marks each such change as
+"breaking" (for 0.14, e.g. operators are declared with `notation _+_ 60 60`, and the value `f(a)` of a
+mapping has no sort of its own).
 
 **Try it in your browser**, without installing anything:
 [www.kurt-lang.org](https://www.kurt-lang.org), the playground. It runs the same Kurt in the
@@ -74,8 +75,9 @@ same indentation rules as a file.
 - **Proofs as text**, line by line. Kurt finds each single step by itself, from the facts and
   rules around. You don't need tactics or rule names.
 - **Theories written in Kurt itself**: propositional and first-order logic, equality, sets,
-  arithmetic, natural numbers with induction, analysis (sums, limits, derivatives, integrals), groups, and modal logic
-  T (with `⊢ A` for "A is a theorem", modus ponens and necessitation).
+  arithmetic, natural numbers with induction, divisibility, finite sets, complex numbers, analysis
+  (sums, limits, derivatives, integrals), groups, fields, vector spaces, matrices, the lambda calculus
+  and modal logic T (with `⊢ A` for "A is a theorem", modus ponens and necessitation).
   Even the grammar is declared there (`notation`, `binder`, `chain`), so students can read why a
   step goes through.
 - **A kernel checks every step again**: the search hands each accepted step to a small checker
@@ -87,7 +89,7 @@ same indentation rules as a file.
   theories that come with Kurt.
 - **Documents**: `kurt --latex FILE` and `kurt --markdown FILE` write the checked proof with its
   reasons in mathematical notation (`-o OUT` elsewhere, `-o -` to the standard output);
-  `kurt --lean FILE` a Lean 4 file (a prototype); `kurt --annotate FILE` a copy of the file with
+  `kurt --lean FILE` a Lean 4 file that Lean checks (with Mathlib for the numbers; what isn't translated yet is a `sorry`); `kurt --annotate FILE` a copy of the file with
   each line's reason as a comment, a Kurt file that checks again; `kurt --unused FILE` names the lines of the
   proofs that nothing cites; `kurt --foundation FILE` shows what each theorem rests on (which
   axioms, definitions and `todo`s), for choosing a trusted set of theories.
@@ -134,7 +136,7 @@ in parallel, use processes.
 
 ## Documentation
 
-- [`tutorial/`](tutorial/): the tutorial, 31 lessons (00 to 30), with 09a and 29a besides,, task by task: prove an implication, argue by
+- [`tutorial/`](tutorial/): the tutorial, 31 lessons (00 to 30), with 09a and 29a besides, task by task: prove an implication, argue by
   contradiction, split into cases, rewrite with equality, use induction, diagnose "can not
   derive". Each one is a Kurt file you can run and change.
 - [`keywords/`](keywords/): 52 short lessons (00 to 51), one keyword or core symbol each
@@ -159,7 +161,10 @@ in parallel, use processes.
 A checker is only useful if what it accepts is correct. In Kurt, every step the search finds is
 checked again by the kernel. Loaded theories are checked on their own, independent of what was
 loaded before. A `def` must be conservative. Adversarial test files (`proofs/soundness/`) keep
-every bug found so far from coming back. Kurt is not a small-kernel system like Metamath or HOL
+every bug found so far from coming back. Three more checks run beyond the tests: the search
+against the kernel on every proof file with random sort declarations, a semantic oracle that tests
+the accepted steps in random order-sorted models, and the export of whole proofs to Lean, where
+Mathlib proves all but one of the axioms of the standard theories. Kurt is not a small-kernel system like Metamath or HOL
 Light yet: the kernel still shares the parser and the normal forms with the search.
 `doc/kurt-soundness.md` says exactly what is trusted.
 
@@ -186,7 +191,7 @@ parts of the work:
 
 The author has not checked every line of the code they produced. He has reviewed the changes,
 to see that they do what they should. Every change must also pass the test suite, which checks
-every proof in `proofs/` and every tutorial lesson, including the adversarial cases in
+every proof in `proofs/` and every tutorial and keyword lesson, including the adversarial cases in
 `proofs/soundness/`. Commits made with an AI coding assistant say so in a `Co-Authored-By:`
 line. The design of the language, and the responsibility for it, remain the author's.
 
@@ -202,8 +207,13 @@ The [kurt-syntax](https://github.com/harmeling/kurt-syntax) repository has edito
 `.kurt` files: highlighting, comments and indentation, LSP clients for VS Code, Emacs/Eglot and
 Neovim, and, in VS Code and Emacs, LaTeX-style shortcuts such as `\forall` → `∀`.
 
-- **VS Code**: the extension **Kurt Proof Language** (`harmeling.kurt-lang`), from the command
-  line:
+- **VS Code**: the extension **Kurt Proof Language** (`harmeling.kurt-lang`), from the
+  [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=harmeling.kurt-lang):
+  search for **Kurt** in the Extensions view, or
+
+      code --install-extension harmeling.kurt-lang
+
+  Or the file `kurt-lang.vsix` of the latest release of kurt-syntax:
 
       curl -LO https://github.com/harmeling/kurt-syntax/releases/latest/download/kurt-lang.vsix
       code --install-extension kurt-lang.vsix
