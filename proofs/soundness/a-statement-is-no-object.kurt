@@ -20,7 +20,7 @@ expect "TypeError" "use `⇔`"
 
 ; a function of the theories takes terms
 prop P
-arity P 1
+notation P_
 expect "TypeError" "is a statement where a term is required"
     use P (A ∨ B)
 

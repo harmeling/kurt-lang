@@ -8,7 +8,7 @@
 ; `let x`, on purpose.
 load logic
 prop P
-arity P 1
+notation P_
 sandbox                ; `use` is only allowed at the top level, or in a `sandbox`
     let x
         use P x

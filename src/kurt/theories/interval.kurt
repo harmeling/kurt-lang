@@ -13,7 +13,7 @@ default real              ; every symbol of this file is a number, except where 
 
 ;; the intervals
 const Icc, Ico, Ioc, Ioo
-arity Icc 2, Ico 2, Ioc 2, Ioo 2
+notation Icc__, Ico__, Ioc__, Ioo__
 set Icc__ 0, Ico__ 0, Ioc__ 0, Ioo__ 0           ; a set of numbers, of the two numbers at its places 1 and 2
 real Icc__ 1 2, Ico__ 1 2, Ioc__ 1 2, Ioo__ 1 2
 tex Icc__ [$1, $2]

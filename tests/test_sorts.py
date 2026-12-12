@@ -174,6 +174,23 @@ class TestOptionalSorts(unittest.TestCase):
         self.assertFalse(bad.ok)
         self.assertIn('must have sort `item`', bad.error or '')
 
+    def test_a_binder_rule_with_a_schematic_bound_variable_is_applied(self):
+        # todo 117: `use ap (lam $x M) N = sub $x N M` was accepted but never applied -- its binder was over all
+        # objects (no place gives `$x` a sort), the goal's `lam x (ap x x)` over `tm`. The first use of `lam` now
+        # gives its variable place the sort of its variable there, here from what the `sub` puts in for it
+        head = ('load propositional, equality, logic\nsort tm\narity ap 2, lam 2\nbinder lam\nconst ap, I\n'
+                'tm ap__ 0 1 2, I\nvar M, N\ntm M, N\n')
+        result = kurt.check_text(head + 'use ap (lam $x M) N = sub $x N M "beta"\nap (lam x (ap x x)) I = ap I I\n')
+        self.assertTrue(result.ok, result.error)
+        inferred = [event['text'] for event in result.events if 'sort inferred' in event.get('reason', '')]
+        self.assertIn('tm lam 0 1', inferred)
+        again = kurt.check_text(head + 'tm lam 0 1\nuse ap (lam $x M) N = sub $x N M "beta"\nap (lam x (ap x x)) I = ap I I\n')
+        self.assertTrue(again.ok, again.error)
+        # (a binder whose variable gets no sort in its first line keeps none: `lam x x` is over all objects)
+        loose = kurt.check_text(head + 'use I = lam x x\n')
+        self.assertTrue(loose.ok, loose.error)
+        self.assertFalse(any(event['text'].startswith('tm lam 0 1') for event in loose.events))
+
     def test_later_grammar_declaration_revalidates_sort_signature(self):
         result = kurt.check_text('sort item\nitem f 2\narity f 1\n')
         self.assertFalse(result.ok)

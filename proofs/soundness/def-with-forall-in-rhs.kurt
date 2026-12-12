@@ -10,7 +10,7 @@
 ; exercises the same thing in a full proof (there with `$x`/`$y`, as here).
 load logic
 prop Q
-arity Q 1
+notation Q_
 const z
 use Q z
 def p iff forall $x Q $x

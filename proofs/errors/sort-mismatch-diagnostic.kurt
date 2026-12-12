@@ -15,8 +15,8 @@ const a   ; deliberately NOT given sort `obj` -- that's the point
 var x
 obj x
 
-arity P 1
-arity Q 1
+notation P_
+notation Q_
 use (Q x) implies (P x) "p-rule"
 use Q x "q-always"
 

@@ -13,12 +13,12 @@
 ; one (set.kurt's `|`), before it can be declared a `binder`. The binding scope is fixed semantics, so `binder` also makes the
 ; symbol a constant and prints that implied declaration. Here is a minimal binder of our own:
 
-arity myforall 2
+notation myforall__
 binder myforall
 
 prop P
 const P
-arity P 1
+notation P_
 
 parse myforall x (P x)   ; (myforall x (P x)) -- `x` is bound in `(P x)`
 

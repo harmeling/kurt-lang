@@ -211,6 +211,8 @@ class KbReader(Protocol):
     def all_flat(self) -> Iterator[str]: ...
     def get_builtins(self, symbol: str) -> Sequence[str]: ...
     def has_role(self, symbol: object, role: str) -> bool: ...
+    def is_defined(self, symbol: str) -> bool: ...
+    def value_sorts(self, symbol: str) -> frozenset[str]: ...
     def role_symbol(self, role: str) -> Optional[str]: ...
     def calculate(self, e: Expr) -> Expr: ...
     def is_operator(self, s: str) -> bool: ...
@@ -348,6 +350,10 @@ class KernelEnv:
         return self._call('get_builtins', self._kb.get_builtins, symbol)
     def has_role(self, symbol: object, role: str) -> bool:
         return self._call('has_role', self._kb.has_role, symbol, role)
+    def is_defined(self, symbol: str) -> bool:
+        return self._call('is_defined', self._kb.is_defined, symbol)
+    def value_sorts(self, symbol: str) -> frozenset[str]:
+        return self._call('value_sorts', self._kb.value_sorts, symbol)
     def role_symbol(self, role: str) -> Optional[str]:
         return self._call('role_symbol', self._kb.role_symbol, role)
     def calculate(self, e: Expr) -> Expr:
@@ -554,6 +560,11 @@ bad_sorts = [(v, sort) for v, value in cert.values.items()
 if bad_sorts:
     v, sort = bad_sorts[0]
     return f'the value of `{v}` does not have its declared sort `{sort}`'
+bad_values = [(v, sort) for v, value in cert.values.items()
+              for sort in kb.value_sorts(v) if not k_has_value_sort(value, sort, kb)]
+if bad_values:
+    v, sort = bad_values[0]
+    return f'the value of `{v}` is no mapping object whose values have the sort `{sort}` (`{sort} {v}(_)`)'
 bad_kinds = sorted(v for v, value in cert.values.items() if not k_has_kind(v, value, kb))
 if bad_kinds:
     v = bad_kinds[0]
@@ -575,6 +586,7 @@ about x" (`k_dependencies`, §5.4). A derived theorem has no such variables.
 <!-- cite: kernel_verify :: deps = k_rule_dependencies(cert.expr, cert.rule, kb) ... return None if k_equal(instance, goal, kb) else f'the instance -->
 ```python
 deps = k_rule_dependencies(cert.expr, cert.rule, kb)
+scopes = k_statement_scopes(k_scope_form(cert, kb), kb)   # (of the whole rule: the premise and the conclusion are instantiated apart)
 relativizable = k_parametric_binders(cert.expr, kb)
 mixed = k_poly_sorts(cert.expr, cert.values, kb, k_stripped_names(cert, kb))
 if len(mixed) > 1:
@@ -657,9 +669,9 @@ binders are read as polymorphic ones for that (`k_parametric_binders(conclusion)
 
 Then the instance of the conclusion must be the goal:
 
-<!-- cite: kernel_verify :: instance = k_instance(conclusion, cert.values, deps, kb, relativizable | k_parametric_binders(conclusion, kb)) ... return f'the instance `{expr_str(instance, kb)}` of the conclusion is not the goal' -->
+<!-- cite: kernel_verify :: instance = k_instance(conclusion, cert.values, deps, kb, relativizable | k_parametric_binders(conclusion, kb), scopes) ... return f'the instance `{expr_str(instance, kb)}` of the conclusion is not the goal' -->
 ```python
-instance = k_instance(conclusion, cert.values, deps, kb, relativizable | k_parametric_binders(conclusion, kb))
+instance = k_instance(conclusion, cert.values, deps, kb, relativizable | k_parametric_binders(conclusion, kb), scopes)
 if not k_equal(instance, goal, kb):
     return f'the instance `{expr_str(instance, kb)}` of the conclusion is not the goal'
 ```
@@ -735,7 +747,7 @@ entry adds nothing the kernel doesn't check: it is a step `'calc'` inside the pr
                     if len(remaining) < len(parts) and not any(r is first for r in remaining) and covered_all(remaining, strips):
                         return True
         return False
-    premise_instance = k_instance(premise, cert.values, deps, kb, relativizable)
+    premise_instance = k_instance(premise, cert.values, deps, kb, relativizable, scopes)
     if not covered(premise_instance, list(cert.fact_fresh)):
         return f'the premise `{expr_str(premise_instance, kb)}` does not follow from the facts'
     return None
@@ -964,19 +976,115 @@ not the variables of their outer `∀`s that are written out (`first_order`): th
 fixed terms by the proof. A derived theorem's proof treated its variables as fixed, so none of
 them may depend on anything.
 
+<!-- cite: def k_renamed_binders -->
+```python
+def k_renamed_binders(e: Expr, values: dict[str, Expr], kb: KbReader) -> Expr:
+    # `e` with each bound variable that has a variable as its value renamed to it, as `k_instance` does: the
+    # stored rule has its binders renamed apart (`∀ $$x` three times in "forall-iff" are three names), the
+    # values make them one again -- the scopes of `k_statement_scopes` are those of the renamed rule
+    binders = k_binder_variables(e, kb) if values else set()
+    for v, value in values.items():
+        if v in binders and isinstance(value, Token) and value.label == 'SYMBOL' and isinstance(value.value, str) \
+                and value.value != v and kb.is_var(value.value):
+            e = k_rename(e, v, value.value)
+    return e
+```
+
+<!-- cite: def k_scope_form -->
+```python
+def k_scope_form(cert: 'Certificate', kb: KbReader) -> Expr:
+    # the rule of a certificate with the names its use gives the bound variables, but with every binder kept: the
+    # outer `∀`s that `k_strip` removes renamed to their fresh names (those of the premise also in the conclusion),
+    # then the binders with a variable as value renamed to it (`k_renamed_binders`) -- a `∀` of the premise stripped
+    # with `$$43` still holds the occurrences of `%A` in it, which may be a formula about `$$43` ("forall-iff")
+    e = cert.expr
+    assert e is not None
+    if cert.form == 'impl' and isinstance(e, list) and is_implication(e):
+        premise_names, conclusion_names = k_stripped_names(cert, kb)
+        for bv, name in premise_names.items():
+            e = k_rename(e, bv, name)
+        assert isinstance(e, list)
+        conclusion = e[2]
+        for bv, name in conclusion_names.items():
+            conclusion = k_rename(conclusion, bv, name)
+        e = [e[0], e[1], conclusion]
+    result: Expr = e
+    return k_renamed_binders(result, cert.values, kb)
+```
+
+The names matter here. A stored rule has its binders renamed, and its use names them again. A
+binder whose value is a variable becomes that variable, as in `k_instance`. An outer `∀` that
+`k_strip` removes gets its fresh name. In "forall-iff", `(∀ $$x (%A ⇔ %B)) ⇒ ((∀ $$x %A) ⇔ (∀ $$x %B))`,
+the premise's `∀` is stripped with a fresh `$$43`, also in the conclusion, and `%A` is `P $$43`. The
+scopes are taken from the rule named this way, with the stripped `∀`s kept, so all three
+occurrences of `%A` stand in the scope of `$$43`.
+
+<!-- cite: def k_statement_scopes -->
+```python
+def k_statement_scopes(e: Expr, kb: KbReader) -> dict[str, frozenset[str]]:
+    # the bound variables that the value of each statement variable `%A` of the rule may contain: those whose
+    # scope (a binder over the variable, or a `sub` for it) holds every occurrence of `%A` -- as in
+    # "forall-elim" (`∀ $x %A`, `sub $x $t %A`); one occurrence outside the scope, and the variable is free
+    # there but bound in the other places: `sep(%F) ⇒ ∀ A ∃ B ∀ y (... sub $p y %F)` with `%F := ¬($p ∈ B)`
+    # made separation Russell's paradox (found 2026-12-12, proofs/soundness/statement-variable-captures-only-in-every-scope.kurt).
+    # A variable that only `sub`s bind (the `$p` of a `def`'s statement parameter) it may always contain: `sub $p y %F`
+    # computes `%F` with `y` for it, nothing binds it
+    scopes: dict[str, frozenset[str]] = {}
+    real: set[str] = set()          # the variables a binder other than `sub` binds
+    def walk(t: Expr, bound: frozenset[str]) -> None:
+        match t:
+            case Token(label='SYMBOL', value=v) if isinstance(v, str) and v.startswith('%') and kb.is_var(v) and kb.is_bool(v):
+                scopes[v] = scopes[v] & bound if v in scopes else bound
+            case Token():
+                pass
+            case [Token(label='SYMBOL', value=op), Token(label='SYMBOL', value=x), a, A] if op == SUB_SYMBOL and isinstance(x, str):
+                walk(a, bound)
+                walk(A, bound | {x})
+            case [Token(label='SYMBOL', value=op), cond, *body] if isinstance(op, str) and kb.is_binder(op):
+                bv = k_bound(cond, kb)
+                real.add(bv)
+                walk(cond, bound | {bv})
+                for c in body[:-1]:
+                    walk(c, bound)
+                for c in body[-1:]:
+                    walk(c, bound | {bv})
+            case [*children]:
+                for c in children:
+                    walk(c, bound)
+    walk(e, frozenset())
+    subbed = k_binder_variables(e, kb) - real
+    return {v: allowed | subbed for v, allowed in scopes.items()}
+```
+
+The same question for a statement variable `%A`. Its value may contain a variable `x` that a binder
+of the rule binds only if every occurrence of `%A` is inside that binder or inside a `sub` for `x`.
+In "forall-elim" both occurrences of `%A` are, so `%A` may be `P x`. In `sep(%F) ⇔ ∀ A ∃ B ∀ y (... sub $p y %F)`
+the first `%F` is outside the `∃ B`, so a value with `B` would mean a free `B` there and the bound
+one in the other place. Until 2026-12-12 a statement variable could take any bound variable, and that
+made separation Russell's paradox (`doc/kurt-soundness.md` §8.54). The variable of a `sub` that no
+other binder binds, the `$p` of a `def`'s statement parameter, may always be in the value: the `sub`
+computes `%F` with `y` for it, nothing binds it. The scopes are those of the whole rule. The kernel
+instantiates the premise and the conclusion one at a time, so `kernel_verify` computes them once
+from `cert.expr` and passes them on.
+
 ### 5.5 Instantiating a rule: `k_instantiate`, `k_replace`, `k_evaluate`, `k_instance`
 
 <!-- cite: def k_instantiate -->
 ```python
-def k_instantiate(e: Expr, values: dict[str, Expr], deps: dict[str, str], kb: KbReader, bound: frozenset[str] = frozenset()) -> Expr:
+def k_instantiate(e: Expr, values: dict[str, Expr], deps: dict[str, str], kb: KbReader, bound: frozenset[str] = frozenset(),
+                  scopes: Optional[dict[str, frozenset[str]]] = None) -> Expr:
     # fill in the values of the variables -- without renaming, so a value may contain a variable
-    # that is bound where the variable occurs only if that is meant: a statement variable `%A` may (as in
-    # "forall-elim"), a term variable `$T` only its own bound variable (see `k_dependencies`)
+    # that is bound where the variable occurs only if that is meant: a statement variable `%A` may, if every
+    # occurrence of it is in the scope of that variable (as in "forall-elim", see `k_statement_scopes`;
+    # `scopes` are those of the whole rule, when `e` is a part of it), a term variable `$T` only its own bound
+    # variable (see `k_dependencies`)
+    if scopes is None:
+        scopes = k_statement_scopes(e, kb)
     match e:
         case Token(label='SYMBOL', value=v) if isinstance(v, str) and v not in bound and v in values:
             value = values[v]
             captured = k_free(value, kb) & bound
-            allowed = bound if kb.is_bool(v) else ({deps[v]} if v in deps else set())
+            allowed = (bound & scopes.get(v, frozenset())) if kb.is_bool(v) else ({deps[v]} if v in deps else set())
             if not captured <= allowed:
                 raise KernelReject(f'the value `{expr_str(value, kb)}` of `{v}` would capture {sorted(captured - allowed)}')
             return deepcopy_expr(value)
@@ -984,19 +1092,19 @@ def k_instantiate(e: Expr, values: dict[str, Expr], deps: dict[str, str], kb: Kb
             return e
         case [Token(label='SYMBOL', value=op), cond, *body] if isinstance(op, str) and kb.is_binder(op):
             bv = k_bound(cond, kb)
-            return [e[0], k_instantiate(cond, values, deps, kb, bound | {bv}),
-                    *(k_instantiate(c, values, deps, kb, bound) for c in body[:-1]),          # outside the scope
-                    *(k_instantiate(c, values, deps, kb, bound | {bv}) for c in body[-1:])]
+            return [e[0], k_instantiate(cond, values, deps, kb, bound | {bv}, scopes),
+                    *(k_instantiate(c, values, deps, kb, bound, scopes) for c in body[:-1]),          # outside the scope
+                    *(k_instantiate(c, values, deps, kb, bound | {bv}, scopes) for c in body[-1:])]
         case [*children]:
-            return [k_instantiate(c, values, deps, kb, bound) for c in children]
+            return [k_instantiate(c, values, deps, kb, bound, scopes) for c in children]
     raise KernelReject(f'unexpected expression `{e}`')
 ```
 
 The values are filled in *without* renaming. So a value that contains a variable bound at the
 place of the occurrence would be captured -- and that is allowed only when it is meant: a statement
-variable `%A` may take any value (as in "forall-elim", `∀ x %A ⇒ sub x $t %A`, where `%A` is a formula about
-`x`), a term variable `$T` only its own bound variable from `deps`. Everything else is a rejection,
-the capture check that the search's `may_capture` makes as well.
+variable `%A` only a variable in `scopes[%A]` (as in "forall-elim", `∀ x %A ⇒ sub x $t %A`, where `%A` is a
+formula about `x`), a term variable `$T` only its own bound variable from `deps`. Everything else is a
+rejection, the capture check that the search's `may_capture` and `may_capture_statement` make as well.
 
 <!-- cite: def k_replace -->
 ```python
@@ -1042,6 +1150,9 @@ def k_evaluate(e: Expr, kb: KbReader) -> Expr:
                 for sort in kb.variable_sorts(x):
                     if not k_has_sort(t, sort, kb):
                         raise KernelReject(f'`{expr_str(t, kb)}` does not have the sort `{sort}` of `{x}`, which it replaces')
+                for sort in kb.value_sorts(x):
+                    if not k_has_value_sort(t, sort, kb):
+                        raise KernelReject(f'`{expr_str(t, kb)}` is no mapping object whose values have the sort `{sort}` of the values of `{x}`')
             return k_replace(A, x, t, kb)
         case [Token(label='SYMBOL', value=op), cond, *_] if isinstance(op, str) and kb.is_binder(op) and is_sub(cond):
             # a binder with any condition, `∀ (sub $x $v C)`: `C` must not contain `$v` itself
@@ -1070,7 +1181,8 @@ the numbers, "forall-elim" gives nothing about a set (todo 34).
 <!-- cite: def k_instance -->
 ```python
 def k_instance(e: Expr, values: dict[str, Expr], deps: dict[str, str], kb: KbReader,
-               relativizable: 'set[str] | frozenset[str]' = frozenset()) -> Expr:
+               relativizable: 'set[str] | frozenset[str]' = frozenset(),
+               scopes: Optional[dict[str, frozenset[str]]] = None) -> Expr:
     # a bound variable of the rule with a variable as its value: every occurrence of it is that
     # variable. With another sort than its own (todo 34) only one of `relativizable`
     # (`k_parametric_binders`), and only a smaller sort: the binder over all objects (or over
@@ -1087,7 +1199,9 @@ def k_instance(e: Expr, values: dict[str, Expr], deps: dict[str, str], kb: KbRea
                     raise KernelReject(f'the bound variable `{v}` of the rule has the sort {sorted(own) or "of everything"}, its value `{value.value}` {sorted(new) or "of everything"}')
             e = k_rename(e, v, value.value)       # (every occurrence, bound or free)
             deps = {d: (value.value if b == v else b) for d, b in deps.items()}   # (a `$T` may depend on it as before)
-    return normalize_expr(k_evaluate(k_instantiate(e, values, deps, kb), kb), kb)
+    if scopes is None:
+        scopes = k_statement_scopes(e, kb)     # (of `e` with its binders renamed: see `k_renamed_binders`)
+    return normalize_expr(k_evaluate(k_instantiate(e, values, deps, kb, frozenset(), scopes), kb), kb)
 ```
 
 Fill in, evaluate, normalize -- the kernel's instance of an expression under the values. Before
@@ -1291,7 +1405,9 @@ A value for a variable of a sort (`sort nat` and `nat a, b`, or one Kurt inferre
 `real ⊂ set`, a number fits where a set is required; a value without a sort fits none. The value's sort is read by the kernel itself
 (`k_value_sorts`): a symbol by its own sorts, a number by the sort of the number literals, an
 application by the result sort of its operator (of a variable operator, by the variable's), a
-`sub` by its body; and the subsorts are followed upwards by the kernel's own walk over the pairs
+description (`the x P(x)`, the binder with the role `description`) by the sort of its variable
+(`k_binder_sorts`: an object chosen within that sort, kurt-kernel §8.1), an application of an object
+(`f a` of an `f` with no `arity`, applied as a mapping: `k_is_object_application`) by no sort at all, a `sub` by its body; and the subsorts are followed upwards by the kernel's own walk over the pairs
 the theories declared (`k_sort_fits`), not by the search's remembered closure.
 
 <!-- cite: def k_sort_fits -->
@@ -1327,6 +1443,10 @@ def k_value_sorts(e: Expr, kb: KbReader) -> set[str]:
             return {sort} if sort is not None else set()
         case [Token(label='SYMBOL', value=op), _, _, body] if op == SUB_SYMBOL:
             return k_value_sorts(body, kb)
+        case [Token(label='SYMBOL', value=op), _, _] if kb.has_role(op, 'description'):
+            return set(k_binder_sorts(e, kb))           # `the x P(x)`: the sort of `x` (todo 95, doc/kurt-kernel.md §8)
+        case [Token(label='SYMBOL', value=op), _, *_] if isinstance(op, str) and k_is_object_application(op, kb):
+            return set(kb.value_sorts(op))              # `f a` of an object `f`: no sort, or the declared one of its values (`set f(_)`; todo 103, doc/kurt-kernel.md §8.1)
         case [Token(label='SYMBOL', value=op), *args] if isinstance(op, str):
             if kb.is_var(op):
                 return set(kb.variable_sorts(op))
@@ -1356,6 +1476,38 @@ def k_overload_result(op: str, args: list[Expr], profiles: frozenset[str], kb: K
     if candidates:
         return next((p for p in sorted(candidates) if all(k_sort_fits(p, o, kb) for o in candidates)), sorted(candidates)[0])
     return next((p for p in sorted(profiles) if all(k_sort_fits(o, p, kb) for o in profiles)), sorted(profiles)[0])
+```
+
+An application of an object -- `f a` with `f` no function symbol (no `arity`, no sorted argument place), no
+operator, binder or predicate, applied as a mapping -- has no sort (todo 103): its value is fixed by `f` and
+`a`, and neither the sort of `f` nor its place says what it is (kurt-kernel §8.1). The type check asks the
+same predicate, so the search and the kernel read such a term alike. A declaration `set f(_)` gives
+the values of `f` a sort (`value_sorts`: of the symbol, or of a renamed variable as it was renamed with;
+a bound variable has none): then `f a` has it. A variable with such a declaration takes as its value
+only a symbol whose values have that sort too (`k_has_value_sort`, asked for an instance as
+`k_has_sort` is), so a fact about every `h` with `set h(_)` is used only where it holds.
+
+<!-- cite: def k_is_object_application -->
+```python
+def k_is_object_application(op: str, kb: KbReader) -> bool:
+    # `f a` with `f` an object, not a function symbol: no `arity` (no `notation f(_)`), no operator, no binder, no
+    # predicate -- `f` applied as a mapping (set.kurt's `f : A → B`). Its result has no sort (todo 103): the value of
+    # `f a` is fixed by `f` and `a`, so neither the sort of `f` nor the sort of its place may claim one for it (`set f`
+    # is a set of pairs, its values anything; a sort from the place would be a claim about `f`, doc/kurt-kernel.md §8.1)
+    # (a symbol with a sorted argument place, `set Pow 0 1`, is a function symbol too)
+    # (and a symbol defined by a `def`, `def coset($a) = {...}`: its values are its definition's, of that sort)
+    return (kb.get_arity(op) == 0 and not kb.is_operator(op) and not kb.is_binder(op) and not kb.is_bracket_placeholder(op)
+            and op not in (SUB_SYMBOL, BOUND_SYMBOL) and 0 not in kb.bool_sig(op) and '_' not in op and not kb.pos_sorts(op, 1)
+            and not kb.is_defined(op))
+```
+
+<!-- cite: def k_has_value_sort -->
+```python
+def k_has_value_sort(e: Expr, sort: str, kb: KbReader) -> bool:
+    # whether the instance `e` of a variable with a declared sort of its values (`set h(_)`, todo 103) has it too: a
+    # symbol whose values have that sort or a subsort of it -- only then is every value `e a` in it (doc/kurt-kernel.md §8.1)
+    return (isinstance(e, Token) and e.label == 'SYMBOL' and isinstance(e.value, str)
+            and any(k_sort_fits(found, sort, kb) for found in kb.value_sorts(e.value)))
 ```
 
 The sort of a binder's variable (`k_binder_sorts`): of a renamed one, as stored; of one as written
@@ -1807,8 +1959,12 @@ if kb.calc:
     if numeric_comparison_holds(expr, kb) or numeric_comparison_holds(calculate_normalized(expr, kb), kb):
         return [record_certificate(Certificate('calc', expr, frozenset()), kb)], s     # (`1 + 1 = 2`: computed)
     calc_expr = calculate_normalized(expr, kb)
+    calc_top = computed_top(calc_expr, kb, False)
     for f in kb.all_theory():
-        if equal_expr(calculate_normalized(f.expr, kb), calc_expr, kb):
+        f_top = computed_top(f.expr, kb, True)
+        if f_top is not None and f_top != calc_top:
+            continue            # (computing keeps the top, unless it is an operation of the calculator)
+        if equal_expr(computed_fact(f, kb), calc_expr, kb):
             return [record_certificate(Certificate('calc-fact', expr, frozenset(), f), kb)], s
 ```
 

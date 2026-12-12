@@ -15,7 +15,7 @@
 
 load theory/calculus
 const f, g
-arity f 1, g 1
+notation f_, g_
 
 ; (a) The integral of 2x from 0 to 1.
 ;     Hint: x² is an antiderivative of 2x. With `calc on` (`2 ∈ Nat`, `0 < 2`), "deriv-pow" gives

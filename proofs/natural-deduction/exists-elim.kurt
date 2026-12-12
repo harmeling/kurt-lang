@@ -1,7 +1,7 @@
 ; exists-elim.kurt
 
 load logic
-arity P 1
+notation P_
 prop P_, B, C
 const P, B, C
 use ∀ a (P(a) ⇒ B)

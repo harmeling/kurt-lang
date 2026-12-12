@@ -3,7 +3,7 @@
 ; "Let V, W, Y be vector spaces over K, and f: V → W, g: W → Y linear."
 load vectorspace
 const V, W, Y, f, g
-arity f 1, g 1
+notation f_, g_
 var x, y, a
 use vectorspace(V)                                                   "V-vectorspace"
 use vectorspace(W)                                                   "W-vectorspace"
@@ -23,8 +23,6 @@ use a ∈ K ∧ x ∈ W  ⇒  g(a · x) = a · g(x)                            "
 show x ∈ V ∧ y ∈ V  ⇒  f(x + (- y)) = f(x) + (- f(y))                "f-minus"
 proof
     assume x ∈ V ∧ y ∈ V
-        x ∈ V
-        y ∈ V
         - y ∈ V
         - 1 ∈ K
         f(y) ∈ W
@@ -38,14 +36,13 @@ show f(0) = 0                                                        "f-zero"
 proof
     0 ∈ V
     f(0) ∈ W
-    0 · 0 = 0                                           ; 0 x = 0 in V
     f(0) = f(0 · 0)
          = 0 · f(0)
          = 0                                            ; 0 x = 0 in W
 qed
 
 ; Theorem: g ∘ f is linear, with h(x) = (g f)(x) = g(f(x))
-arity h 1
+notation h_
 def h(x) = g(f(x))                                                   "h"
 
 show x ∈ V  ⇒  h(x) ∈ Y                                              "h-map"

@@ -26,7 +26,7 @@ SAMPLES = {
     'is_used': [(s,) for s in SYMBOLS], 'is_fixed_var': [(s,) for s in SYMBOLS],
     'is_vocabulary_symbol': [(s,) for s in SYMBOLS], 'get_arity': [(s,) for s in SYMBOLS],
     'is_flat': [(s,) for s in SYMBOLS], 'is_sym': [(s,) for s in SYMBOLS], 'all_flat': [()],
-    'get_builtins': [(s,) for s in SYMBOLS], 'has_role': [(s, r) for s in SYMBOLS for r in ROLES],
+    'get_builtins': [(s,) for s in SYMBOLS], 'has_role': [(s, r) for s in SYMBOLS for r in ROLES], 'is_defined': [(s,) for s in SYMBOLS], 'value_sorts': [(s,) for s in SYMBOLS],
     'role_symbol': [(r,) for r in ROLES], 'calculate': [(e,) for e in EXPRESSIONS],
     'is_operator': [(s,) for s in SYMBOLS], 'is_shape': [(s,) for s in SYMBOLS], 'is_infix': [(s,) for s in SYMBOLS], 'is_prefix': [(s,) for s in SYMBOLS],
     'is_postfix': [(s,) for s in SYMBOLS], 'is_bracket_placeholder': [(s,) for s in SYMBOLS],

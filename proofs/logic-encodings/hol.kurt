@@ -19,7 +19,7 @@
 load propositional, equality, logic
 
 sort ty, tm
-arity fn 2, ap 2, has 2, thm 1
+notation fn__, ap__, has__, thm_
 prop has__ 0, thm_ 0
 const o, i, fn, ap, Imp, All, K, S, I, has, thm
 ty o, i
@@ -98,3 +98,53 @@ qed
 ; the quantifier has the type of every kind of predicate, also of predicates of predicates (second order)
 has All (fn (fn (fn i o) o) o)
 has All (fn (fn (fn (fn i o) o) o) o)
+
+; ---- induction over the theorems (todo 119) ----
+; `thm` is derivability: the least relation closed under the five rules above. So a property Φ of
+; object formulas (a statement with the hole `$p`) that every axiom has and that every rule keeps
+; holds of every theorem -- one premise per rule, "all-intro"'s with the hypothesis for every `ap F M`.
+; Sound in the model where `thm` is derivability (an inductive definition, also with the infinitary
+; "all-intro"); it is a `use`, an axiom about `thm`, as the rules themselves are.
+use (∀ P ∀ Q (has P o ∧ has Q o ⇒ sub $p (hImp(P, hImp(Q, P))) %Φ)) ∧
+    (∀ P ∀ Q ∀ R (has P o ∧ has Q o ∧ has R o ⇒ sub $p (hImp(hImp(P, hImp(Q, R)), hImp(hImp(P, Q), hImp(P, R)))) %Φ)) ∧
+    (∀ P ∀ Q ((sub $p (hImp(P, Q)) %Φ) ∧ (sub $p P %Φ) ⇒ sub $p Q %Φ)) ∧
+    (∀ F ∀ N ∀ A ((sub $p (ap All F) %Φ) ∧ has F (fn A o) ∧ has N A ⇒ sub $p (ap F N) %Φ)) ∧
+    (∀ F ∀ A (has F (fn A o) ∧ (∀ M (has M A ⇒ sub $p (ap F M) %Φ)) ⇒ sub $p (ap All F) %Φ))  ⇒
+    ∀ $q (thm $q ⇒ sub $p $q %Φ)                                                   "thm-ind"
+
+; A use: every theorem is a formula, `thm q ⇒ has q o`. Its "mp" case needs the inversion of the
+; typing of an implication -- true where `has` is the least relation closed under its rules (only
+; "t-imp" types `Imp`), an assumption of the same kind as "thm-ind", stated here as one.
+use has (hImp(P, Q)) o  implies  has Q o                                            "t-imp-inv"
+show ∀ q (thm q ⇒ has q o)                                                          "thm-formula"
+proof
+    let a, b
+        assume has a o ∧ has b o
+            has (hImp(b, a)) o
+            has (hImp(a, hImp(b, a))) o
+    ∀ a ∀ b (has a o ∧ has b o ⇒ has (hImp(a, hImp(b, a))) o)
+    let a, b, c
+        assume has a o ∧ has b o ∧ has c o
+            has (hImp(b, c)) o
+            has (hImp(a, hImp(b, c))) o
+            has (hImp(a, b)) o
+            has (hImp(a, c)) o
+            has (hImp(hImp(a, b), hImp(a, c))) o
+            has (hImp(hImp(a, hImp(b, c)), hImp(hImp(a, b), hImp(a, c)))) o
+    ∀ a ∀ b ∀ c (has a o ∧ has b o ∧ has c o ⇒ has (hImp(hImp(a, hImp(b, c)), hImp(hImp(a, b), hImp(a, c)))) o)
+    let a, b
+        assume has (hImp(a, b)) o ∧ has a o
+            has (hImp(a, b)) o
+            has b o
+    ∀ a ∀ b (has (hImp(a, b)) o ∧ has a o ⇒ has b o)
+    let f, t, n
+        assume has (ap All f) o ∧ has f (fn t o) ∧ has n t
+            has (ap f n) o
+    ∀ f ∀ t ∀ n (has (ap All f) o ∧ has f (fn t o) ∧ has n t ⇒ has (ap f n) o)
+    let t, f
+        assume has f (fn t o) ∧ ∀ m (has m t ⇒ has (ap f m) o)
+            has All (fn (fn t o) o)
+            has (ap All f) o
+    ∀ t ∀ f (has f (fn t o) ∧ ∀ m (has m t ⇒ has (ap f m) o) ⇒ has (ap All f) o)
+    ∀ q (thm q ⇒ has q o)                                                           ; thm-ind
+qed

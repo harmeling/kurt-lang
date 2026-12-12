@@ -45,8 +45,6 @@ qed
 show $v ∈ V ∧ ⟨$v, $v⟩ = 0  ⇒  $v = 0                                "S3-zero"
 proof
     assume $v ∈ V ∧ ⟨$v, $v⟩ = 0
-        $v ∈ V
-        ⟨$v, $v⟩ = 0
         assume ¬($v = 0)
             $v ≠ 0
             ⟨$v, $v⟩ > 0                                ; (S3)
@@ -64,9 +62,6 @@ def orthogonal($x, $y)  ⇔  ⟨$x, $y⟩ = 0                              "orth
 show $x ∈ V ∧ $y ∈ V ∧ orthogonal($x, $y)  ⇒  ⟨$x + $y, $x + $y⟩ = ⟨$x, $x⟩ + ⟨$y, $y⟩   "pythagoras"
 proof
     assume $x ∈ V ∧ $y ∈ V ∧ orthogonal($x, $y)
-        $x ∈ V
-        $y ∈ V
-        orthogonal($x, $y)
         $x + $y ∈ V
         ⟨$x, $x⟩ ∈ K
         ⟨$y, $y⟩ ∈ K
@@ -84,9 +79,6 @@ qed
 show $x ∈ V ∧ $y ∈ V ∧ orthogonal($x, $y)  ⇒  orthogonal($y, $x)     "orthogonal-sym"
 proof
     assume $x ∈ V ∧ $y ∈ V ∧ orthogonal($x, $y)
-        $x ∈ V
-        $y ∈ V
-        orthogonal($x, $y)
         ⟨$y, $x⟩ = ⟨$x, $y⟩                             ; (S2)
                  = 0
         orthogonal($y, $x)
@@ -96,10 +88,6 @@ qed
 show $a ∈ K ∧ $x ∈ V ∧ $y ∈ V ∧ orthogonal($x, $y)  ⇒  orthogonal($x, $a · $y)   "orthogonal-times"
 proof
     assume $a ∈ K ∧ $x ∈ V ∧ $y ∈ V ∧ orthogonal($x, $y)
-        $a ∈ K
-        $x ∈ V
-        $y ∈ V
-        orthogonal($x, $y)
         ⟨$x, $a · $y⟩ = $a · ⟨$x, $y⟩                   ; (S1)
                       = $a · 0
                       = 0

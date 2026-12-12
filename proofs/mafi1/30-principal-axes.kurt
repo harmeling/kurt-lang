@@ -5,10 +5,6 @@ load matrices
 show $A ∈ Mat ∧ $P ∈ Mat ∧ $D ∈ Mat ∧ $D = (T($P) · $A) · $P ∧ $P · T($P) = E  ⇒  $A = ($P · $D) · T($P)   "eigendecomposition"
 proof
     assume $A ∈ Mat ∧ $P ∈ Mat ∧ $D ∈ Mat ∧ $D = (T($P) · $A) · $P ∧ $P · T($P) = E
-        $A ∈ Mat
-        $P ∈ Mat
-        $D = (T($P) · $A) · $P
-        $P · T($P) = E
         T($P) ∈ Mat
         T($P) · $A ∈ Mat
         $P · T($P) ∈ Mat

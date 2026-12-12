@@ -23,7 +23,7 @@ calc on
 
 sort tm, ty, cx
 const ix, lam, app, unit, base, arr, get, ins, shift, subst, has, ⇝
-arity ix 1, lam 2, app 2, arr 2, get 2, ins 3, shift 2, subst 3, has 3
+notation ix_, lam__, app__, arr__, get__, ins___, shift__, subst___, has___
 notation _⇝_ 20 20
 prop has___ 0, _⇝_ 0
 tm ix_ 0, lam__ 0 2, app__ 0 1 2, unit, shift__ 0 2, subst___ 0 2 3, has___ 2, _⇝_ 1 2
@@ -73,7 +73,7 @@ use subst c N unit = unit                                               "subst-u
 
 ;; call-by-value steps, by recursion on the left side (`value`: an abstraction or unit)
 prop value
-arity value 1
+notation value_
 tm value_ 1
 use value M  ⇔  (∃ A ∃ N (M = lam A N)) ∨ M = unit                      "value"
 use ¬(ix n ⇝ M)                                                         "step-var"

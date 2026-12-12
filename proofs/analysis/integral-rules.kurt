@@ -2,7 +2,7 @@
 load integral
 calc on
 const f, g
-arity f 1, g 1
+notation f_, g_
 use integrable x (0, 2) (f x)
 use integrable x (0, 2) (g x)
 0 <= 1

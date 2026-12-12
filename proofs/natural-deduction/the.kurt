@@ -1,0 +1,42 @@
+; the description operator, `the x P(x)` (logic.kurt, todo 95): the x with P(x). Its rule "the" is
+; conditional on unique existence: where exactly one x has P(x), a is `the x P(x)` iff P(a).
+load logic
+
+prop P, Q
+arity P 1, Q 1
+const a, b
+
+; 1. With a unique x, the description is that x -- and it has the property
+show P(a) ∧ ∀ y (P(y) ⇒ y = a)  ⇒  a = the x P(x)
+proof
+    assume P(a) ∧ ∀ y (P(y) ⇒ y = a)
+        P(a)
+        ∀ y (P(y) ⇒ y = a)
+        ∃! x P(x)                                    ; existsunique-intro
+        a = (the x P(x))  ⇔  P(a)                   ; the
+        a = the x P(x)
+qed
+
+show (∃! x P(x))  ⇒  P(the x P(x))
+proof
+    assume ∃! x P(x)
+        (the x P(x)) = (the x P(x))  ⇔  P(the x P(x))     ; the
+        (the x P(x)) = (the x P(x))
+        P(the x P(x))
+qed
+
+; 2. A bound variable of its own: `the y P(y)` is `the x P(x)` (alpha-equivalent terms are the same)
+(the x P(x)) = (the y P(y))
+
+; 3. Without unique existence nothing follows: two objects with Q don't give `the x Q(x)` either of them
+use Q(a) ∧ Q(b) ∧ a ≠ b    "two"
+expect "ProofError"
+    a = the x Q(x)
+expect "ProofError"
+    Q(the x Q(x))
+
+; 4. Nor the unconditional form, which would prove `false`: nothing has x ≠ x, and still
+;    `the x (x ≠ x) = the x (x ≠ x)` (a term equals itself)
+(the x (x ≠ x)) = (the x (x ≠ x))
+expect "ProofError"
+    (the x (x ≠ x)) ≠ (the x (x ≠ x))

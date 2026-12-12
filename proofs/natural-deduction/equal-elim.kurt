@@ -1,7 +1,7 @@
 ; example: equal-elim TODO
 load equality
 prop f 0
-arity f 1
+notation f_
 use x = 17
 use f(x)
 f(17)

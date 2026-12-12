@@ -4,7 +4,7 @@
 ; binder was inside its scope, and the kernel was inconsistent about it)
 load analysis
 const n, f
-arity f 1
+notation f_
 
 ; "sum-last" substitutes the outer x also into the range of the inner sum (its premise: the range starts at most one above its end)
 use 0 <= n + 1

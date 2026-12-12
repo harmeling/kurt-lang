@@ -1,0 +1,24 @@
+; `var` and `const` take a token where it means one symbol (`var ⋆` for `_⋆_`, `const f` for `f_`), as `flat +` does;
+; a token of two shapes is an error that names them, the line names the shape meant (doc/kurt-ref.md §4)
+notation _⋆_ 70 70, ⋆_ 90, _∘_ 70 70, ∘_ 90, _⊕_ 60 60, ⊖_ 72, _⊖_ 60 60
+notation f__
+
+expect "EvalError" "not by its token `⋆`, which has two, `_⋆_` and `⋆_`: write the one meant, `var _⋆_` or `var ⋆_` (or both, `var _⋆_, ⋆_`)"
+    var ⋆
+expect "EvalError" "not by its token `∘`, which has two, `_∘_` and `∘_`: write the one meant, `const _∘_` or `const ∘_`"
+    const ∘
+expect "EvalError" "not by its token `⋆`"
+    var x, ⋆            ; (one token of two shapes in a list)
+alias ⊟ ⊖
+expect "EvalError" "not by its token `⊟`, which has two, `_⊟_` and `⊟_`"
+    const ⊟             ; (an alias: the shapes as written)
+
+; a token of one shape, the shape named, both shapes named
+var ⊕                   ; `_⊕_`
+const f                 ; `f__`
+const inv               ; nothing declared yet
+notation inv_
+var ⋆_
+const _⋆_
+var _∘_, ∘_
+const _⊖_, ⊖_

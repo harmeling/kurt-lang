@@ -1,0 +1,31 @@
+; The set-builder `{x ∈ A | P}` is a shape of its own, `{_|_}` (todo 104): read with the curly brackets
+; `{_}` and `{}`, part by part -- after `{`, a `}` ends `{}`, anything else starts a hole, which a `}`
+; ends (`{a, b}`) or a `|` (the set-builder). The next fixed token of a shape ends a hole at its own
+; depth only (a stack of expected tokens): inside round brackets, or in the last hole, `|` is the
+; divisibility of divisibility.kurt (`alias | divides`).
+load set, natural, divisibility   ; (`|` is no symbol of its own in set.kurt: its `alias` in divisibility.kurt names it)
+calc on
+
+; the three kinds of terms in braces
+{} = ∅
+{1, 2} = {1, 2}
+use 2 ∈ {n ∈ Nat | n > 1}
+2 ∈ Nat ∧ 2 > 1
+
+; `|` as divisibility, after the `|` of the set-builder, and inside brackets
+use 4 ∈ {n ∈ Nat | 2 | n}
+4 ∈ Nat ∧ 2 divides 4
+use 6 ∈ {n ∈ Nat | (2 | n) ∧ (3 | n)}
+6 ∈ Nat ∧ (2 divides 6 ∧ 3 divides 6)
+use 2 | 8
+2 divides 8                             ; the same term
+
+; the divisors of 12, as meant: the first `|` ends the first hole, the second is divisibility
+use 3 ∈ {n ∈ Nat | n | 12}
+3 ∈ Nat ∧ 3 divides 12
+; in the first hole, `|` ends it: a set of elements with divisibility needs brackets, `{(2 | 4), 1 = 1}`
+expect "TypeError" "first arg of binding operator must be a variable or a condition"
+    use {2 | 4, 1 = 1} = {2 | 4, 1 = 1}
+
+; `|` alone, outside of braces, is the divisibility now (was: "`|` builds a set only inside `{ }`")
+use 3 | 9

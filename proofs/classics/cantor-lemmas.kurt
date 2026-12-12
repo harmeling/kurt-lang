@@ -4,6 +4,7 @@
 load set
 var A, h, a    ; the set, the mapping and an element: the lemmas hold for all of them
 set h          ; a mapping is a set (a fact gives no sort, doc/kurt-ref.md §5.3)
+set h(_)       ; and its values are sets (the value of a mapping has no sort of its own, todo 103)
 
 ; the diagonal set of a mapping h on A: the elements a of A with a ∉ h(a) -- a `def`, conservative
 def diag(A, h) = {x ∈ A | ¬(x ∈ h(x))}                            "diag"

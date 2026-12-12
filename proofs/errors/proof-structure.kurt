@@ -3,7 +3,7 @@
 load logic, number
 const c, d
 prop P, Q
-arity P 1
+notation P_
 const P, Q
 
 ; `proof` needs a `show`, `qed` a `proof`, and each takes no arguments

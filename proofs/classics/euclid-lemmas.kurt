@@ -8,7 +8,7 @@ calc on
 default real
 
 prop prime
-arity prime 1
+notation prime_
 def prime $p  ⇔  2 <= $p ∧ ∀ $d ∈ Nat ($d divides $p  ⇒  $d = 1 ∨ $d = $p)      "prime"
 
 ; a divisor of a positive number is at most the number

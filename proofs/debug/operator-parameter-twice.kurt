@@ -2,7 +2,7 @@
 ; such line used to fail (the first had made `⋆` a constant: "`⋆` is an operator without its arguments").
 load group
 const G, H, e, f
-arity inv 1
-use group(G, _⋆_, e, inv)
-use group(H, _⋆_, f, inv)
-use group(G, _⋆_, e, inv)
+notation inv_
+use group(G, _⋆_, e, inv_)
+use group(H, _⋆_, f, inv_)
+use group(G, _⋆_, e, inv_)

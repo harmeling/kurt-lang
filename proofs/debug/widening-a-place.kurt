@@ -5,7 +5,7 @@ sort wide small                     ; small ⊂ wide
 wide top
 small a
 prop near 0
-arity near 2
+notation near__
 small near__ 1 2
 wide near__ 2                         ; the second place may be `top`
 use near a top                      ; `top` fits the widened place ...

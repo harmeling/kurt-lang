@@ -5,7 +5,7 @@
 load logic, number
 calc on
 prop P
-arity P 1
+notation P_
 const c, d
 
 ; the last line of a `let` is the `def`: `∀ x (k iff P x)` would follow

@@ -15,5 +15,8 @@ expect "EvalError" "can't be read together"
     load "helpers/shape-bang-postfix.kurt", "helpers/shape-bang-infix.kurt"
 expect "EvalError" "with different powers"
     load "helpers/shape-colon-power.kurt"
-expect "EvalError" "is a part of `_:_→_` and an operator of its own"
-    load "helpers/shape-to-infix.kurt"
+; a part of a shape may be an operator of its own too (todo 104, the stack of expected tokens): inside the
+; shape, at its own depth, `→` ends the hole of `_:_→_`, elsewhere it is the infix `_to_`
+load "helpers/shape-to-infix.kurt"
+a → b                                   ; by to-infix
+f : A → B                               ; by f-maps

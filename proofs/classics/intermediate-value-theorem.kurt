@@ -63,19 +63,19 @@ qed
 ; symbol (an operator is not an object, doc/kurt-ref.md §5.3: it can't be quantified, so the theorem is
 ; "for every f" as a schema, like the rules of group.kurt). a, b: `$a`, `$b`.
 var f
-arity f 1
+notation f_
 ; the supremum of the x in [a, b] with f(x) <= 0 -- the completeness of the numbers is analysis.kurt's
 ; "sup-upper" and "sup-least"; `f` an operator parameter. (`x` first: the binder binds the first new
 ; symbol of its condition.)
-def zpt((f), $a, $b) = sup (x <= $b ∧ $a <= x ∧ f x <= 0) x            "zero-point"
+def zpt(f_, $a, $b) = sup (x <= $b ∧ $a <= x ∧ f x <= 0) x            "zero-point"
 
 show $a < $b ∧ f $a < 0 ∧ 0 < f $b ∧ (∀ x ($a <= x ∧ x <= $b  ⇒  cont y x (f y)))  ⇒  ∃ z ($a <= z ∧ z <= $b ∧ f z = 0)   "ivt"
 proof
     assume $a < $b ∧ f $a < 0 ∧ 0 < f $b ∧ (∀ x ($a <= x ∧ x <= $b  ⇒  cont y x (f y)))
         ; c: the supremum of the x in [a, b] with f(x) <= 0, a constant for the proof
-        zpt((f), $a, $b) = zpt((f), $a, $b)
-        ∃ c0 (c0 = zpt((f), $a, $b))
-        pick c with c = zpt((f), $a, $b)
+        zpt(f_, $a, $b) = zpt(f_, $a, $b)
+        ∃ c0 (c0 = zpt(f_, $a, $b))
+        pick c with c = zpt(f_, $a, $b)
             ; the set is bounded by b and has the element a
             let w with w <= $b ∧ $a <= w ∧ f w <= 0
                 w <= $b
@@ -229,7 +229,7 @@ qed
 ; the theorem for a particular function: a function symbol g, continuous on [p, q], negative at p
 ; and positive at q, has a zero there -- one step, f := g
 const g, p, q
-arity g 1
+notation g_
 use p < q
 use g p < 0
 use 0 < g q

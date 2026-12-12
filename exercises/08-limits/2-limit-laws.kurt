@@ -3,7 +3,7 @@
 ; Limits of sequences built from convergent ones (theory/limits.kurt). Each sequence built
 ; from others is given by a premise, e.g. `∀ n ∈ Nat (s(n) = a(n) + b(n))` for the sum.
 ;
-; Here you use convergence and prove it. To use `converges(a, L)` for an e > 0: get the right
+; Here you use convergence and prove it. To use `converges(a_, L)` for an e > 0: get the right
 ; side of "converges-def", instantiate it at e (that needs `e > 0` as a fact), and pick the N:
 ;
 ;     ∀ $e > 0 ∃ $N ∀ $n ∈ Nat ($n > $N ⇒ abs(a($n) - L) < $e)     ; by converges-def
@@ -23,12 +23,12 @@
 
 load theory/limits
 const a, b, s, t, p, c, K, L, M
-arity a 1, b 1, s 1, t 1, p 1
+notation a_, b_, s_, t_, p_
 
 ; (a) Adding a constant c to each term adds c to the limit.
 ;     Hint: the N of a works. t(n) - (L + c) is (a(n) + c) - (L + c), which is
 ;     (a(n) - L) + (c - c) by "sub-add", and that is a(n) - L.
-show converges(a, L) ∧ (∀ n ∈ Nat (t(n) = a(n) + c)) ⇒ converges(t, L + c)
+show converges(a_, L) ∧ (∀ n ∈ Nat (t(n) = a(n) + c)) ⇒ converges(t_, L + c)
 proof
     todo
 qed
@@ -39,7 +39,7 @@ qed
 ;     e / 2 to their limits. s(n) - (L + M) = (a(n) - L) + (b(n) - M) ("sub-add"), and the
 ;     triangle inequality ("abs-triangle") and "halves" finish it -- as a chain
 ;     `abs(...) = abs(...) <= ... < e`.
-show converges(a, L) ∧ converges(b, M) ∧ (∀ n ∈ Nat (s(n) = a(n) + b(n))) ⇒ converges(s, L + M)
+show converges(a_, L) ∧ converges(b_, M) ∧ (∀ n ∈ Nat (s(n) = a(n) + b(n))) ⇒ converges(s_, L + M)
 proof
     todo
 qed
@@ -48,7 +48,7 @@ qed
 ;     Hint: use the N of a for e / c. Then abs(t(n) - c * L) = abs(c * (a(n) - L)) ("sub-mul"),
 ;     which is abs(c) * abs(a(n) - L) ("abs-mul"), and abs(c) = c since c >= 0 ("gt-ge",
 ;     "abs-nonneg"). From abs(a(n) - L) < e / c, multiply by c ("lt-mul-pos", "div-mul").
-show c > 0 ∧ converges(a, L) ∧ (∀ n ∈ Nat (t(n) = c * a(n))) ⇒ converges(t, c * L)
+show c > 0 ∧ converges(a_, L) ∧ (∀ n ∈ Nat (t(n) = c * a(n))) ⇒ converges(t_, c * L)
 proof
     todo
 qed
@@ -57,7 +57,7 @@ qed
 ;     bounded one doesn't converge).
 ;     Hint: use the N of b for e / K. Then abs(p(n) - 0) = abs(a(n)) * abs(b(n)) ("abs-mul"),
 ;     which is <= K * abs(b(n)) ("le-mul-nonneg", with abs(b(n)) >= 0), and that is < e.
-show K > 0 ∧ (∀ n ∈ Nat (abs(a(n)) <= K)) ∧ converges(b, 0) ∧ (∀ n ∈ Nat (p(n) = a(n) * b(n))) ⇒ converges(p, 0)
+show K > 0 ∧ (∀ n ∈ Nat (abs(a(n)) <= K)) ∧ converges(b_, 0) ∧ (∀ n ∈ Nat (p(n) = a(n) * b(n))) ⇒ converges(p_, 0)
 proof
     todo
 qed

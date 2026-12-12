@@ -4,12 +4,12 @@
 load propositional, equality, logic
 const a, b
 prop P, Q, A
-arity P 2, Q 1
+notation P__, Q_
 
 ; a predicate without its arguments
-expect "TypeError" "`P` is an operator without its arguments -- apply it to its 2 arguments, e.g. `P a b`"
+expect "TypeError" "`P__` is an operator without its arguments -- apply it to its 2 arguments, e.g. `P a b`"
     use ¬ P
-expect "TypeError" "`Q` is an operator without its arguments"
+expect "TypeError" "`Q_` is an operator without its arguments"
     use A ⇒ Q
 ; an infix operator alone, written with its holes
 expect "TypeError" "`_=_` is an operator without its arguments -- write it between its arguments, e.g. `a = b`"
@@ -18,7 +18,7 @@ expect "TypeError" "`_=_` is an operator without its arguments -- write it betwe
 expect "TypeError" "`_=_` is an operator without its arguments"
     use ((¬ _=_) a) b
 ; an equivalence of two predicates is stated for their arguments
-expect "TypeError" "`Q` is an operator without its arguments"
+expect "TypeError" "`Q_` is an operator without its arguments"
     use Q ⇔ Q
 use ∀ x (Q x ⇔ Q x)
 
@@ -31,6 +31,6 @@ use ¬ A
 use %B ⇒ %B
 
 ; `f(a, b)` is `f` applied to the one argument `(a, b)`, a tuple, not to two (todo 71 e)
-arity g 2
+notation g__
 expect "EvalError" "`g(a, b)` is `g` applied to the one argument `(a, b)`, a tuple; write `g a b`"
     show g(a, b) = g(a, b)

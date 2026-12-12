@@ -5,8 +5,8 @@ load natural
 real n
 set b
 prop Q, R
-arity Q 1
-arity R 1
+notation Q_
+notation R_
 
 use ∀ n (Q n)
 use b = {1}

@@ -3,14 +3,14 @@
 ; assumption fixes
 load logic
 const P, Q, c
-arity P 1, Q 1
+notation P_, Q_
 
 use ∀ x (P(x) ⇔ Q(x))
 (∀ x P(x)) ⇔ (∀ x Q(x))
 (∃ x P(x)) ⇔ (∃ x Q(x))
 
 const R, S
-arity R 1, S 1
+notation R_, S_
 use R(c) ⇔ S(c)
 expect "ProofError"
     (∀ x R(x)) ⇔ (∀ x S(x))

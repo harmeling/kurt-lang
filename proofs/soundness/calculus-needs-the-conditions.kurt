@@ -3,7 +3,7 @@
 ; integral doesn't exist, so a rule without its condition would say something false about it
 load integral
 const f, g, k
-arity f 1, g 1, k 1
+notation f_, g_, k_
 
 ; nothing is differentiable without a reason: not `abs(x)` at 0, nor any `f`
 expect "ProofError"

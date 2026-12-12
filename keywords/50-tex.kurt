@@ -10,7 +10,7 @@ tex alpha \alpha
 tex beta \beta
 
 prop P
-arity P 2
+notation P__
 tex P__ \mathrm{P}($1, $2)
 
 alpha = alpha

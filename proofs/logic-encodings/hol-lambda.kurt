@@ -1,0 +1,52 @@
+; hol-lambda.kurt -- a named lambda for the object logic of hol.kurt, as a binder of Kurt.
+;
+; hol.kurt uses the combinators S, K, I instead of lambda. Here `lam x M` is a real Kurt binder:
+; beta-conversion is an equation with `sub`, and the typing rule of lambda has a hypothetical premise
+; over all object terms (like "all-intro" in hol.kurt). Kurt's matching and `sub` rename bound
+; variables and substitute without capture. Induction over the terms built with `lam` is not
+; expressible (doc/kurt-current-limits.md section 2), so this gives derivations, not theorems about
+; all terms. The bound variable of a rule is a declared variable of sort `tm`.
+load propositional, equality, logic
+
+sort ty, tm
+notation fn__, ap__, has__, lam__
+prop has__ 0
+binder lam
+const o, fn, ap, has, I
+ty o
+ty fn__ 0 1 2
+tm ap__ 0 1 2, I
+ty has__ 2
+tm has__ 1
+var A, B
+ty A, B
+var M, N, x, y
+tm M, N, x, y
+
+use has I (fn A A)                                                         "t-I"
+use ap (lam x M) N = sub x N M                                             "beta"
+use (∀ y (has y A ⇒ has (sub x y M) B)) ⇒ has (lam x M) (fn A B)          "t-lam"
+
+; beta-conversion, by the equation
+ap (lam x (ap x x)) I = ap I I
+
+; the identity: the body is the bound variable
+show has (lam x x) (fn A A)
+proof
+  let u
+    assume has u A
+      has u A
+  has (lam x x) (fn A A)
+qed
+
+; the combinator K as a lambda term
+show has (lam x (lam y x)) (fn A (fn B A))
+proof
+  let u
+    assume has u A
+      let v
+        assume has v B
+          has u A
+      has (lam y u) (fn B A)
+  has (lam x (lam y x)) (fn A (fn B A))
+qed

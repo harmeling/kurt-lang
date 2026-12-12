@@ -1,10 +1,10 @@
 ; `g(a, b)` is `g` applied to one argument, the pair `(a, b)` -- a list in round brackets is never
 ; spread into arguments (since 2026-10-12; before, `g(a, b)` was `g a b` for a `g` of arity 2).
 ; `arity g (_,_)` says that `g` takes a pair, and Kurt checks each use; a symbol without arity is
-; curried: `k a b` is `(k a) b`
+; curried: `k a b` is one call, and `(k a) b` is `k a` applied to `b`, another term (todo 114: no merging)
 load equality
 const a, b, c, f, g, h, k
-arity f 1
+notation f_
 notation g(_,_)
 notation h(_,_,_)
 
@@ -16,7 +16,8 @@ h(a, f b, g(a, c)) = a
 use f(a, b) = a                 ; `f` of the pair `(a, b)`
 f (a, b) = a
 use k a b = c
-(k a) b = c                     ; curried: the same
+expect "ProofError"
+    (k a) b = c                 ; `k a` applied to `b`: not the call `k a b` (before todo 114 the same)
 expect "EvalError" "takes"
     use g(a, b, c) = a          ; `g` takes a pair
 expect "EvalError" "takes"

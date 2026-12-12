@@ -2,7 +2,7 @@
 ; bound variable a number -- `Q` itself takes any object (its first use is before the `default`)
 load number, logic
 prop Q
-arity Q 1
+notation Q_
 use Q 0 ⇒ Q 0
 default real
 use ∀ x (Q x)     "q-real"

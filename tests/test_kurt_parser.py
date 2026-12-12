@@ -38,9 +38,11 @@ class Test_Application(unittest.TestCase):
         self.assertEqual(self.read('f(a)'), self.read('f a'))
         self.assertEqual(self.read('f(a, b)'), self.read('f (a, b)'))      # `f` applied to the pair
 
-    def test_glued_chain_is_one_argument(self):
-        self.assertEqual(self.read('f(a)(b)'), self.read('f (a b)'))
-        self.assertNotEqual(self.read('f(a)(b)'), self.read('(f a) b'))    # for a mapping that returns a mapping: `(F f) a`
+    def test_glued_chain_left_to_right(self):
+        # todo 114: `f(a)(b)` is `f(a)` applied to `b`, a mapping that returns a mapping: `(F f) a`
+        self.assertEqual(self.read('f(a)(b)'), self.read('(f a) b'))
+        self.assertNotEqual(self.read('f(a)(b)'), self.read('f (a b)'))
+        self.assertEqual(self.read('g f(a)'), self.read('g (f a)'))        # after a space, a glued bracket binds first
 
 
 if __name__ == '__main__':

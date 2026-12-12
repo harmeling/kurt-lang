@@ -3,8 +3,8 @@ import unittest
 
 import kurt.kurt as kurt
 
-# an operator written with its holes, `_+_`, `-_`, `_!` (todo 73, the first step): the operator as a term, applied it is the
-# operator between its arguments (proofs/debug/operators-with-holes.kurt has the proofs)
+# an operator written with its holes, `_+_`, `-_`, `_!` (todo 73, the first step): the operator as a term; applied to
+# arguments it is an error (todo 96) (proofs/debug/operators-with-holes.kurt has the proofs)
 
 
 NUMBER_KB = copy.deepcopy(kurt.initial_kb)
@@ -13,10 +13,6 @@ kurt.load_file('number.kurt', NUMBER_KB)
 
 def scanned(text: str) -> list[tuple]:
     return [(t.value, t.shaped) for t in kurt.scan_string(text, NUMBER_KB) if t.label != 'END']
-
-
-def ok(text: str) -> bool:
-    return kurt.Session().check_text('load number\nconst a, b\n' + text).ok
 
 
 class TestShapedOperators(unittest.TestCase):
@@ -31,18 +27,15 @@ class TestShapedOperators(unittest.TestCase):
         self.assertEqual([shaped for _, shaped in scanned('arity g (_,_,_)') if shaped], [])
         self.assertEqual([shaped for _, shaped in scanned('(_,_)') if shaped], [])
 
-    def test_applied_it_is_the_operator_between_the_arguments(self):
-        self.assertTrue(ok('show a + b = _+_(a, b)\nproof\n    a + b = a + b\n'))
-        self.assertTrue(ok('show a + b = _+_ a b\nproof\n    a + b = a + b\n'))
-        self.assertTrue(ok('show - a = -_(a)\nproof\n    - a = - a\n'))
+    def test_applied_it_is_an_error(self):
+        # a shape names an operator; applied, it is an error that says to write the arguments in its holes (todo 96)
+        for text in ('a + b = _+_(a, b)', 'a + b = _+_ a b', '- a = -_(a)', 'a + b = _+_(a)', 'not_(a = b)'):
+            result = kurt.Session().check_text(f'load number\nconst a, b\nuse {text}\n')
+            self.assertIn('is the shape of an operator, which names it', ''.join(str(e) for e in result.errors), text)
 
     def test_the_wrong_shape_is_an_error(self):
         result = kurt.Session().check_text('load number\nconst a\nshow _not_(a, a)\n')
         self.assertIn('is the infix operator `not` with its holes, but `not` is a prefix operator (write `not_`)', ''.join(str(e) for e in result.errors))
-
-    def test_the_wrong_number_of_arguments(self):
-        result = kurt.Session().check_text('load number\nconst a, b\nshow a + b = _+_(a)\n')
-        self.assertIn('takes 2 arguments', ''.join(str(e) for e in result.errors))
 
     def test_an_operator_that_is_not_declared_is_an_error(self):
         # (before 2026-11-01 `_+_` without `number` was a new constant of that name)
@@ -53,15 +46,15 @@ class TestShapedOperators(unittest.TestCase):
         # `not_`: the word and the `_` are separate tokens (before 2026-11-23 it was `not` applied to a name `_`)
         self.assertEqual(scanned('not_'), [('not_', 'prefix')])
         self.assertEqual(scanned('not_(a)')[0], ('not_', 'prefix'))
-        self.assertTrue(ok('const P\nshow (not P) implies not_(P)\nproof\n    assume not P\n        not P\n'))
 
     def test_a_function_symbol_with_its_hole(self):
-        # `g_` is `g` for a function symbol with one argument (2026-12-04); with more arguments it is an error, the
-        # symbol is passed by its name (before 2026-11-23 `g_` was `g` applied to a name `_`, and accepted)
-        self.assertTrue(kurt.Session().check_text('load number, group\nconst g\narity g 1\n'
-                                                  '(group(ℝ, _+_, 0, g_)) iff (group(ℝ, _+_, 0, g))\n').ok)
+        # a function symbol is passed with its holes, `g_`, `h__` (todo 99); the bare name is an error that says so, and
+        # one hole for a symbol of two arguments too (before 2026-11-23 `g_` was `g` applied to a name `_`, and accepted)
+        self.assertTrue(kurt.Session().check_text('load number, group\nconst g\narity g 1\nuse group(ℝ, _+_, 0, g_)\n').ok)
+        result = kurt.Session().check_text('load number, group\nconst g\narity g 1\nuse group(ℝ, _+_, 0, g)\n')
+        self.assertIn('is written with its holes, as every operator is: `g_`, not `g`', ''.join(str(e) for e in result.errors))
         result = kurt.Session().check_text('load number, group\nconst h\narity h 2\nuse group(ℝ, _+_, 0, h_)\n')
-        self.assertIn('`h_` has one hole, but the function symbol `h` takes 2 arguments -- pass it by its name, `h`',
+        self.assertIn('`h_` has one hole, but the function symbol `h` takes 2 arguments -- write it with a hole for each, `h__`',
                       ''.join(str(e) for e in result.errors))
 
     def test_printed_with_its_holes(self):

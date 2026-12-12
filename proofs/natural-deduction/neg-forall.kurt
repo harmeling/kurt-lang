@@ -1,7 +1,7 @@
 ; neg forall is equivalent to exists neg
 ; author: Jan Robine
 load logic
-arity P 1
+notation P_
 
 show ∃ x ¬P(x)  ⇒  ¬(∀ x P(x))
 proof

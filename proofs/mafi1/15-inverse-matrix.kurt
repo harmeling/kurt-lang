@@ -5,9 +5,6 @@ load matrices
 show $A ∈ GL ∧ $B ∈ Mat ∧ $B · $A = E  ⇒  $B = inv $A                 "inv-unique-left"
 proof
     assume $A ∈ GL ∧ $B ∈ Mat ∧ $B · $A = E
-        $A ∈ GL
-        $B ∈ Mat
-        $B · $A = E
         $A ∈ Mat
         inv $A ∈ Mat
         $B = $B · E
@@ -21,9 +18,6 @@ qed
 show $A ∈ GL ∧ $B ∈ Mat ∧ $A · $B = E  ⇒  $B = inv $A                 "inv-unique-right"
 proof
     assume $A ∈ GL ∧ $B ∈ Mat ∧ $A · $B = E
-        $A ∈ GL
-        $B ∈ Mat
-        $A · $B = E
         $A ∈ Mat
         inv $A ∈ Mat
         inv $A = (inv $A) · E
@@ -38,10 +32,6 @@ qed
 show $A ∈ Mat ∧ $B ∈ Mat ∧ $U ∈ Mat ∧ $A · $B = $C  ⇒  ($U · $A) · $B = $U · $C   "same-row-operations"
 proof
     assume $A ∈ Mat ∧ $B ∈ Mat ∧ $U ∈ Mat ∧ $A · $B = $C
-        $A ∈ Mat
-        $B ∈ Mat
-        $U ∈ Mat
-        $A · $B = $C
         ($U · $A) · $B = $U · ($A · $B)                 ; M1
                        = $U · $C
 qed
@@ -50,9 +40,6 @@ qed
 show $A ∈ GL ∧ $U ∈ Mat ∧ $U · $A = E  ⇒  inv $A = $U · E             "gauss-jordan"
 proof
     assume $A ∈ GL ∧ $U ∈ Mat ∧ $U · $A = E
-        $A ∈ GL
-        $U ∈ Mat
-        $U · $A = E
         $A ∈ Mat
         inv $A ∈ Mat
         inv $A = E · (inv $A)
@@ -65,8 +52,6 @@ qed
 show $A ∈ GL ∧ T($A) = $A  ⇒  inv $A = T(inv $A)                     "symmetric-inverse"
 proof
     assume $A ∈ GL ∧ T($A) = $A
-        $A ∈ GL
-        T($A) = $A
         $A ∈ Mat
         inv $A ∈ Mat
         T(inv $A) ∈ Mat

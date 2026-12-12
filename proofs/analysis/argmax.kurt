@@ -3,7 +3,7 @@
 load analysis
 default real               ; the elements of the sets are numbers (the rules of analysis.kurt are about numbers)
 const A, a, b
-arity f 1, g 1
+notation f_, g_
 
 use a ∈ A
 use ∀ ($w ∈ A) (f $w <= f a)

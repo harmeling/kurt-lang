@@ -11,7 +11,7 @@
 load propositional, equality, logic
 
 notation _∘_ 70 70
-arity id 1
+notation id_
 notation hom(_,_,_)
 notation iso(_,_,_,_)
 

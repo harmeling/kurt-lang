@@ -15,16 +15,16 @@
 ; vector-times-associative (V5), vector-one-times (V6), vector-distributive (V7),
 ; vector-distributive-scalars (V8). proofs/mafi1/ uses this theory.
 load propositional, equality, logic, set, field
-arity vectorspace 1
+notation vectorspace_
 
 ; the definition (mafi1 04, 05: (V1)-(V8), and the closure under `+`, `·`, `-` with the zero
 ; vector), in three parts: `vectorspace($V)` is exactly these properties -- `def`s, so each rule
 ; below is a theorem proved from them, none an axiom (the axiom audit, dev/todo.md 11; before
 ; 2026-10-20 the rules were `use`s). (Three parts of four, not one conjunction of twelve: with `+`
 ; and `·` flat and symmetric, unfolding twelve at once is slow.)
-arity vectorclosed 1
-arity vectoradditive 1
-arity vectorscalar 1
+notation vectorclosed_
+notation vectoradditive_
+notation vectorscalar_
 def vectorclosed($V)  ⇔
      0 ∈ $V ∧
      (∀ $u ∈ $V (∀ $w ∈ $V ($u + $w ∈ $V))) ∧

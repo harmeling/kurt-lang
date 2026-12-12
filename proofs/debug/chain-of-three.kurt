@@ -1,0 +1,24 @@
+; a chain of three or more relations in one step (todo 109): from a fact `a = b <= c < d`, read as
+; `a = b ∧ b <= c ∧ c < d`, the line `a < d` follows -- its steps are facts of the line, lettered like
+; the parts of an assumption (each part by "and-elim", each combination by a rule "chain-trans-R/S",
+; each checked by the kernel)
+load number
+const a, b, c, d, e
+use a = b <= c < d "ch"
+; the whole chain, a part of it, another part (`=` and `<=` give `<=`)
+a < d
+b < d
+a <= c
+
+use a < b <= c <= d < e "four"
+a < e
+
+; only what the relations give: `<` absorbs `<=`, nothing gives `=` or the other direction
+expect "ProofError"
+    a = d
+expect "ProofError"
+    d < a
+
+; the other chain of number.kurt, `= >= >`
+use d > c >= b = a "down"
+d > a

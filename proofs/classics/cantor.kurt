@@ -5,6 +5,7 @@
 load cantor-lemmas
 var A, h
 set h
+set h(_)
 
 show h : A → Pow(A)  ⇒  ¬ ∀ B ∈ Pow(A) ∃ a ∈ A (h(a) = B)    "cantor"
 proof

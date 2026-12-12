@@ -37,7 +37,7 @@ load natural, divisibility
 calc on
 
 const odds, a
-arity odds 1, a 1
+notation odds_, a_
 
 ; the sum of the first n odd numbers: odds(n + 1) adds the (n + 1)-th odd number, 2 n + 1
 use odds(0) = 0                                               "odds-zero"

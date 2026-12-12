@@ -24,7 +24,7 @@ load propositional, equality, logic, set, number, natural, analysis
 default real              ; every symbol of this file is a number, except where said otherwise
 
 const converges, series
-arity converges 3, series 3
+notation converges___, series___
 binder converges, series       ; the variable, then (outside) the limit or the start, then the body
 prop converges 0
 sort set ereal real       ; the extended reals: real ⊂ ereal ⊂ set

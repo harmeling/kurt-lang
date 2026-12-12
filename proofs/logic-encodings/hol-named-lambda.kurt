@@ -1,0 +1,28 @@
+; hol-named-lambda.kurt -- the object logic of hol.kurt with a named lambda besides the combinators.
+;
+; `lam x M` is a binder of Kurt (as in hol-lambda.kurt): beta-conversion is an equation with `sub`, and the
+; typing rule of lambda has a premise over all object terms, like "all-intro". With it, |- forall p. p -> p
+; quantifies over the predicate `lam x (x -> x)` itself, where hol.kurt writes the combinator term
+; `(S Imp) I` and reduces it.
+load hol.kurt
+
+arity lam 2
+binder lam
+var A, B, M, N, x, y
+ty A, B
+tm M, N, x, y
+use ap (lam x M) N = sub x N M                                             "beta"
+use (∀ y (has y A ⇒ has (sub x y M) B)) ⇒ has (lam x M) (fn A B)          "t-lam"
+
+; |- forall p. p -> p, with the named lambda
+show thm (ap All (lam x (hImp(x, x))))
+proof
+    let u
+        assume has u o
+            has (hImp(u, u)) o
+    has (lam x (hImp(x, x))) (fn o o)
+    let u with has u o
+        thm (hImp(u, u))
+        thm (ap (lam x (hImp(x, x))) u)
+    thm (ap All (lam x (hImp(x, x))))
+qed

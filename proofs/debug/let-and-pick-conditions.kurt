@@ -3,7 +3,7 @@
 ; points to `let`
 load number, logic
 prop P
-arity P 1
+notation P_
 let x with P(x)
     P(x)
 ∀ (P $x) (P $x)

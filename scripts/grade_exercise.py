@@ -14,7 +14,10 @@ statements doesn't matter): it is `proved` (a proof that rests on no `todo` and 
 `admitted` (a `todo` in its proof, an error), `assumed` (`use`), `loaded` (from a file, not proved
 here), or `missing` (not stated at the top level, changed, or withdrawn with `break`); with the
 exercise's label, if it has one. The solution may add lemmas of its own, and may load only what
-the exercise loads (directly or through the scene): a file that states an answer is no proof.
+the exercise loads (directly or through the scene): a file that states an answer is no proof. What
+the exercise loads is read from its `load` lines and those of the files they load, without checking
+the exercise (todo 70 d: that took about as long as the solution; tests/test_exercises.py checks
+the exercises).
 
 Each line gets a budget of search time (`--budget SECONDS`, 30 by default, 0 for none): a line
 that takes longer -- a false claim can take minutes -- fails with a `ResourceError`, which the
@@ -22,7 +25,9 @@ report shows apart from a rejection (the line is neither proved nor refuted; a l
 decide it).
 
 Prints what it found, and exits with 0 for a solution that is complete -- checked without an
-error, every statement of the exercise proved, nothing else loaded -- and 1 otherwise.
+error, every statement of the exercise proved, nothing else loaded --, with 2 for one that is not
+decided -- nothing wrong but lines that ran out of their budget (no verdict, todo 70 c: not counted
+against the student; a larger budget decides it) --, and with 1 otherwise.
 """
 import argparse
 import os
@@ -59,8 +64,49 @@ def required_statements(exercise_text: str) -> list[str]:
 DEFAULT_BUDGET = 30.0      # seconds of search per line
 
 
+def static_loads(path: Path, scene: tuple[str, ...] = (), missing: 'list[str] | None' = None) -> set[str]:
+    # the files that `path` loads, directly or through the files it loads: read from their `load` lines
+    # and resolved as `load` resolves them (Kurt's theories, the loading file's directory, then the scene),
+    # nothing is checked; the names that resolve to no file go to `missing`
+    def resolve(name: str, from_file: str) -> 'str | None':
+        found = kurt.resolve_load(name, from_file)
+        for directory in scene if found is None else ():
+            candidate = Path(directory) / (name if name.endswith('.kurt') else name + '.kurt')
+            if candidate.is_file():
+                return str(candidate)
+        return found
+    found: set[str] = set()
+    todo = [str(path)]
+    while todo:
+        current = todo.pop()
+        try:
+            lines = Path(current).read_text(encoding='utf-8').splitlines()
+        except OSError:
+            continue
+        for line in lines:
+            m = re.match(r'\s*load\s+(.*?)\s*(;.*)?$', line)
+            for name in kurt.split_filenames(m.group(1)) if m else []:
+                loaded = resolve(name, current)
+                if loaded is None and missing is not None:
+                    missing.append(name)
+                if loaded is not None and os.path.realpath(loaded) not in found:
+                    found.add(os.path.realpath(loaded))
+                    todo.append(loaded)
+    return found
+
+
+COMPLETE, NOT_DECIDED, NOT_COMPLETE = 'COMPLETE', 'NOT DECIDED', 'NOT COMPLETE'
+
+
 def grade(exercise: Path, solution: Path, budget: float = DEFAULT_BUDGET) -> tuple[bool, str]:
     # (complete, report); `budget`: seconds of search per line, 0 for none
+    verdict, report = graded(exercise, solution, budget)
+    return verdict == COMPLETE, report
+
+
+def graded(exercise: Path, solution: Path, budget: float = DEFAULT_BUDGET) -> tuple[str, str]:
+    # (the verdict, the report): COMPLETE, NOT_DECIDED (only lines without a verdict, their budget used
+    # up), or NOT_COMPLETE
     theory = exercise.parent / 'theory'
     exercise_text = exercise.read_text(encoding='utf-8')
     solution_text = solution.read_text(encoding='utf-8')
@@ -74,13 +120,17 @@ def grade(exercise: Path, solution: Path, budget: float = DEFAULT_BUDGET) -> tup
         checked = Path(tmp) / exercise.name
         # (only the scene and Kurt's theories, not the grader's directory)
         scene = (str(tmp_theory),)
-        checked.write_text(exercise_text, encoding='utf-8')      # the exercise itself: what it loads
-        given = kurt.check_file(str(checked), session=kurt.Session(kurt.RunConfig(paths=scene, search_cwd=False)))
-        if not given.ok:
-            return False, f'the exercise itself does not check: line {given.error_line}: {given.error}'
+        checked.write_text(exercise_text, encoding='utf-8')      # the exercise itself: what it loads, read from its text
+        missing: list[str] = []
+        allowed = static_loads(checked, scene, missing)
+        if missing:
+            return NOT_COMPLETE, f'the exercise itself does not check: it loads {", ".join(f"`{m}`" for m in missing)}, which is not there'
         checked.write_text(solution_text, encoding='utf-8')
-        result = kurt.check_file(str(checked), session=kurt.Session(kurt.RunConfig(strict=True, all_errors=True, time_limit=budget or None, paths=scene, search_cwd=False)))
-        extra = [os.path.relpath(f, tmp) for f in result.loaded if f not in given.loaded]
+        # (with the certificates of Kurt's theories, `.kurtc`, as the command line uses them -- hints the kernel checks
+        # again: without them every line of divisibility.kurt was searched again under the student's budget, and
+        # under load one of them took more than 30 s, reported at the `load` line of the solution, todo 105)
+        result = kurt.check_file(str(checked), session=kurt.Session(kurt.RunConfig(strict=True, all_errors=True, time_limit=budget or None, paths=scene, search_cwd=False, kurtc=True)))
+        extra = [os.path.relpath(f, tmp) for f in result.loaded if os.path.realpath(f) not in allowed]
     report = []
     if result.exhausted:
         # (a budget is no verdict: said first, apart from a rejection)
@@ -96,13 +146,15 @@ def grade(exercise: Path, solution: Path, budget: float = DEFAULT_BUDGET) -> tup
         report.append('checked (strict)')
     if extra:
         report.append(f'loads {", ".join(f"`{f}`" for f in extra)}, which the exercise does not -- not allowed')
-    proved = []
+    proved, stated = [], []
     for statement in required_statements(exercise_text):
         status = result.proof_of(statement) or 'missing'
         proved.append(status == 'proved')
+        stated.append(status in ('proved', 'admitted'))     # (admitted: its proof has a line without a verdict)
         report.append(f'{status}: {statement.removeprefix("show ")}')
     complete = result.complete and not extra and all(proved) and bool(proved)
-    return complete, '\n'.join(report)
+    undecided = result.exhausted and not extra and all(e['kind'] == 'ResourceError' for e in result.errors) and all(stated)
+    return (COMPLETE if complete else NOT_DECIDED if undecided else NOT_COMPLETE), '\n'.join(report)
 
 
 def main(argv: list[str]) -> int:
@@ -112,10 +164,10 @@ def main(argv: list[str]) -> int:
     parser.add_argument('--budget', type=float, default=DEFAULT_BUDGET, metavar='SECONDS',
                         help=f'the search time of one line (default {DEFAULT_BUDGET:g}; 0: no budget)')
     args = parser.parse_args(argv[1:])
-    complete, report = grade(args.exercise, args.solution, budget=max(0.0, args.budget))
+    verdict, report = graded(args.exercise, args.solution, budget=max(0.0, args.budget))
     print(report)
-    print('COMPLETE' if complete else 'NOT COMPLETE')
-    return 0 if complete else 1
+    print(verdict)
+    return {COMPLETE: 0, NOT_DECIDED: 2}.get(verdict, 1)
 
 
 if __name__ == '__main__':

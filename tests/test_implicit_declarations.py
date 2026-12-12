@@ -13,8 +13,8 @@ class TestImplicitDeclarations(unittest.TestCase):
         )
 
         self.assertTrue(result.ok, result.error)
-        self.assertIn('const ⊙', result.output)
-        declaration = next(event for event in result.events if event['text'] == 'const ⊙')
+        self.assertIn('const _⊙_', result.output)
+        declaration = next(event for event in result.events if event['text'] == 'const _⊙_')
         self.assertEqual((declaration['kind'], declaration['reason']), ('declaration', 'added constant'))
 
     def test_an_inferred_declaration_of_an_operator_reads_back(self):
@@ -95,6 +95,7 @@ class TestImplicitDeclarations(unittest.TestCase):
         definition = kurt.check_text('load equality\ndef c = a\n')
 
         self.assertTrue(variable.ok, variable.error)
+        self.assertNotIn('const _⊙_', variable.output)
         self.assertNotIn('const ⊙', variable.output)
         self.assertTrue(definition.ok, definition.error)
         self.assertNotIn('const c', definition.output)
@@ -106,9 +107,9 @@ class TestImplicitDeclarations(unittest.TestCase):
         chain = kurt.check_text('notation _r_ 20 20\nchain r\n')
 
         self.assertTrue(flat.ok, flat.error)
-        self.assertIn('const f', flat.output)
+        self.assertIn('const _f_', flat.output)
         self.assertTrue(chain.ok, chain.error)
-        self.assertIn('const r', chain.output)
+        self.assertIn('const _r_', chain.output)
         self.assertIn('prop _r_ 0', chain.output)
 
 

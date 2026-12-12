@@ -39,7 +39,7 @@ A file `modus-ponens.kurt`:
 Check it on the command line:
 
     $ kurt modus-ponens.kurt
-    This is Kurt, v0.14.0 (made by Stefan Harmeling, 2016-2026), ffa75fb439a8 (SHA-256 of kurt.py)
+    This is Kurt, v0.14.1 (made by Stefan Harmeling, 2016-2026), 14764e12cfc6 (SHA-256 of kurt.py)
        2  prop A                                    ; statement places declared
        2  prop B                                    ; statement places declared
           const A                                   ; added constant

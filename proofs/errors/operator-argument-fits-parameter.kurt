@@ -1,0 +1,41 @@
+; an operator passed at an operator parameter must fit the parameter: the same number of arguments, whatever the
+; shape (todo 112: prefix, postfix, infix, mixfix or a function symbol), and the same statement places, as the declarations of the
+; operator variable fix them (todo 110, doc/kurt-ref.md §5.4). Before, each of these was accepted and only an
+; unfolded instance was refused
+load group, number
+const A, G, inv, h, k
+notation inv_, h__, k___
+
+; a connective of statements, where `⋆` takes terms
+expect "TypeError" "`_and_` takes statements, but the parameter `_⋆_` of `closed` takes terms"
+    use closed(G, _and_)
+; a relation (its value is a statement), where the value of `⋆` is a term
+expect "TypeError" "`_<_` is a relation (its value is a statement), but the parameter `_⋆_` of `closed` is an operation (its value is a term)"
+    use closed(G, _<_)
+; the number of arguments: a prefix operator of one argument, where `⋆` is infix with two
+expect "TypeError" "`-_` is a prefix operator of one argument, but the parameter `_⋆_` of `closed` is an infix operator of two arguments"
+    use closed(G, -_)
+expect "TypeError" "`_+_` is an infix operator of two arguments, but the parameter `ι_` of `group` is a function symbol of one argument"
+    use group(Int, _+_, 0, _+_)
+; a function symbol counts by its number of arguments, as every operator does
+expect "TypeError" "`k___` is a function symbol of three arguments, but the parameter `_⋆_` of `closed` is an infix operator of two arguments"
+    use closed(G, k___)
+use closed(G, h__)
+use group(Int, _+_, 0, inv_)
+use group(Int, _+_, 0, -_)
+; the shape doesn't matter (todo 112): a postfix operator at the prefix parameter `ι`, a function symbol of two
+; arguments at the infix parameter `⋆`
+use group(Int, _+_, 0, _!)
+use closed(G, h__)
+
+; a relation parameter: `prop _R_ 0`
+notation _R_ 20 20
+var R
+prop _R_ 0
+notation reflexive(_,_)
+def reflexive(_R_, $A) ⇔ ∀ $x ∈ $A ($x R $x)
+use reflexive(_<=_, A)
+expect "TypeError" "`_+_` is an operation (its value is a term), but the parameter `_R_` of `reflexive` is a relation (its value is a statement)"
+    use reflexive(_+_, A)
+expect "TypeError" "`_implies_` takes statements, but the parameter `_R_` of `reflexive` takes terms"
+    use reflexive(_implies_, A)

@@ -26,7 +26,7 @@ expect "ProofError"
 
 ; a premise with a variable without a value isn't computed (nothing is guessed): `B(x) = 7` needs `x > 2`
 const x, B
-arity B 1
+notation B_
 use n > 2  ⇒  B(n) = 7                                   "B-big"
 B(5) = 7
 expect "ProofError"

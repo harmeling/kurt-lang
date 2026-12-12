@@ -33,7 +33,7 @@
 load propositional, logic, equality
 
 const s
-arity s 1
+notation s_
 notation _+_ 50 50
 notation _·_ 60 60
 const +, ·

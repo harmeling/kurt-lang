@@ -16,7 +16,7 @@
 
 load theory/calculus
 const f
-arity f 1
+notation f_
 
 ; (a) A polynomial: the derivative of x² + 3x at x = 2.
 ;     Hint: `2 ∈ Nat` and `0 < 2` (with `calc on`) for "diff-pow" and "deriv-pow".

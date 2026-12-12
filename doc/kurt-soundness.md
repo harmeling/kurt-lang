@@ -1314,8 +1314,12 @@ of two matches only a list of two), and round brackets around a list stay, as th
 (`post_process`): `(x, y, z)`, `(x, (y, z))` and `((x, y), z)` are three different terms, and
 `{(a, b)}` is not `{a, b}`. Tuples are free -- two tuples are equal only if they have the same
 length and equal components (set.kurt's "pair-eq", "triple-eq") -- which is what makes `def
-f($x, $y) = ...`, a definition by the components of a tuple, conservative. Regression:
-`proofs/soundness/tuples-keep-their-brackets.kurt`.
+f($x, $y) = ...`, a definition by the components of a tuple, conservative. Since todo 106 (a)
+(2026-12-12), set.kurt's "triple" says that a triple is the pair nested to the right, `($a, $b, $c) =
+($a, ($b, $c))` (true in the model: Lean's `(a, b, c)` is `(a, (b, c))`, the rule is proved by `rfl`),
+so that `A × B × C`, the right-associative `A × (B × C)`, holds the triples. It is one equation between
+two different terms, not a flat comma: `(x, y, z) = ((x, y), z)` and `x = (x, y)` still don't follow.
+Regression: `proofs/soundness/tuples-keep-their-brackets.kurt`.
 
 ### 8.15 Bug found and fixed: the variables of an assumption counted as "for all"
 
@@ -2220,6 +2224,41 @@ steps taken are removed again). Bounded by `NESTED_CONDITIONED` (three layers) a
 The failure message (`nested_conditioned_hint`) names the fact, the number of steps and the conditions that are not known; it is a
 diagnostic only. Tests: `proofs/debug/nested-conditioned-forall.kurt`, `tests/test_nested_conditioned.py`.
 
+### 8.53 Bug found and fixed: `calc` proved `¬(0 ^ 0 = 0 ^ 0)`, and from it `false` (2026-12-12, GitHub kurt-lang issue 1)
+
+Reported from outside (Kurt 0.13.0, still in 0.14.0): with `load number` and `calc on`, `¬(0 ^ 0 = 0 ^ 0)` was accepted "by calc",
+then `0 ^ 0 = 0 ^ 0` and `false`; also `0 ^ 0 ≠ 1`, and with complex.kurt `0 ^ 0 + i = 1 + i`. Two causes, in code the kernel
+trusts (the kernel's `calc` calls the same `numeric_comparison_holds`). First, `gaussian_value` (the exact complex numbers, 0.11)
+computed `0 ^ 0` as 1, while `calculate` leaves it open, as number.kurt and complex.kurt do (§8.17). Second, the negation branch of
+`numeric_comparison_holds` asked "is the comparison computable?" with `gaussian_value` on both sides, but "does it hold?" with
+`number_value` unless a side was not real -- and `number_value` has no value for `0 ^ 0`, so "computable" and "not equal" made the
+negation hold. Now `gaussian_value` leaves `0 ^ 0` open, and both questions ask one test, `complex_comparable` (both sides with a
+value, one not real), so "computable" and "holds" are decided by the same evaluator. The older regression
+(`powers-and-big-numbers.kurt`, `x = 1` from `x = 0 ^ 0`) went through `calculate` only. Test:
+`proofs/soundness/zero-to-the-zero-under-negation.kurt`.
+
+### 8.54 Bug found and fixed: a statement variable captured a bound variable outside whose scope it also stood (2026-12-12)
+
+Found while translating `def`s with a statement parameter to Lean (todo 125): with
+`def sep(%F) ⇔ ∀ A ∃ B ∀ y (y ∈ B ⇔ y ∈ A ∧ sub $p y %F)` and `use sep(%F)`, the line
+`∀ A ∃ B ∀ y (y ∈ B ⇔ y ∈ A ∧ ¬(y ∈ B))` was accepted "by sep" with `%F := ¬($p ∈ B)`, and `pick B` gave
+`a ∈ B ⇔ ¬(a ∈ B)`: separation was Russell's paradox. The search and the kernel let a statement variable
+take a value with any variable bound where it stood (the kernel: `allowed = bound`), so that `%A` of
+"forall-elim" (`∀ $x %A ⇒ sub $x $t %A`) can be `P($x)`. But `%F` stands outside every binder too, in
+`sep(%F)`: there the `B` of its value is free, in the other place it is the `B` of `∃ B`. That is the
+usual side condition of a schema: now a statement variable may take a value with a variable bound by a
+binder of the rule only if the scope of that binder (or of a `sub` for its variable) holds every
+occurrence of it (`k_statement_scopes`, computed from the whole rule, since the kernel instantiates the
+premise and the conclusion apart, and with the names its use gives the binders, `k_scope_form`: a stripped
+`∀` of the premise by its fresh name, kept as a scope, which "forall-iff" needs; the search: `statement_capture_forbidden`, kept per stored rule in
+`run_state.statement_scopes` and exported with the facts, checked by `may_capture_statement` in the
+unifier). A variable that only `sub`s bind, as the `$p` of a `def`'s statement parameter, may always be
+in the value: `sub $p y %F` computes `%F` with `y` for it, it binds nothing. "forall-elim" (`%A` in the
+scope of `$x` both times) and "exists-elim" (`%B` outside the `∃`, so it can't contain its variable)
+are as before. Tests: `proofs/soundness/statement-variable-captures-only-in-every-scope.kurt`,
+`tests/test_kernel.py` (`test_statement_variable_captures_only_in_every_scope`, a forged value in the
+conclusion and in the premise).
+
 ## 9. The kernel: every step is checked again
 
 (Step by step, with examples and diagrams: `doc/kurt-kernel.md`.)
@@ -2233,7 +2272,8 @@ without any search:
 - the rule's outer `∀`s are stripped with the recorded fresh names (for the premise also in the
   conclusion);
 - the values are filled in *without renaming*: a value may contain a variable that is bound where
-  the variable occurs only if that is meant -- a statement variable `%A` may, a term variable `$T` only its own
+  the variable occurs only if that is meant -- a statement variable `%A` only one whose scope holds every
+  occurrence of `%A` (`k_statement_scopes`, §8.54), a term variable `$T` only its own
   bound variable (`k_dependencies`, the criterion of §8.10, written again) -- then `sub` is
   evaluated with the kernel's own capture-avoiding substitution, and a condition `sub $x $v C` in a
   binder must not contain `$v` (§8.11); every value also satisfies the optional sorts declared

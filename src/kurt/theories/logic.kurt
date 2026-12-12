@@ -3,7 +3,8 @@
 ; covers: forall-elim (instantiate a universal at a specific value) and exists-intro
 ; (introduce an existential from a witness). forall-intro and exists-elim are *not* axioms
 ; here -- they're the effect of closing a `let`/`pick` block (see kurt.py's `eval_done`).
-; Also unique existence, `∃! x P(x)` (`existsunique`), defined from `∃`, `∀` and `=`.
+; Also unique existence, `∃! x P(x)` (`existsunique`), defined from `∃`, `∀` and `=`, and the
+; description `the x P(x)`, the x with P(x) where there is exactly one.
 
 ;; syntax
 load propositional      ; syntax and rules for propositional logic
@@ -64,6 +65,18 @@ use (sub $$x $a %A) and (forall $$y ((sub $$x $$y %A) implies ($$y = $a)))  impl
 use (existsunique $$x %A)  implies  exists $$x %A                                                     "existsunique-exists"
 use (existsunique $$x %A) and (sub $$x $a %A) and (sub $$x $b %A)  implies  $a = $b                    "existsunique-unique"
 
+;; the description operator
+; `the x P(x)` is the x with P(x) -- a term made from a statement, like the set-builder. Its rule is
+; conditional on unique existence: where exactly one x has P(x), `a` is that x iff P(a). Nothing is
+; said about `the x P(x)` without it (the unconditional form proves `false`: nothing has `x ≠ x`,
+; so `the x (x ≠ x) ≠ the x (x ≠ x)` would follow). A choice operator (Hilbert's ε, "some x with
+; P(x)") is not here: on sets it brings the axiom of choice in unnoticed (dev/todo.md, decided against).
+notation the__ 17          ; `the x P(x)`, also with a condition: `the n ∈ Nat P(n)`
+binder the                 ; binds its variable; the body is a statement, the whole a term
+prop   the 2
+builtin the description     ; `the x P(x)` has the sort of `x`: `the n P(n)` with `real n` is a number
+use (existsunique $$x %P)  implies  (($a = the $$x %P) iff sub $$x $a %P)                              "the"
+
 
 ;; better looking
 ; use %A                     ⇒  ∀ $x %A       "forall-intro"
@@ -93,6 +106,10 @@ use (existsunique $$x %A) and (sub $$x $a %A) and (sub $$x $b %A)  implies  $a =
 ;; condition, `$1` the condition and `$2` the body), so that its rules are theorems of Lean's logic
 lean existsunique (∃ x_, $1 x_ ∧ ∀ y_, $1 y_ → y_ = x_)
 lean existsunique (∃ x_, ($1 x_ ∧ $2 x_) ∧ ∀ y_, ($1 y_ ∧ $2 y_) → y_ = x_)
+; `the x P(x)` as Lean's choice of an x with P(x), `Classical.epsilon` (a default where there is none:
+; the objects are a type with an element, as Kurt's sorts are inhabited, doc/kurt-spec.md §2.2)
+lean the (Classical.epsilon (fun x_ => $1 x_))
+lean the (Classical.epsilon (fun x_ => $1 x_ ∧ $2 x_))
 
 ;; the rules as theorems of Lean's logic (`kurt --lean`, see propositional.kurt): `∀`, `∃` are Lean's,
 ;; `sub $x $a %A` is `(fun x => A x) a`, and `∃!` is what "existsunique-def" says (`lean
@@ -110,3 +127,8 @@ lean "existsunique-cond-def" grind
 lean "existsunique-intro" grind
 lean "existsunique-exists" grind
 lean "existsunique-unique" grind
+; (`intros`, `rename_i`: also the `{α}` and `[Nonempty α]` of the generic form, todo 95)
+lean "the" intros; rename_i P a h; simp only at h ⊢
+lean "the" obtain ⟨x, hx, hu⟩ := h
+lean "the" have he := Classical.epsilon_spec (p := fun x_ => P x_) ⟨x, hx⟩
+lean "the" exact ⟨fun ha => ha ▸ he, fun hp => (hu a hp).trans (hu _ he).symm⟩

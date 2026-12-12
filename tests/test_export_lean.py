@@ -90,6 +90,9 @@ MATHLIB_PROOFS = ['proofs/natural-numbers/induction-for-sets.kurt',  # checked 2
                   'proofs/debug/def-in-a-block.kurt',                # a `def` in a block (todo 77): numbers, a local function, a `let`/`pick`
                   'proofs/debug/pick-several-witnesses.kurt',        # `pick x, y, z with F`: nested blocks (todo 85)
                   'proofs/natural-numbers/intervals.kurt',           # interval.kurt: `Icc`, `Ioo`, ... by `k_numset`
+                  'proofs/debug/finite-size.kurt',                   # finite.kurt's `bijection`: a mapping applied with `k_apply` (todo 124)
+                  'proofs/set-theory/replacement-image.kurt',        # `def replacement(%F)`: `%F` a predicate `Obj → Prop` (todo 125)
+                  'proofs/classics/lagrange.kurt',                   # group.kurt's `def group`: its operation an object (as todo 124)
                   ] + SET_PROOFS
 
 # the theories of numbers (each loads number.kurt, `lean Obj ℝ`): their rules are theorems of
@@ -219,6 +222,8 @@ def lean(path: str) -> subprocess.CompletedProcess:
 
 # a conjunct of a long conjunction (todo 41): Kurt's flat `and` is in its own order (the assumption
 # below is `A ∧ B ∧ C ∧ D ∧ E` for Kurt), Lean's `∧` right-nested -- the conjunct by its position
+THE_DESCRIPTION = 'load logic\nprop P\narity P 1\nconst a\nuse P(a) "p"\nuse ∀ y (P(y) ⇒ y = a) "u"\n∃! x P(x)\n(a = the x P(x)) ⇔ P(a)\na = the x P(x)\n'
+
 CONJUNCTS = '''load propositional
 prop A, B, C, D, E
 show A ∧ B ∧ C ∧ D ∧ E ⇒ D ∧ B "t"
@@ -228,6 +233,20 @@ proof
         B
         E
         D ∧ B
+qed
+'''
+
+# a `let` in another order than Kurt's `∀`s: Kurt stores `∀ n ∀ f P(f, n)` with its variables in the order of their
+# first occurrence (`∀ f n` for Lean), so `let n, f` is introduced as `intro f`, `intro n` (they were introduced in the
+# written order, the names swapped, and `grind` failed; hol.kurt's "thm-formula" worked around it)
+LET_ORDER = '''load logic
+prop P 0
+use ∀ f ∀ n P(f, n) "all-P"
+show ∀ n ∀ f P(f, n)
+proof
+    let n, f
+        P(f, n)
+    ∀ n ∀ f P(f, n)
 qed
 '''
 
@@ -521,6 +540,37 @@ class TestExportLean(unittest.TestCase):
             self.assertNotIn('first', proof)
             self.assertNotIn('grind', proof)
             Path(out).write_text(text, encoding='utf-8')
+            result = lean(out)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertNotIn('error', result.stdout)
+
+    def test_a_let_in_the_order_of_the_statement(self):
+        proof = export_text(LET_ORDER).split('\n-- line 4', 1)[1]
+        self.assertLess(proof.index('intro f\n'), proof.index('intro n\n'))
+
+    @unittest.skipUnless(USABLE, WHY_NOT)
+    def test_lean_checks_a_let_in_another_order(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, 'proof.lean')
+            Path(out).write_text(export_text(LET_ORDER), encoding='utf-8')
+            result = lean(out)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertNotIn('error', result.stdout)
+
+    def test_the_description_operator_reads_as_a_choice(self):
+        # todo 95: logic.kurt's `the x P(x)` is `Classical.epsilon`, which needs an object: the plain export says
+        # that `Obj` is inhabited (as Kurt's sorts are) only where it uses a choice, not otherwise
+        text = export_text(THE_DESCRIPTION)
+        self.assertIn('Classical.epsilon', text)
+        self.assertIn('instance : Nonempty Obj := Obj_nonempty', text)
+        self.assertRegex(text, r'"the": proved in Lean')
+        self.assertNotIn('Nonempty Obj', export_text('load logic\nprop P\narity P 1\nconst a\nuse P(a) "p"\n∃ x P(x)\n'))
+
+    @unittest.skipUnless(USABLE, WHY_NOT)
+    def test_lean_checks_the_description_operator(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, 'proof.lean')
+            Path(out).write_text(export_text(THE_DESCRIPTION), encoding='utf-8')
             result = lean(out)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
             self.assertNotIn('error', result.stdout)

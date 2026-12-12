@@ -7,9 +7,9 @@ load logic
 const c
 const d
 prop P
-arity P 1
+notation P_
 prop Q
-arity Q 1
+notation Q_
 use P($a) ⇒ Q(sub $x $a $T)   "r"
 use P(2)
 Q(2)                    ; `$T := 2` (`$a := 2`), not `$T := $x`
@@ -19,9 +19,9 @@ Q(d)                    ; `$T` is fixed: any `Q` follows from a `P`
 
 ; ... and with `$T` in the premise, `sub $x $a $T` is `$T`: `Q(c)` needs `P'(c)`
 prop P'
-arity P' 1
+notation P'_
 prop Q'
-arity Q' 1
+notation Q'_
 use P'($T) ⇒ Q'(sub $x $a $T)   "r'"
 use P'(d)
 Q'(d)

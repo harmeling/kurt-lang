@@ -12,9 +12,8 @@ proof
     ; doubling k times: some partial sum is at least k/2 (by induction on k)
     show ∀ k ∈ Nat ∃ M ∈ Nat (M > 0 ∧ (sum i (1, M) (1 / i)) >= k / 2)
     proof
-        (sum i (1, 1) (1 / i)) = 1 / 1          ; no doubling: one term, 1, is at least 0/2
         1 / 1 >= 0 / 2                          ; (calc on)
-        (sum i (1, 1) (1 / i)) >= 0 / 2
+        (sum i (1, 1) (1 / i)) >= 0 / 2         ; no doubling: one term, 1, is at least 0/2
         1 > 0
         ∃ M ∈ Nat (M > 0 ∧ (sum i (1, M) (1 / i)) >= 0 / 2)   ; the case k = 0, with M = 1
         let k ∈ Nat
@@ -28,9 +27,7 @@ proof
                     (sum i (1, 2 * M) (1 / i)) >= (k + 1) / 2
                     ∃ K ∈ Nat (K > 0 ∧ (sum i (1, K) (1 / i)) >= (k + 1) / 2)   ; the case k + 1
     let B                                       ; for every bound B ...
-        ∃ k ∈ Nat (k > 2 * B)                   ; ... take k doublings with k/2 beyond B
-        pick k ∈ Nat ∧ k > 2 * B
-            ∃ M ∈ Nat (M > 0 ∧ (sum i (1, M) (1 / i)) >= k / 2)
+        pick k ∈ Nat ∧ k > 2 * B                ; ... take k doublings with k/2 beyond B
             pick N with N ∈ Nat ∧ N > 0 ∧ (sum i (1, N) (1 / i)) >= k / 2   ; N terms reach k/2
                 k / 2 > B
                 (sum i (1, N) (1 / i)) > B      ; the N-th partial sum is beyond B,

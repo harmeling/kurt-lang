@@ -18,10 +18,10 @@ class TestDeclarationOrigins(unittest.TestCase):
         )
 
         self.assertTrue(result.ok, result.error)
-        self.assertIn('const rel', result.output)
+        self.assertIn('const _rel_', result.output)
         self.assertIn('; level 1, declarations.kurt:2',
                       next(line for line in result.output.splitlines()
-                           if line.startswith('const rel') and '; level' in line))
+                           if line.startswith('const _rel_') and '; level' in line))
         self.assertIn('; level 1, declarations.kurt:3',
                       next(line for line in result.output.splitlines()
                            if line.startswith('var x') and '; level' in line))

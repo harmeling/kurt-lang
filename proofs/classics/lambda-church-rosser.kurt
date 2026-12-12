@@ -39,7 +39,7 @@ calc on
 
 sort tm
 const ix, lam, app, shift, subst, dev
-arity ix 1, lam 1, app 2, shift 2, subst 3, dev 1
+notation ix_, lam_, app__, shift__, subst___, dev_
 notation _>>_ 20 20
 notation _>>*_ 20 20
 prop _>>_ 0, _>>*_ 0

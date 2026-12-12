@@ -1,21 +1,27 @@
-; round brackets around a list are a tuple (since 2026-10-12): `(x, y, z)` is a triple, `(x, (y, z))`
-; and `((x, y), z)` are two different pairs -- before, the comma was right-associative and the
-; brackets went, so `(x, y, z)` was the pair `(x, (y, z))`. A flat comma would be wrong: "pair-eq"
-; would then also take a triple apart, `(x, y, z)` as `(x, (y, z))` and as `((x, y), z)`, and give
-; `x = (x, y)` (doc/kurt-soundness.md §8.14)
+; round brackets around a list are a tuple (since 2026-10-12): `(x, y, z)`, `(x, (y, z))` and
+; `((x, y), z)` are three terms. A flat comma would be wrong: "pair-eq" would then take a triple apart
+; both ways, `(x, y, z)` as `(x, (y, z))` and as `((x, y), z)`, and give `x = (x, y)`
+; (doc/kurt-soundness.md §8.14). Since todo 106 (a), set.kurt's "triple" says that a triple is the
+; pair nested to the right, `(x, y, z) = (x, (y, z))` (as `A × B × C` is `A × (B × C)`): one nesting
+; only, so `x = (x, y)` still doesn't follow
 load set
 const x, y, z
 
+(x, y, z) = (x, (y, z))
 expect "ProofError"
-    (x, y, z) = (x, (y, z))
+    (x, y, z) = ((x, y), z)
 expect "ProofError"
     (x, (y, z)) = ((x, y), z)
 use (x, y, z) = (x, y, z)
 expect "ProofError"
     x = (x, y)
-; the rules for pairs don't take a triple: `fst` has no rule for it
+; the rules for pairs take a triple as the pair `(x, (y, z))`, and only so
+fst(x, y, z) = x
+snd(x, y, z) = (y, z)
 expect "ProofError"
-    fst(x, y, z) = x
+    snd(x, y, z) = z
+expect "ProofError"
+    fst(x, y, z) = (x, y)
 ; a list in other brackets is a list: `{x, y}` is not `{(x, y)}`
 expect "ProofError"
     {x, y} = {(x, y)}

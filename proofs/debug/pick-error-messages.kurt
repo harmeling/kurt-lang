@@ -4,7 +4,7 @@
 ; the specific mistake is identifiable.
 load logic
 prop P
-arity P 1
+notation P_
 var x
 const f
 use exists x (P x)

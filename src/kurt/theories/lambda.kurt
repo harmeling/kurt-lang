@@ -9,13 +9,17 @@
 ; `abs A M`. This keeps context extension and abstraction entirely in ordinary Kurt rules.
 ;
 ; The theory additionally offers readable named terms `λ x M`. `λ` is a real Kurt binder, so
-; alpha-equivalent terms match, and beta uses Kurt's capture-avoiding `sub`. The current pure-Kurt
-; rule language does not express the full hypothetical premise of named abstraction conveniently;
-; the named typing conveniences below are therefore deliberately limited to sound cases.
+; alpha-equivalent terms match, and beta uses Kurt's capture-avoiding `sub`. The full typing rule
+; of named abstraction has a hypothetical premise, `(∀ y (Γ ⊢ y : A ⇒ Γ ⊢ (sub x y M) : B)) ⇒ Γ ⊢
+; (λ x M) : (fun A B)`, one line in Kurt (proofs/logic-encodings/hol-lambda.kurt states it without
+; contexts). It is not a rule here: each relation of this theory is a Lean inductive predicate whose
+; constructors are its rules (below), and that premise has `⊢` left of an implication, which Lean
+; refuses (not strictly positive); a named variable also has no place in the de Bruijn contexts.
+; The named typing conveniences below are therefore limited to the cases without it.
 
 sort type, term, index, ctx, typing
 
-arity fun 2, app 2, has 3, value 1, lambda 2, succ 1, at 1, abs 2, extend 2
+notation fun__, app__, has___, value_, lambda__, succ_, at_, abs__, extend__
 notation _reduces_ 15 15
 notation _steps_ 15 15
 notation _:_ 25 24

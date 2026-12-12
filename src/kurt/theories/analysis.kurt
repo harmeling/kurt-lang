@@ -38,7 +38,7 @@ use $c >= 0 ∧ $a <= $b  ⇒  $a * $c <= $b * $c    "le-mul-nonneg"
 
 ;; absolute value
 const abs
-arity abs 1
+notation abs_
 tex abs_ \left|$1\right|
 lean abs_ |$1|
 use $a >= 0  ⇒  abs($a) = $a                "abs-nonneg"
@@ -131,7 +131,7 @@ use (∀ $d > 0 ∃ $y ((sub $x $y %C) ∧ 0 < abs($y - $a) ∧ abs($y - $a) < $
 ;; long); continuity.kurt says continuity with it ("cont-tends"). For Lean they are proved, from
 ;; Mathlib's limits (`lean "label" ...` at the end of this file).
 const tends
-arity tends 4
+notation tends____
 binder tends                    ; the variable, the point and the limit (outside), then the body
 prop tends 0
 tex tends $4 \underset{$1 \to $2}{\longrightarrow} $3

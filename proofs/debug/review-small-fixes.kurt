@@ -2,7 +2,7 @@
 ; mark, invisible in most editors, which used to be a "scanning error" on line 1)
 load logic, equality, number
 prop P
-arity P 1
+notation P_
 
 ; `1.0` is the number `1` (it printed as `1`, but didn't match it)
 use P 1

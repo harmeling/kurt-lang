@@ -6,7 +6,7 @@
 load natural
 const A, B, P
 prop P
-arity P 1
+notation P_
 
 show (%X ⇔ %Y)  ⇔  (%X ⇒ %Y) ∧ (%Y ⇒ %X)       "iff-as-and"
 proof

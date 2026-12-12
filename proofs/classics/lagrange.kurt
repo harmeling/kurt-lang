@@ -151,7 +151,7 @@ qed
 
 ; the mapping h ↦ a ⋆ h, as a set of pairs (`arity shift 1`: `shift(a) h` is the mapping `shift(a)`
 ; applied to h, not `shift` with the two arguments a and h)
-arity shift 1
+notation shift_
 def shift($a) = {p ∈ H × coset($a) | ∃ h ∈ H (p = (h, $a ⋆ h))}       "shift"
 
 show $a ∈ G ∧ $h ∈ H  ⇒  ($h, $a ⋆ $h) ∈ shift($a)                     "shift-pair"
@@ -283,7 +283,7 @@ any c
 
 ; the cosets of the elements of a part T of G -- for T = G the set of all left cosets, whose number
 ; of elements is the index [G : H] -- and the parts of G that are unions of cosets
-arity cosets 1, saturated 1
+notation cosets_, saturated_
 def cosets($T) = {c ∈ Pow(G) | ∃ a ∈ $T (c = coset(a))}               "cosets"
 def saturated($T)  ⇔  $T ⊂ G ∧ ∀ a ∈ $T (coset(a) ⊂ $T)               "saturated"
 

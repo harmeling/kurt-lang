@@ -18,12 +18,8 @@ use $a ∈ G  ⇒  ∃ $b ∈ G ($a ⋆ $b = e)                                "
 show $a ∈ G ∧ $b ∈ G ∧ $a ⋆ $b = e  ⇒  $b ⋆ $a = e                   "left-inverse"
 proof
     assume $a ∈ G ∧ $b ∈ G ∧ $a ⋆ $b = e
-        $a ∈ G
-        $b ∈ G
         $a ⋆ $b = e                                     ; (i)
-        ∃ $c ∈ G ($b ⋆ $c = e)                          ; G4
-        pick c with c ∈ G ∧ $b ⋆ c = e
-            c ∈ G
+        pick c with c ∈ G ∧ $b ⋆ c = e                  ; G4
             $b ⋆ c = e                                  ; (ii)
             $b ⋆ $a ∈ G
             $b ⋆ $a = ($b ⋆ $a) ⋆ e                     ; G3
@@ -39,9 +35,7 @@ qed
 show $a ∈ G  ⇒  e ⋆ $a = $a                                          "left-neutral"
 proof
     assume $a ∈ G
-        ∃ $b ∈ G ($a ⋆ $b = e)                          ; G4
-        pick b with b ∈ G ∧ $a ⋆ b = e
-            b ∈ G
+        pick b with b ∈ G ∧ $a ⋆ b = e                  ; G4
             $a ⋆ b = e                                  ; (i)
             e ⋆ $a = ($a ⋆ b) ⋆ $a                      ; (i)
                    = $a ⋆ (b ⋆ $a)                      ; G1
@@ -53,13 +47,8 @@ qed
 show $a ∈ G ∧ $b ∈ G ∧ $c ∈ G ∧ $b ⋆ $a = $c ⋆ $a  ⇒  $b = $c        "left-unique"
 proof
     assume $a ∈ G ∧ $b ∈ G ∧ $c ∈ G ∧ $b ⋆ $a = $c ⋆ $a
-        $a ∈ G
-        $b ∈ G
-        $c ∈ G
         $b ⋆ $a = $c ⋆ $a                               ; (i)
-        ∃ $d ∈ G ($a ⋆ $d = e)                          ; G4
-        pick d with d ∈ G ∧ $a ⋆ d = e                  ; d is the inverse a⁻¹
-            d ∈ G
+        pick d with d ∈ G ∧ $a ⋆ d = e                  ; G4: d is the inverse a⁻¹
             $a ⋆ d = e                                  ; (ii)
             $b = $b ⋆ e                                 ; G3
                = $b ⋆ ($a ⋆ d)                          ; (ii)
@@ -74,13 +63,8 @@ qed
 show $a ∈ G ∧ $b ∈ G ∧ $c ∈ G ∧ $a ⋆ $b = $a ⋆ $c  ⇒  $b = $c        "right-unique"
 proof
     assume $a ∈ G ∧ $b ∈ G ∧ $c ∈ G ∧ $a ⋆ $b = $a ⋆ $c
-        $a ∈ G
-        $b ∈ G
-        $c ∈ G
         $a ⋆ $b = $a ⋆ $c                               ; (i)
-        ∃ $d ∈ G ($a ⋆ $d = e)                          ; G4
-        pick d with d ∈ G ∧ $a ⋆ d = e                  ; d is the inverse a⁻¹
-            d ∈ G
+        pick d with d ∈ G ∧ $a ⋆ d = e                  ; G4: d is the inverse a⁻¹
             $a ⋆ d = e                                  ; (ii)
             $b = e ⋆ $b                                 ; Theorem a (iv)
                = (d ⋆ $a) ⋆ $b                          ; Theorem a (iii)

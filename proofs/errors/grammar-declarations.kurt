@@ -7,7 +7,7 @@ notation _fac 82
 notation <_>
 const   c
 var     v
-arity   f 2
+notation f__
 
 ; a symbol can have one role only (an infix operator may also be prefix, like `-`)
 expect "EvalError"
@@ -36,12 +36,12 @@ expect "EvalError"
 ; a binder needs an arity of at least two, first, and isn't an operator
 expect "EvalError"
     binder g
-arity h 1
+notation h_
 expect "EvalError"
     binder h
 expect "EvalError"
     binder neg                      ; (an infix operator can be a binder, like set.kurt's `|`)
-arity b 2
+notation b__
 binder b
 expect "EvalError"
     prop b 0 1
@@ -185,3 +185,10 @@ prop el 0
 expect "EvalError"
     alias el plus
 true
+
+; an alias of an operator variable comes before its `var` (todo 111): after `var star` the variable is `_star_`,
+; and an alias written then would not be checked to behave as the variable
+notation _star_ 70 70
+var star
+expect "EvalError" "write the `alias ⋆ star` before the `var`"
+    alias ⋆ star

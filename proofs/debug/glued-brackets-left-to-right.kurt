@@ -1,0 +1,28 @@
+; A chain of glued brackets is read left to right (todo 114): `F(h)(a)` is `(F(h))(a)`, `F(h)` applied to `a`
+; -- a functional applied to a function, then to a point. Before, the second bracket attached to `h`:
+; `F (h a)`. A glued bracket after a space still binds first: `inv det(A)` is `inv (det(A))`.
+; And an application of an application is not merged into one call (todo 106 (b)): `(f(a))(b)` is `f(a)`
+; applied to `b`, so a rule about `$f($x)` takes `f(a)` for `$f`.
+load equality
+const F, h, a, f, b, c, inv, det, A
+
+use F(h)(a) = c
+(F(h))(a) = c                   ; the same term
+expect "ProofError"
+    F(h(a)) = c                 ; another term: `F` of `h(a)`
+
+use inv det(A) = c
+inv (det(A)) = c                ; the bracket after `det` binds first
+
+use f(a)(b)(c) = a
+((f(a))(b))(c) = a              ; left to right
+
+; no merging: `f(a)` applied to `b` is not the call `f a b`
+use (f(a))(b) = c
+f(a)(b) = c
+expect "ProofError"
+    f a b = c
+
+; a rule about an application, `$g($x)`, takes the application `f(a)` for `$g`
+use $g($x) = $g($x) "refl-app"
+f(a)(b) = f(a)(b)               ; by refl-app

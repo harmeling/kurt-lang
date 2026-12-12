@@ -52,7 +52,8 @@ matter; with the exercise's label, if it has one -- and says how it stands: `pro
 that rests on no `todo` and no error), `admitted` (a `todo` in its proof, or an error), `assumed`
 (`use`), `loaded` (from a file, not proved here) or `missing` (not there, changed, or withdrawn
 with `break`). The submission may add lemmas of its own, but may load only what the exercise
-loads (directly or through the scene): a file that states an answer is no proof. The report:
+loads (directly or through the scene; read from the `load` lines, the exercise isn't checked): a
+file that states an answer is no proof. The report:
 
     checked (strict)
     proved: (A says S) ∧ knight(A) ⇒ S
@@ -61,7 +62,9 @@ loads (directly or through the scene): a file that states an answer is no proof.
     NOT COMPLETE
 
 `COMPLETE` (exit code 0) needs a check without errors, every statement proved and nothing else
-loaded; otherwise `NOT COMPLETE` (exit code 1). Use the teacher's copy of the exercise, not the
+loaded. `NOT DECIDED` (exit code 2): nothing is wrong but lines that ran out of their budget
+(`--budget SECONDS`, 30 by default) -- no verdict, not counted against the student; a larger
+budget decides it. Otherwise `NOT COMPLETE` (exit code 1). Use the teacher's copy of the exercise, not the
 student's. From Python, the same questions are `CheckResult.proves(statement, label)`,
 `proof_of` and `loaded` (doc/kurt-ref.md §1).
 

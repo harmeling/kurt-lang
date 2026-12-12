@@ -7,8 +7,8 @@ load natural
 real n
 set b
 prop Q, R
-arity Q 1
-arity R 1
+notation Q_
+notation R_
 
 use ∀ n (Q n)                         ; (the place of `Q` takes any object, the fact the numbers)
 Q 3
@@ -19,7 +19,7 @@ expect "ProofError"
 
 ; a rule used backwards: its premise has a number variable
 prop T
-arity T 1
+notation T_
 use ∀ n (R n ⇒ T n)
 sandbox
     use R 2
@@ -48,7 +48,7 @@ sandbox
 
 ; a chain of `=`: each step is checked like a line, its values by their sorts
 const f
-arity f 1
+notation f_
 use ∀ n (f n = n)                     ; (`f` takes any object, the fact is about the numbers)
 f (f 3) = f 3
     = 3

@@ -410,6 +410,12 @@ tex Real \mathbb{R}
 lean Real member $1 = $1
 use $x ∈ Real  "real-all"
 
+; an object in `Real` is equal to a number (todo 103): the value `f(1)` of a mapping `f : Real → Real` has no sort
+; (doc/kurt-ref.md §5.2), but from `f(1) ∈ Real` ("apply-in") this gives a number equal to it: `pick y with y = f(1)`,
+; then `y + 1`. (`$obj` is any object, not a number; the counterpart of finite.kurt's "nat-number")
+any $obj
+use $obj ∈ Real  ⇒  ∃ $k ($k = $obj)                                     "real-number"
+
 use (∀ $n ($n ∈ $A ⇔ $n ∈ $B)) ∧ $A ⊂ Real ∧ $B ⊂ Real  ⇒  $A = $B   "ext-real"
 
 set Int                  ; the integers are a set (of numbers)
@@ -457,6 +463,7 @@ lean "int-add" intro a b h; obtain ⟨⟨m, rfl⟩, ⟨n, rfl⟩⟩ := And.intro
 lean "int-sub" intro a b h; obtain ⟨⟨m, rfl⟩, ⟨n, rfl⟩⟩ := And.intro ((k_mem_Int _).mp h.1) ((k_mem_Int _).mp h.2); exact (k_mem_Int _).mpr ⟨_, Int.cast_sub _ _⟩
 lean "int-mul" intro a b h; obtain ⟨⟨m, rfl⟩, ⟨n, rfl⟩⟩ := And.intro ((k_mem_Int _).mp h.1) ((k_mem_Int _).mp h.2); exact (k_mem_Int _).mpr ⟨_, Int.cast_mul _ _⟩
 lean "rat-sub-real" simp only [subset]; intro z hz; obtain ⟨x, rfl, _⟩ := k_numset_elem _ z hz; exact (k_mem_Real _).mpr rfl
+lean "real-number" intro x h; first | exact ⟨x, rfl⟩ | (obtain ⟨r, rfl, _⟩ := k_numset_elem _ x h; exact ⟨r, rfl⟩)
 lean "rat-add" intro a b h; obtain ⟨⟨p, rfl⟩, ⟨q, rfl⟩⟩ := And.intro ((k_mem_Rat _).mp h.1) ((k_mem_Rat _).mp h.2); exact (k_mem_Rat _).mpr ⟨_, Rat.cast_add _ _⟩
 lean "rat-sub" intro a b h; obtain ⟨⟨p, rfl⟩, ⟨q, rfl⟩⟩ := And.intro ((k_mem_Rat _).mp h.1) ((k_mem_Rat _).mp h.2); exact (k_mem_Rat _).mpr ⟨_, Rat.cast_sub _ _⟩
 lean "rat-mul" intro a b h; obtain ⟨⟨p, rfl⟩, ⟨q, rfl⟩⟩ := And.intro ((k_mem_Rat _).mp h.1) ((k_mem_Rat _).mp h.2); exact (k_mem_Rat _).mpr ⟨_, Rat.cast_mul _ _⟩

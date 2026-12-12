@@ -1,0 +1,11 @@
+; todo 126: the line `∃ y (y = g(1))` with `real y` crashed the search (an AssertionError in the
+; unifier: a bound variable of a rule, already mapped by its binder, met again as a pattern); now it
+; is refused as it should be -- `g(1)`, the value of an object, has no sort, so it is no witness for a
+; `real y` -- and with a witness of sort `real` it follows
+load number
+real y
+const g
+expect "ProofError"
+    ∃ y (y = g(1))
+use g(1) ∈ Real
+∃ y (y = g(1))

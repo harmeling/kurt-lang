@@ -24,7 +24,7 @@ load propositional, equality, logic, set
 notation _star_ 70 70
 alias ⋆ star            ; the word is the standard name, the symbol its alias (`⋆` is typed `\star`; doc/kurt-ref.md, `alias`)
 var star                ; (after the alias: an alias names a symbol, not a variable)
-arity iota 1            ; the inverse has one argument: `ι a`
+notation iota_          ; the inverse has one argument: `ι a`
 alias ι iota            ; (the word as for `λ`, lambda.kurt's `lambda`)
 var iota                ; the inverse, an operator variable like `⋆` (an operator is not an object, doc/kurt-ref.md §5.3)
 notation group(_,_,_,_)

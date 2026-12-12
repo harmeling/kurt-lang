@@ -15,7 +15,7 @@
 ; doc/kurt-soundness.md §8.11 -- so there is no synthetic token any more.)
 load set, logic
 prop P
-arity P 1
+notation P_
 const P, Nat
 expect "ProofError"
     forall $x in Nat  P $x

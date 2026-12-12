@@ -2,8 +2,8 @@
 ; used to give `false`, `P d` from `P c`, or `a = b`
 load number, logic
 prop P, Q
-arity P 1
-arity Q 1
+notation P_
+notation Q_
 const P, Q, a, b, c, d
 use P c
 
@@ -36,8 +36,8 @@ expect "ProofError"
 ; the witness of a `pick` never leaves the block, even if it is a "vocabulary" symbol; since
 ; operators are not objects (doc/kurt-ref.md §5.3), an operator `w` can't even be the witness: the
 ; type check stops `w = x` before the block rules are asked
-arity w 1
-expect "TypeError" "`w` is an operator without its arguments"
+notation w_
+expect "TypeError" "`w_` is an operator without its arguments"
     let x
         x = x
         ∃ $y ($y = x)

@@ -5,7 +5,7 @@
 ; of its own first. Found in proofs/classics/lambda-preservation.kurt ("ins-ins").
 load number
 const get, ins
-arity get 2, ins 3
+notation get__, ins___
 var A, G, B
 real n, c
 

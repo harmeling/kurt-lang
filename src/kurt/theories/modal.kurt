@@ -18,7 +18,7 @@ notation diamond_ 80
 notation proves_ 90
 notation _proves_ 10 10
 
-const imp, equiv, wedge, vee, neg, box, diamond, proves, bot, empty
+const imp, equiv, wedge, vee, neg, box, diamond, proves_, _proves_, bot, empty
 prop _proves_ 0, proves_ 0
 ; the words are the standard names, the symbols their aliases (doc/kurt-ref.md, `alias`) -- not
 ; `implies`, `and`, ... of the core and propositional.kurt: these are the connectives of the formulas

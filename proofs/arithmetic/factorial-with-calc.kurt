@@ -11,7 +11,7 @@ expect "ProofError"
     2! = 2 * 0!                 ; `2 - 1` is not `0`
 
 ; and a definition works with numbers directly
-arity f 1
+notation f_
 def f($x) = $x * $x
 f(3) = 9
 f(2) = 4

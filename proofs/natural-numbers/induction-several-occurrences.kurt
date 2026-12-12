@@ -3,7 +3,7 @@
 load natural
 default real                  ; `n` of `∀ n ∈ Nat` is a number: induction is about the numbers
 prop P
-arity P 2
+notation P__
 const P
 use (P 0 0) and (forall $n in Nat (P $n $n implies P ($n+1) ($n+1)))
 forall $n in Nat  P $n $n

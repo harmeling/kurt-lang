@@ -123,12 +123,13 @@ false
 
     def test_the_roles_of_sets_only_in_a_theory_of_kurt(self):
         # `builtin { } setbrackets` changes which terms `{ }` makes (since 2026-10-12): a role of
-        # the engine, not for a file of one's own; `setbuilder` needs an infix binder and the
-        # brackets of sets
+        # the engine, not for a file of one's own; `setbuilder` needs a binder shape with two holes in the
+        # brackets of sets, `{_|_}` (todo 104)
         self.assert_rejected('notation {_}\nbuiltin { } setbrackets\n', 'only be given by a theory that comes with Kurt')
-        self.assert_rejected('notation _|_ 10 10\nbinder |\nbuiltin _|_ setbuilder\n', 'only be given by a theory that comes with Kurt')
-        for source, text in (('notation _|_ 10 10\nbinder |\nbuiltin _|_ setbuilder\n', 'brackets of sets first'),
-                             ('notation {_}\nbuiltin { } setbrackets\nconst |\nbuiltin | setbuilder\n', 'infix binder'),
+        self.assert_rejected('notation {_}, {_|_}\nbinder {_|_}\nbuiltin {_|_} setbuilder\n', 'only be given by a theory that comes with Kurt')
+        for source, text in (('notation {_|_}\nbinder {_|_}\nbuiltin {_|_} setbuilder\n', 'in the brackets of sets'),
+                             ('notation {_}\nbuiltin { } setbrackets\nconst |\nbuiltin | setbuilder\n', 'a binder shape with two holes'),
+                             ('notation {_}\nnotation _|_ 10 10\nbinder |\nbuiltin { } setbrackets, _|_ setbuilder\n', 'a binder shape with two holes'),
                              ('notation {_}\nbuiltin { } setbrackets\nuse {} = {}\n', 'emptyset')):
             with self.subTest(source=source), tempfile.TemporaryDirectory() as folder:
                 Path(folder, 'roles.kurt').write_text(source, encoding='utf-8')     # trusted: found via `-p`

@@ -8,7 +8,7 @@ load natural
 ; a polymorphic rule over the numbers: "forall-elim" is written with `$$x`
 const Q
 prop Q
-arity Q 1
+notation Q_
 use ∀ n (n + 0 = n ⇒ Q n)           ; (`n` a number by `+`)
 4 + 0 = 4 ⇒ Q 4                      ; by "forall-elim", `$$x` the sort of `n`
 

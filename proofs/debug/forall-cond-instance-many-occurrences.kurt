@@ -5,7 +5,7 @@
 ; matched against it (found while proving "harmonic-block" in proofs/analysis/sequence-lemmas.kurt)
 load natural
 var n
-const g, h
+notation g_, h_    ; functions on the numbers (an object applied has no sort, todo 103)
 assume n ∈ Nat
     assume ∀ k ∈ Nat (k <= n ⇒ g(n+k) = h(n) + k*n)
         n <= n ⇒ g(n+n) = h(n) + n*n

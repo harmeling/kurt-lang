@@ -1,0 +1,28 @@
+; set.kurt's replacement (todo 116), opted into as the axiom of choice is: `use replacement(%F)`. The image of
+; a set A under a mapping g is a set: the y with y = g(x) for some x ∈ A. F speaks of the pair (x, y), here
+; `snd (x, y) = g(fst (x, y))`, which "fst" and "snd" turn into `y = g(x)`.
+load set
+const A, C, g
+set A, C, g
+use g : A → C
+use replacement(%F)
+
+; each x ∈ A has exactly one y, namely g(x)
+let x ∈ A
+    snd (x, g(x)) = g(x)                                   ; snd
+    fst (x, g(x)) = x                                      ; fst
+    snd (x, g(x)) = g(fst (x, g(x)))
+    let y
+        assume snd (x, y) = g(fst (x, y))
+            snd (x, y) = y                                 ; snd
+            fst (x, y) = x                                 ; fst
+            y = g(x)
+    ∀ y (snd (x, y) = g(fst (x, y)) ⇒ y = g(x))
+    snd (x, g(x)) = g(fst (x, g(x))) ∧ ∀ y (snd (x, y) = g(fst (x, y)) ⇒ y = g(x))
+    ∃! y (snd (x, y) = g(fst (x, y)))                      ; existsunique-intro
+∀ x ∈ A ∃! y (snd (x, y) = g(fst (x, y)))
+
+; so the values form a set: replacement for this F, then for this A
+∀ S ((∀ x ∈ S ∃! y (snd (x, y) = g(fst (x, y))))  ⇒  ∃ B ∀ y (y ∈ B ⇔ ∃ x ∈ S (snd (x, y) = g(fst (x, y)))))   ; replacement
+(∀ x ∈ A ∃! y (snd (x, y) = g(fst (x, y))))  ⇒  ∃ B ∀ y (y ∈ B ⇔ ∃ x ∈ A (snd (x, y) = g(fst (x, y))))
+∃ B ∀ y (y ∈ B ⇔ ∃ x ∈ A (snd (x, y) = g(fst (x, y))))

@@ -21,7 +21,7 @@ nat plus 0 1 2
 vec scale 0 2
 nat scale 1
 
-arity plus 2, scale 2
+notation plus__, scale__
 
 ; A sort property does not choose `const` or `var`.
 
@@ -44,7 +44,7 @@ any thing
 ; for good: to use a constant as a smaller sort, declare that first.
 
 const g
-arity g 1
+notation g_
 pos g_ 1                               ; `g` takes a `pos`
 const k
 use plus k k = k                      ; `k` is a `nat` from here on

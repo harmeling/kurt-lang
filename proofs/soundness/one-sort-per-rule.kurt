@@ -8,8 +8,8 @@ load natural
 any x, y
 real n, m
 prop P, Q
-arity P 1
-arity Q 1
+notation P_
+notation Q_
 const S
 
 ; "forall-cond-def": `∀ (sub $$x $$v %C) %P ⇔ ∀ $$w (... ⇒ ...)`

@@ -5,13 +5,13 @@ load logic
 ; 1. The rules "existsunique-intro", "-exists" and "-unique" are axioms of logic.kurt (a general
 ;    proof would need `sub`). Here each of them is derived for a predicate `P` from the
 ;    definition alone -- with a binder `eu` of our own that has only the defining axiom.
-arity  eu 2
+notation eu__
 binder eu
 prop   eu 0 2
 use (eu $x %A)  iff  exists $x (%A and (forall $y ((sub $x $y %A) implies ($y = $x))))  "eu-def"
 
 prop P
-arity P 1
+notation P_
 const a, b, c
 
 ; intro: P(a), and every y with P(y) is a
@@ -55,7 +55,7 @@ use ∀ y (P(y) ⇒ y = d)
 ∃! x P(x)
 ∃ x P(x)
 prop R
-arity R 1
+notation R_
 const e, f
 use ∃! x R(x)
 use R(e)
@@ -64,7 +64,7 @@ e = f
 
 ; 3. With a condition: `∃! x ∈ M Q(x)` is `∃! x (x ∈ M and Q(x))`.
 prop Q, in
-arity Q 1
+notation Q_
 notation _in_ 25 25
 const M
 use ∃! x (x in M and Q(x))
@@ -72,7 +72,7 @@ use ∃! x (x in M and Q(x))
 
 ; 4. Existence alone is not unique existence.
 prop S
-arity S 1
+notation S_
 use ∃ x S(x)
 expect "ProofError"
     ∃! x S(x)

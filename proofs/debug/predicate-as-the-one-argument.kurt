@@ -1,0 +1,29 @@
+; A predicate as an operator parameter (todo 115): a function symbol written with its hole, `P_`,
+; is the symbol itself, also as the one argument of a function symbol (`zeroprop P_`, `zeroprop(P_)`),
+; not only inside a tuple (`hold(P_, $a)`). The output writes it by its shape too: `zeroprop ev_`.
+load logic
+notation P_
+prop P_ 0
+var P
+notation ev_
+prop ev_ 0
+use ev 0
+
+; the one argument of a function symbol, with a space or in brackets
+notation zeroprop_
+def zeroprop P_ iff P 0
+zeroprop ev_
+zeroprop(ev_)
+
+; two arguments, and a tuple
+notation holdsat__
+def holdsat P_ $a iff P $a
+holdsat ev_ 0
+notation hold(_,_)
+def hold(P_, $a) iff P $a
+hold(ev_, 0)
+
+; the inferred place of `zeroprop` is no statement place: a statement there is an error
+prop A
+expect "TypeError" "is a statement where a term is required"
+    use zeroprop (A and A)

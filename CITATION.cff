@@ -10,8 +10,8 @@ authors:
   - family-names: Harmeling
     given-names: Stefan
     affiliation: TU Dortmund
-version: 0.14.0
-date-released: 2026-12-10
+version: 0.14.1
+date-released: 2026-12-12
 license: MIT
 url: "https://www.kurt-lang.org"
 repository-code: "https://github.com/harmeling/kurt-lang"

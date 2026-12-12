@@ -29,7 +29,7 @@ diff y 1 ((y * y + 1) ^ 3)                              ; by diff-chain
 
 ; the rules for functions `f`, `g` that are differentiable at 2
 const f, g
-arity f 1, g 1
+notation f_, g_
 use diff x 2 (f x)
 use diff x 2 (g x)
 diff x 2 (3 * f x)                                      ; by diff-scale

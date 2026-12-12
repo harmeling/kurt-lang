@@ -2,6 +2,6 @@
 ; on its own too, so it must check without an error. The fact must be labelled (exported) so `P`'s
 ; arity actually survives the `load` boundary -- otherwise there would be nothing left for
 ; arity-conflict-helper-b.kurt's own `arity P 2` to conflict with once loaded afterward.
-arity P 1
+notation P_
 prop P_
 use P $x implies P $x  "trivial"

@@ -17,5 +17,5 @@ expect "TypeError" "a binder ranges over terms"
 use %A ∨ ¬%A  "lem"
 use ∀ x (x = x)
 prop P
-arity P 1
+notation P_
 use ∀ x (P x ∨ ¬P x)

@@ -16,7 +16,7 @@ notation _+_ 65 65
 notation ab(_,_)
 const A, B, C, A1, B1, C1               ; the groups of the diagram
 const zA, zB, zC, zA1, zB1, zC1         ; their zeros
-arity f 1, g 1, f1 1, g1 1, α 1, β 1, γ 1    ; the maps
+notation f_, g_, f1_, g1_, α_, β_, γ_        ; the maps
 
 def ab($G, $z)  ⇔  ($z ∈ $G  ∧  (∀ $x ∈ $G ∀ $y ∈ $G ($x + $y ∈ $G))  ∧  (∀ $x ∈ $G ($x + $z = $x))
                    ∧  (∀ $x ∈ $G ∀ $y ∈ $G ($x + $y = $y + $x))

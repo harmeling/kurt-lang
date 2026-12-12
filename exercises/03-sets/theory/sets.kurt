@@ -45,7 +45,7 @@ proof
 qed
 
 const U
-arity compl 1
+notation compl_
 def compl($A) = U - $A                                      "complement"
 show $x ∈ compl($A) ⇔ $x ∈ U ∧ $x ∉ $A                     "in-complement"
 proof

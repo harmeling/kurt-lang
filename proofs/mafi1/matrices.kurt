@@ -7,7 +7,7 @@
 ; matrix, `T(A)` the transposed matrix, `inv A` the inverse.
 load field
 const Mat, GL, E, T, det
-arity T 1, det 1
+notation T_, det_
 
 use E ∈ Mat                                                          "E-in"
 use $A ∈ Mat ∧ $B ∈ Mat  ⇒  $A · $B ∈ Mat                            "Mat-times"

@@ -6,8 +6,8 @@
 ; forall-intro-rejects-leaked-constant.kurt for the `let` counterpart.
 load logic
 prop Q, P
-arity Q 1
-arity P 1
+notation Q_
+notation P_
 use exists x Q x
 expect "ProofError"          ; the block below must fail to close
     pick y with Q y

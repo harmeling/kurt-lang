@@ -1,0 +1,34 @@
+; todo 95: a description `the x P(x)` has the sort of its variable (logic.kurt's `builtin the description`),
+; not a sort of the symbol `the`: a number where `x` is a number, a set where `x` is a set. (Before, the
+; first use at a sorted place inferred that sort for `the` itself -- `real the ; sort inferred` -- so every
+; description was a number, and the set below a type error.) Sound since every sort is inhabited: the x
+; with P(x) is chosen within the sort of x.
+load logic, number, set
+calc on
+var n, X
+real n
+set X
+use ∃! n (n + 1 = 3)
+(the n (n + 1 = 3)) = (the n (n + 1 = 3))
+(the n (n + 1 = 3)) + 1 = 3
+
+use ∃! X (X = ∅)
+(the X (X = ∅)) = (the X (X = ∅))
+((the X (X = ∅)) = (the X (X = ∅))) ⇔ ((the X (X = ∅)) = ∅)
+(the X (X = ∅)) = ∅
+(the X (X = ∅)) ∪ ∅ = (the X (X = ∅)) ∪ ∅
+
+; the rule "the" is about the objects of the variable's sort: a set S with P(S) is not "the number n with P(n)"
+prop P 0
+arity P 1
+const S
+set S
+use ∃! n P(n)
+use P(S)
+expect "ProofError"
+    S = the n P(n)
+
+; a variable without a sort gives a description without one: not a number
+var y
+expect "TypeError"
+    (the y (y = 1)) + 1 = 2

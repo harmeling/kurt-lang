@@ -3,7 +3,7 @@
 ; (otherwise every number would be the limit) -- here both are simply assumed
 load analysis
 const f
-arity f 1
+notation f_
 
 sandbox
     use ∀ $e > 0 ∃ $d > 0 ∀ $y (($y > 0 ∧ 0 < abs($y - 0) ∧ abs($y - 0) < $d) ⇒ abs(f $y - 5) < $e)

@@ -2,7 +2,7 @@
 ; block, `use` still not -- the result would rest on the axiom
 load logic
 prop A, P
-arity P 1
+notation P_
 const c
 assume A
     def k iff P c

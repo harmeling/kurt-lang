@@ -7,8 +7,7 @@ calc on
 show converges n 0 (1 / n)
 proof
     let ε > 0                                       ; for every ε > 0 ...
-        ∃ N ∈ Nat (N > 1 / ε)                       ; ... Archimedes gives a natural number beyond 1/ε
-        pick N ∈ Nat ∧ N > 1 / ε
+        pick N ∈ Nat ∧ N > 1 / ε                    ; ... Archimedes gives a natural number beyond 1/ε
             let m ∈ Nat
                 assume m > N                        ; every m beyond N ...
                     m > 1 / ε                       ; ... is also beyond 1/ε,

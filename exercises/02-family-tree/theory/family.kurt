@@ -27,7 +27,7 @@ load logic, equality
 
 prop parent 0, female 0
 notation parent(_,_)
-arity female 1
+notation female_
 notation child(_,_), mother(_,_), father(_,_), grandparent(_,_), sibling(_,_), aunt(_,_)
 const parent, female
 

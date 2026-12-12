@@ -3,7 +3,7 @@
 ; (tests/test_export_lean.py)
 load logic, equality
 prop A, P
-arity P 1
+notation P_
 const P, c
 use P c
 
@@ -37,7 +37,7 @@ qed
 
 ; a local function
 const f
-arity f 1
+notation f_
 use ∀ z P f(z)
 show ∃ y P y
 proof

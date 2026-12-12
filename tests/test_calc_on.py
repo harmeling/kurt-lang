@@ -32,6 +32,14 @@ class TestCalcOn(unittest.TestCase):
         result = kurt.check_text('load number\ncalc on\nshow 2 + 3 = 5\nproof\n    2 + 3 = 5\n')
         self.assertTrue(result.ok, result.error)
 
+    def test_a_fact_as_written_is_cited_plainly(self):
+        # a line that repeats a fact as written is `by 2b`, not `by calc(2b)`; a computed one stays `calc` (todo 94)
+        result = kurt.check_text('load number\ncalc on\nconst x, e\nassume 0 < x and x < e / 3\n    x < e / 3\n'
+                                 'use x = (-5) * 5\nx = -25\n')
+        self.assertTrue(result.ok, result.error)
+        self.assertRegex(result.output, r'x < \(e / 3\) +; by 4b\n')
+        self.assertIn('; by calc(6)', result.output)
+
 
 if __name__ == '__main__':
     unittest.main()

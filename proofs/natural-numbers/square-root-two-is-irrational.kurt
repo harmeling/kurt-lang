@@ -45,7 +45,7 @@ proof
 qed
 
 ; the square root of 2: what the proof needs of it
-arity sqrt 1
+notation sqrt_
 use sqrt 2 * sqrt 2 = 2      "sqrt-two"
 use sqrt 2 > 0               "sqrt-two-positive"
 

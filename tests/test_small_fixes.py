@@ -130,7 +130,7 @@ class TestSmallFixes(unittest.TestCase):
             result = kurt.check_text('load propositional\nprop P\narity P 2\nuse not P\n')
         self.assertEqual(err.getvalue(), '')
         self.assertIn('TypeError', result.error or '')
-        self.assertIn('(the line was read as `not P`)', result.error or '')
+        self.assertIn('(the line was read as `not P__`)', result.error or '')
 
 if __name__ == '__main__':
     unittest.main()

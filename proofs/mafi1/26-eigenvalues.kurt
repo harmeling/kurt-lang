@@ -3,7 +3,7 @@
 ; "Sei f: V → V ein Endomorphismus."
 load 06-subspaces
 const f
-arity f 1
+notation f_
 use $x ∈ V  ⇒  f($x) ∈ V                                             "f-map"
 use $x ∈ V ∧ $y ∈ V  ⇒  f($x + $y) = f($x) + f($y)                   "f-additive"
 use $a ∈ K ∧ $x ∈ V  ⇒  f($a · $x) = $a · f($x)                      "f-homogeneous"
@@ -13,16 +13,13 @@ notation eigenvector(_,_)
 def eigenvector($v, $l)  ⇔  f($v) = $l · $v ∧ $v ≠ 0                 "eigenvector"
 
 ; Definition: the eigenspace E_λ = Kern(f - λ Id)
-arity E 1
+notation E_
 def E($l) = { $v ∈ V | f($v) = $l · $v }                             "eigenspace"
 
 ; Satz: λ ≠ μ ⇒ E_λ ∩ E_μ = {0}
 show $l ∈ K ∧ $m ∈ K ∧ $l ≠ $m  ⇒  E($l) ∩ E($m) = {0}               "eigenspaces-meet"
 proof
     assume $l ∈ K ∧ $m ∈ K ∧ $l ≠ $m
-        $l ∈ K
-        $m ∈ K
-        $l ≠ $m
         let v
             ; "⇒"
             assume v ∈ E($l) ∩ E($m)

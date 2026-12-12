@@ -1,0 +1,54 @@
+; `set h(_)` declares that the values of the mapping object `h` are sets (todo 103): an application of
+; an object has no sort of its own, so without it `x ∈ h(x)` is a type error. The declaration is a
+; claim about `h`, sound only where `h` ranges over (or is chosen among) the objects whose values all
+; lie in the sort: before anything is said about `h`, never for a bound variable, and a fact about a
+; variable `h` with it holds only for instances whose values have that sort too
+; (doc/kurt-kernel.md §8.1)
+load set
+var A, h, x
+set h
+set h(_)
+var Y
+set Y
+use ∃ Y (Y = h(x))  "a-set-value"
+
+; an instance must be a mapping object whose values are sets as well: `∃ Y (Y = k(x))` is a statement
+; (`k(x)` stands at no sorted place), but false where a value of `k` is no set
+const g, k
+set g, k
+set g(_)
+∃ Y (Y = g(x))
+expect "ProofError"
+    ∃ Y (Y = k(x))
+; the same for a fact without a binder: `P` has no sorted place, so `P(k(x))` is a statement, but the
+; fact "p-values" holds only for the objects whose values are sets
+notation P_
+prop P_ 0
+use P(h(x))  "p-values"
+P(g(x))
+expect "ProofError"
+    P(k(x))
+; and without the declaration, `k(x)` has no place among the sets
+expect "TypeError"
+    x ∈ k(x)
+; (not through a variable of no such declaration either)
+var m
+expect "TypeError"
+    m(x) ∈ m(x)
+; a bound variable has no sort of its values, also with the name `h`
+expect "TypeError"
+    ∀ h (x ∈ h(x))
+; the declaration comes before anything is said about the object
+const c
+use c = c
+expect "EvalError" "already used"
+    set c(_)
+; only for an object: a function symbol's values are declared with the place 0
+notation p_
+expect "EvalError" "no mapping object"
+    set p(_)
+; once
+const d
+set d(_)
+expect "EvalError" "already have the sort"
+    set d(_)

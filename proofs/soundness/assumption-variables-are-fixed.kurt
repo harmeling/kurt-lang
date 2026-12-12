@@ -3,7 +3,7 @@
 ; from `P c` anything like `P d` (doc/kurt-soundness.md §8.15). The same for a statement variable `%A`.
 load propositional
 prop P
-arity P 1
+notation P_
 const P, c, d
 
 show P $x implies (P $x ∨ P $y)

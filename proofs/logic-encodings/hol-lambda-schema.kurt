@@ -1,0 +1,50 @@
+; hol-lambda-schema.kurt -- hol-lambda.kurt with its rules written as schemas: the bound variable of
+; `lam` is `$x`, not a declared variable (todo 117). The rules then say nothing of the sort of `$x`;
+; the first use of `lam` gives its variable place one (`tm lam 0 1 ; sort inferred`): in "beta" from
+; the `sub $x N M` with `N` a `tm`. So the rule is about `lam` over the `tm`s, like the binders it is
+; used for (`lam x (ap x x)`, its `x` a `tm` by its places). Before, the rule's binder was over all
+; objects and was never matched with one over `tm` (`can not derive`).
+load propositional, equality, logic
+
+sort ty, tm
+arity fn 2, ap 2, has 2, lam 2
+prop has__ 0
+binder lam
+const o, fn, ap, has, I
+ty o
+ty fn__ 0 1 2
+tm ap__ 0 1 2, I
+ty has__ 2
+tm has__ 1
+var A, B
+ty A, B
+var M, N
+tm M, N
+
+use has I (fn A A)                                                         "t-I"
+use ap (lam $x M) N = sub $x N M                                          "beta"
+use (∀ $y (has $y A ⇒ has (sub $x $y M) B)) ⇒ has (lam $x M) (fn A B)    "t-lam"
+
+; beta-conversion, by the equation
+ap (lam x (ap x x)) I = ap I I
+
+; the identity: the body is the bound variable
+show has (lam x x) (fn A A)
+proof
+  let u
+    assume has u A
+      has u A
+  has (lam x x) (fn A A)
+qed
+
+; the combinator K as a lambda term
+show has (lam x (lam y x)) (fn A (fn B A))
+proof
+  let u
+    assume has u A
+      let v
+        assume has v B
+          has u A
+      has (lam y u) (fn B A)
+  has (lam x (lam y x)) (fn A (fn B A))
+qed

@@ -64,7 +64,7 @@ sym   and                                    ; `A and B` is the same as `B and A
 ; existential` -- without `load logic` there are no quantifiers, and no `let`/`pick`.
 
 ;; substitution operator
-arity  sub 3                                 ; operator for substitutions
+notation sub___                              ; operator for substitutions
 binder sub                                   ; first arg must be a variable that is bound
 
 ; The minimal core deliberately has no aliases. `propositional.kurt` supplies the familiar aliases for

@@ -1,7 +1,7 @@
 ; a declaration about an existing operator names it by its shape (`lean _+_ ...`, `builtin -_ negate`): the token alone is
 ; an error that says the shape -- `-` is two operators, `_-_` and `-_` (doc/kurt-ref.md §4.1)
 notation _plus_ 60 60, minus_ 72, _minus_ 60 60, _bang 82
-arity f 1
+notation f_
 
 expect "EvalError" "`_plus_`, not by its token `plus`"
     tex plus \oplus

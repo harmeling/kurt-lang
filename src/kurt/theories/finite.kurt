@@ -10,12 +10,10 @@
 ; elements has at most n; subsets, unions and bijective images of finite sets are finite. See
 ; proofs/classics/lagrange.kurt for Lagrange's theorem, |G| = [G : H] · |H|, built on them.
 ;
-; Why `hassize(A, n)` is a relation and there is no `card(A)`, "the number of elements of A": a
-; `def` is conservative because it names a term or a formula that already exists (doc/kurt-ref.md
-; §6.2), and Kurt has no term for "the n with hassize(A, n)" -- no description operator (ι, or
-; Hilbert's ε) -- and for an infinite A there is no such n at all. `card` would have to be a `use`,
-; `finite(A) ⇒ hassize(A, card(A))`, an axiom (conservative, by "hassize-unique", but not checked
-; as a `def` is). The relation says the same without one: "A has n elements" instead of "|A| = n".
+; `hassize(A, n)` is a relation, and `size(A)` is "the n with hassize(A, n)", a `def` with logic.kurt's
+; description operator `the` (a number, as its variable is): "size-of" says that it is that n where A has n
+; elements. For an infinite A there is no such n, and nothing is said about `size(A)` -- so a statement
+; about `size(A)` needs `hassize(A, n)` first, and the relation stays the way to say "A has n elements".
 ;
 ; One axiom: "nat-number", a natural number is a number. A fact gives no sort (doc/kurt-ref.md §5.2):
 ; an object x with x ∈ Nat may be any object for the checker, and the number reasoning about it
@@ -37,7 +35,7 @@ use $x ∈ Nat  ⇒  ∃ $k ($k = $x)                                          "
 ; injective, surjective and bijective mappings (of set.kurt: `f : A → B`, applied `f(x)`) -- each
 ; of a tuple (`arity`: in Lean a function of its components)
 notation injective(_,_), surjective(_,_,_), bijection(_,_,_), hassize(_,_)
-arity below 1, finite 1
+notation below_, finite_
 def injective($m, $A)  ⇔  ∀ x ∈ $A ∀ y ∈ $A ($m x = $m y  ⇒  x = y)                 "injective"
 def surjective($m, $A, $B)  ⇔  ∀ y ∈ $B ∃ x ∈ $A ($m x = y)                          "surjective"
 def bijection($m, $A, $B)  ⇔  $m : $A → $B ∧ injective($m, $A) ∧ surjective($m, $A, $B)   "bijection"
@@ -913,6 +911,31 @@ proof
         ∀ $P ∀ $j (hassize($P, $k) ∧ hassize($P, $j)  ⇒  $k = $j)
         hassize($X, $k) ∧ hassize($X, $n)  ⇒  $k = $n
         $k = $n
+qed
+
+; the number of elements of a set: `size(X)`, the n with hassize(X, n) (logic.kurt's description operator `the`;
+; a number, as its variable `$k` is). For an infinite X nothing is said about it: "size-of" needs hassize(X, n)
+notation size_
+real size_ 0
+def size($X) = the $k hassize($X, $k)                                  "size"
+show hassize($X, $n)  ⇒  size($X) = $n                                 "size-of"
+proof
+    let X, n
+        set X
+        real n, k
+        assume hassize(X, n)
+            let k
+                assume hassize(X, k)
+                    hassize(X, k) ∧ hassize(X, n)
+                    k = n                                      ; hassize-unique
+            ∀ k (hassize(X, k) ⇒ k = n)
+            hassize(X, n) ∧ ∀ k (hassize(X, k) ⇒ k = n)
+            ∃! k hassize(X, k)                                 ; existsunique-intro
+            (n = the k hassize(X, k)) ⇔ hassize(X, n)          ; the
+            n = the k hassize(X, k)
+            size(X) = the $k hassize(X, $k)                    ; size
+            size(X) = the k hassize(X, k)
+            size(X) = n
 qed
 
 show ($X ∪ $Y) ∪ $Z = $X ∪ ($Y ∪ $Z)                                  "union-assoc"

@@ -4,7 +4,7 @@
 ; rejected the step (a `KernelError`, found by the differential run, SLURM 115536, seven variants)
 load natural
 prop P
-arity P 1
+notation P_
 real w
 use ∃ x (P x)                        ; (`x` over all objects)
 expect "TypeError" "the witness `w` is declared `real`"

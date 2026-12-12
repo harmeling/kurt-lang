@@ -134,6 +134,37 @@ class TestGrading(unittest.TestCase):
         self.assertIn('not complete', report)
         self.assertIn('withdrew the claim', report)
 
+    def test_the_loads_of_the_exercise_are_read_from_its_text(self):
+        # todo 70 d: the grader doesn't check the exercise to learn what it loads; it reads its `load` lines and those
+        # of the files they load -- the same files a check of the exercise loads
+        exercise = EXERCISES / '07-induction' / '3-sums-and-powers.kurt'
+        given = kurt.check_file(str(exercise), session=kurt.Session(kurt.RunConfig(paths=(str(exercise.parent / 'theory'),), search_cwd=False)))
+        self.assertEqual(grade_exercise.static_loads(exercise, (str(exercise.parent / 'theory'),)), {os.path.realpath(f) for f in given.loaded})
+
+    def test_the_grader_uses_the_certificates(self):
+        # todo 105: `RunConfig.kurtc` is off by default (the command line has it on), so the grader searched every line
+        # of the theories again under the student's budget -- divisibility.kurt's slowest step took over 30 s under load
+        from unittest import mock
+        seen = []
+        real = kurt.check_file
+        def spy(path, session=None):
+            seen.append(session.config.kurtc if session is not None else None)
+            return real(path, session=session)
+        with mock.patch.object(grade_exercise.kurt, 'check_file', spy):
+            grade_exercise.grade(self.exercise, self.exercise)
+        self.assertEqual(seen, [True])
+
+    def test_a_load_the_exercise_does_not_have_is_refused(self):
+        import tempfile
+        text = self.exercise.read_text(encoding='utf-8')
+        with tempfile.TemporaryDirectory() as tmp:
+            solution = Path(tmp) / 'solution.kurt'
+            solution.write_text(text.replace('load theory/island\n', 'load theory/island\nload number\n', 1), encoding='utf-8')
+            complete, report = grade_exercise.grade(self.exercise, solution)
+        self.assertFalse(complete)
+        self.assertIn('which the exercise does not -- not allowed', report)
+        self.assertIn('number.kurt', report)
+
     def test_the_grader_does_not_search_its_working_directory(self):
         # a graded file found `.kurt` files where the teacher ran the grader (todo 46, 2026-10-15)
         import tempfile

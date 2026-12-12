@@ -7,7 +7,7 @@
 ; role `universal`, so the word is harmless: a fact with it is just a fact, and nothing follows
 ; from it by instantiation.
 prop A
-arity A 1
+notation A_
 const a
 use forall x (A x)               ; `forall` applied to `x` and `A x`: just a formula
 expect "ProofError"

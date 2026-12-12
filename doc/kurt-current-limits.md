@@ -65,10 +65,12 @@ one actual limit found so far.
   named `λ x M` does this. The payoff is real: alpha-equivalence and capture-avoiding substitution
   come for free from Kurt's own matching and `sub`, with no hand-written de Bruijn machinery.
 
-`lambda.kurt` uses both at once, and that's the tell. The named `λ`'s own header says why it stops
-short of a fully general typing rule: *"the current pure-Kurt rule language does not express the
-full hypothetical premise of named abstraction conveniently."* The same wall blocks induction, for
-the same reason.
+`lambda.kurt` uses both at once, and that's the tell. The named `λ` stops short of a fully general
+typing rule. Its header used to say that the rule language "does not express the full hypothetical
+premise of named abstraction conveniently"; since 2026-12-11 (todo 117) it says that the premise is one
+line in Kurt (proofs/logic-encodings/hol-lambda.kurt, also in the `$x` form, hol-lambda-schema.kurt),
+and is left out because lambda.kurt's relations are Lean inductive predicates, for which such a premise
+is not strictly positive. Induction is the harder wall (§2.5; what does hold, §2.6).
 
 ### 2.2 A complication found by testing it: the two encodings currently share one sort
 
@@ -325,6 +327,33 @@ over the *shape* of the body (it is `x`; it doesn't contain `x`; it is `app F x`
 formula. Together with §2.3 this settles it: general theorems about named terms are not expressible;
 over the de Bruijn presentation they are (proofs/classics/lambda-preservation.kurt, §5).
 
+### 2.6 Induction opened with a name: sound, and usable (2026-12-11, todo 118)
+
+§2.5's obstacle is the `lam` case: over a body `M` and its variable `x`, `M` can't depend on `x`, and
+an induction hypothesis about an open body can't be written. Tested: a case over the lam-terms
+themselves, first-order, that opens a lam-term with a *name*. Names are a sort `nm` of their own,
+with `v : nm → tm`, and `open (lam $x M) $y = sub $x $y M` opens (one `sub`, not nested):
+
+    use (sub $s leaf %A) ∧ (∀ n sub $s (v n) %A) ∧ (∀ P ∀ Q ((sub $s P %A) ∧ (sub $s Q %A) ⇒ sub $s (ap P Q) %A))
+        ∧ (∀ L ((lamterm L) ∧ (∀ n sub $s (open L (v n)) %A) ⇒ sub $s L %A))  ⇒  ∀ $t sub $s $t %A   "ind"
+
+with `use lamterm (lam $x M)`. What holds:
+
+- **Sound**, by induction on the size, in the model of the closed terms up to renaming of bound
+  variables: `lam x M` is the term that binds x in M, `open (lam x M) t` is M with t for x, `lamterm`
+  holds of the lam-terms, and `open L (v n)` of a lam-term has the size of its body. Opening with *any*
+  term instead of a name is not: `open (lam x x) y` is `y`, so the case for `lam x x` holds for every
+  property, and the rule would prove it for every term.
+- **Usable** for a theorem about all terms: "every term is a leaf, a name, an application or a
+  lam-term" is proved with it (proofs/logic-encodings/term-induction-names.kurt).
+- **§2.5's attack fails**: "every lam-term is a constant function" would need, in the `lam` case, that
+  a lam-term is `lam z c`; `lamterm L` says nothing about the shape of `L` (its inversion `lamterm L
+  ⇒ ∃ x ∃ M (L = lam x M)` would need an `M` that depends on `x`: no formula).
+- **What it doesn't give**: a theorem about the body of a *particular* `lam x M` still goes through
+  `open` with a name; properties that need the body as a function of `x` for every term (typing with
+  substitution, §2.3) stay out of reach. The induction is about the shape of terms, the names stand
+  for the bound variable.
+
 ## 3. Not a limit: second-order logic needs nothing but `sort`
 
 A natural question in the same spirit: quantify over individuals *and* over sets of individuals —
@@ -509,7 +538,7 @@ elements". Lagrange's theorem, "lagrange": `hassize(G, N) ∧ hassize(H, K) ⇒ 
 l) ∧ N = l * K)`, by induction on j: every union of cosets T with i <= j elements has i = l · K, with
 l the number of its cosets (take one coset out: i - K elements left, one coset fewer). Two traps: a
 function whose value is a mapping, `shift(a) h`, is read as `shift a h` (one curried call) unless
-`arity shift 1` is declared (doc/kurt-ref.md §3.1); and since a fact gives no sort, an element `x ∈
+`arity shift 1` is declared or it is written `shift(a)(h)` (doc/kurt-ref.md §3.1); and since a fact gives no sort, an element `x ∈
 below(n)` is any object for the checker -- finite.kurt's one axiom, "nat-number" (`x ∈ Nat ⇒ ∃ k (k =
 x)`, a theorem in the Lean model), gives the number equal to it.
 

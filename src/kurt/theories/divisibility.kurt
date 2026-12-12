@@ -14,7 +14,7 @@ default real              ; every symbol of this file is a number, except where 
 
 ;; even and odd numbers
 prop even, odd
-arity even 1, odd 1
+notation even_, odd_
 def even $m  iff  ∃ $k ($k ∈ Nat ∧ $m = 2 * $k)       "even-def"
 def odd $m   iff  ∃ $k ($k ∈ Nat ∧ $m = 2 * $k + 1)   "odd-def"
 
@@ -175,8 +175,9 @@ proof
         even $m                                        ; or-elim
 qed
 
-;; divisibility
+;; divisibility, `a divides b` or `a | b` (inside `{x ∈ A | ...}`, after the `|` of the set-builder, todo 104)
 notation _divides_ 20 20
+alias | divides
 prop _divides_ 0
 tex _divides_ $1 \mid $2
 def $a divides $b  ⇔  ∃ $k ($k ∈ Nat ∧ $b = $a * $k)       "divides"

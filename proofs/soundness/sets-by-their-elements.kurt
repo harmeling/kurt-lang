@@ -1,5 +1,5 @@
 ; sets by their elements, `{a}`, `{a, b}`, and the set-builder `{x ∈ A | P}` are three different
-; kinds of terms (set.kurt's `builtin { } setbrackets, | setbuilder`, since 2026-10-12): before, all
+; kinds of terms (set.kurt's `builtin { } setbrackets, {_|_} setbuilder`, since 2026-10-12, the shape `{_|_}` since todo 104): before, all
 ; were the bracket `{ }` around one expression, so the rule "singleton", `$x ∈ {$y} ≡ $x = $y`,
 ; also read the inside of a set-builder as the element `$y`, and Kurt proved `false` in four lines
 ; (dev/design-sets-and-brackets.md, section 1):
@@ -11,7 +11,7 @@ load set
 const a, b, c
 
 ; the inside of a set-builder is no term of its own any more
-expect "ParseError" "only inside"
+expect "ParseError" "is a part of `{_|_}`"
     (z ∈ ∅ | z = z) ∈ {z ∈ ∅ | z = z}
 ; the set-builder is an element of its singleton, but not of itself, and of nothing in ∅
 {z ∈ ∅ | z = z} ∈ {{z ∈ ∅ | z = z}}                               ; by singleton

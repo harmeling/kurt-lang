@@ -137,6 +137,19 @@ class TestReplay(KurtcTestCase):
         self.run_file(path)
         self.assertEqual(kurtc.stat().st_mtime_ns, stamp)            # (the replay gives the same certificates: not written again)
 
+    def test_a_line_proved_with_its_outer_forall_replays(self):
+        # `∀ x (P x)` by "and-elim" from a conjunction that contains it with its `∀`: the certificate's goal keeps the `∀`
+        # (the search tries the line with it last), and the next run replays it for the line as a whole -- until 2026-12-12
+        # only the line without its `∀`s was replayed, so the whole search ran again (set.kurt 373-374: 0.46 s of `load number`)
+        path = self.write('whole.kurt', 'load logic\nprop P, Q\narity P 1\nconst P, Q\n'
+                                        'use (∀ x (P x)) ∧ Q\n∀ y (P y)\n')
+        self.run_file(self.write('warm.kurt', 'load logic\n'))
+        out1, searches1 = self.count_searches(path, 'match_all_theory')
+        out2, searches2 = self.count_searches(path, 'match_all_theory')
+        self.assertEqual(out1, out2)
+        self.assertGreater(searches1, 0)
+        self.assertEqual(searches2, 0)
+
     def test_a_line_rewriting_two_places_replays_with_its_step(self):
         # `multi_rewrite`: the line with one place rewritten is a step (`5a`), and the line's
         # certificate cites it

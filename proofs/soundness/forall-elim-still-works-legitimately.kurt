@@ -4,7 +4,7 @@
 ; universally-quantified fact must still instantiate at a specific value.
 load logic
 prop P
-arity P 1
+notation P_
 const P, c
 
 use ∀ $x P $x

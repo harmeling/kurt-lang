@@ -2,7 +2,7 @@
 load vectorspace
 const V
 use vectorspace(V)                                                  "V-vectorspace"
-arity subspace 1
+notation subspace_
 
 ; two facts about ∅, for (U1): set.kurt's "nonempty-element", "element-nonempty"
 
@@ -13,35 +13,27 @@ def subspace($U)  ⇔  $U ⊂ V ∧ $U ≠ ∅ ∧ (∀ $x ∈ $U ∀ $y ∈ $U 
 show subspace($U) ∧ $x ∈ $U  ⇒  $x ∈ V                              "U-in-V"
 proof
     assume subspace($U) ∧ $x ∈ $U
-        subspace($U)
         $U ⊂ V ∧ $U ≠ ∅ ∧ (∀ $y ∈ $U ∀ $z ∈ $U ($y + $z ∈ $U)) ∧ (∀ $a ∈ K ∀ $y ∈ $U ($a · $y ∈ $U))
         $U ⊂ V
         ∀ $c ($c ∈ $U  implies  $c ∈ V)
-        $x ∈ $U
         $x ∈ V
 qed
 
 show subspace($U) ∧ $x ∈ $U ∧ $y ∈ $U  ⇒  $x + $y ∈ $U               "U2"
 proof
     assume subspace($U) ∧ $x ∈ $U ∧ $y ∈ $U
-        subspace($U)
         $U ⊂ V ∧ $U ≠ ∅ ∧ (∀ $v ∈ $U ∀ $w ∈ $U ($v + $w ∈ $U)) ∧ (∀ $a ∈ K ∀ $v ∈ $U ($a · $v ∈ $U))
         ∀ $v ∈ $U ∀ $w ∈ $U ($v + $w ∈ $U)
-        $x ∈ $U
         ∀ $w ∈ $U ($x + $w ∈ $U)
-        $y ∈ $U
         $x + $y ∈ $U
 qed
 
 show subspace($U) ∧ $a ∈ K ∧ $x ∈ $U  ⇒  $a · $x ∈ $U                "U3"
 proof
     assume subspace($U) ∧ $a ∈ K ∧ $x ∈ $U
-        subspace($U)
         $U ⊂ V ∧ $U ≠ ∅ ∧ (∀ $v ∈ $U ∀ $w ∈ $U ($v + $w ∈ $U)) ∧ (∀ $b ∈ K ∀ $v ∈ $U ($b · $v ∈ $U))
         ∀ $b ∈ K ∀ $v ∈ $U ($b · $v ∈ $U)
-        $a ∈ K
         ∀ $v ∈ $U ($a · $v ∈ $U)
-        $x ∈ $U
         $a · $x ∈ $U
 qed
 
@@ -51,7 +43,6 @@ proof
     assume subspace($U)
         $U ⊂ V ∧ $U ≠ ∅ ∧ (∀ $v ∈ $U ∀ $w ∈ $U ($v + $w ∈ $U)) ∧ (∀ $a ∈ K ∀ $v ∈ $U ($a · $v ∈ $U))
         $U ≠ ∅                                          ; (U1)
-        ∃ $x ($x ∈ $U)
         pick x with x ∈ $U
             x ∈ V
             0 · x = 0                                   ; computed on the slide: zero-times-vector
@@ -63,8 +54,6 @@ qed
 show subspace($U) ∧ $x ∈ $U  ⇒  - $x ∈ $U                            "U-minus"
 proof
     assume subspace($U) ∧ $x ∈ $U
-        subspace($U)
-        $x ∈ $U
         $x ∈ V
         - 1 ∈ K
         (- 1) · $x = - $x                               ; computed on the slide: minus-one-times-vector
@@ -158,8 +147,6 @@ qed
 show subspace($U) ∧ subspace($W)  ⇒  subspace($U ∩ $W)               "intersection-subspace"
 proof
     assume subspace($U) ∧ subspace($W)
-        subspace($U)
-        subspace($W)
         ; U ∩ W ⊂ V
         let c
             assume c ∈ $U ∩ $W

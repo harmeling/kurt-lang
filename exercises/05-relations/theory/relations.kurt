@@ -39,7 +39,7 @@
 load set
 
 notation reflexive(_,_), equivalence(_,_), order(_,_), class(_,_,_)
-arity symmetric 1, transitive 1, antisymmetric 1
+notation symmetric_, transitive_, antisymmetric_
 prop reflexive(_,_) 0, symmetric_ 0, transitive_ 0, antisymmetric_ 0, equivalence(_,_) 0, order(_,_) 0
 
 def reflexive($R, $A) ⇔ ∀ x ∈ $A ((x, x) ∈ $R)                                     "reflexive"

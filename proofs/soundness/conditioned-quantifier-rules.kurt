@@ -6,8 +6,8 @@
 load number, logic
 calc on
 prop P, Q
-arity P 1
-arity Q 2
+notation P_
+notation Q__
 const c
 
 sandbox

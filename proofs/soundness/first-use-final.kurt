@@ -19,7 +19,7 @@ use z = z
 use z + 0 = z                     ; `z` is a number from here on
 sort vec
 const h
-arity h 1
+notation h_
 vec h_ 1
 expect "TypeError" "but here it is used as `vec`"
     use h(z) = h(z)               ; `z` is a number, not a vector
@@ -40,7 +40,7 @@ pick w with w ∈ A
 ; a polymorphic rule gives no sort: `Q c` is no use of `c` as a number or a set
 const Q, c
 prop Q
-arity Q 1
+notation Q_
 use ∀ n (n + 0 = n ⇒ Q n)
 use Q c
 info c

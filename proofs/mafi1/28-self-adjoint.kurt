@@ -8,14 +8,7 @@ use $v ∈ V ∧ $w ∈ V  ⇒  ⟨f($v), $w⟩ = ⟨$v, f($w)⟩               
 show $l ∈ K ∧ $m ∈ K ∧ $l ≠ $m ∧ $v ∈ V ∧ $w ∈ V ∧ eigenvector($v, $l) ∧ eigenvector($w, $m)  ⇒  orthogonal($v, $w)   "eigenvectors-orthogonal"
 proof
     assume $l ∈ K ∧ $m ∈ K ∧ $l ≠ $m ∧ $v ∈ V ∧ $w ∈ V ∧ eigenvector($v, $l) ∧ eigenvector($w, $m)
-        $l ∈ K
-        $m ∈ K
-        $l ≠ $m
-        $v ∈ V
-        $w ∈ V
-        eigenvector($v, $l)
         f($v) = $l · $v ∧ $v ≠ 0
-        eigenvector($w, $m)
         f($w) = $m · $w ∧ $w ≠ 0
         f($v) = $l · $v
         f($w) = $m · $w
@@ -48,13 +41,8 @@ qed
 show $l ∈ K ∧ $v ∈ V ∧ eigenvector($v, $l) ∧ $u ∈ V ∧ orthogonal($u, $v)  ⇒  orthogonal(f($u), $v)   "eigenvector-perp-invariant"
 proof
     assume $l ∈ K ∧ $v ∈ V ∧ eigenvector($v, $l) ∧ $u ∈ V ∧ orthogonal($u, $v)
-        $l ∈ K
-        $v ∈ V
-        eigenvector($v, $l)
         f($v) = $l · $v ∧ $v ≠ 0
         f($v) = $l · $v
-        $u ∈ V
-        orthogonal($u, $v)
         ⟨f($u), $v⟩ = ⟨$u, f($v)⟩
                     = ⟨$u, $l · $v⟩
                     = $l · ⟨$u, $v⟩

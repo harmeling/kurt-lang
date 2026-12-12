@@ -38,7 +38,7 @@
 ; change it.
 load set
 notation _⋆_ 70 70
-arity inv 1
+notation inv_
 const G, e, ⋆, inv
 
 use $a ∈ G ∧ $b ∈ G  ⇒  $a ⋆ $b ∈ G                                  "closed"

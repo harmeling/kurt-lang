@@ -13,7 +13,7 @@
 load natural
 default real                  ; `n` of `∀ n ∈ Nat` is a number: induction is about the numbers
 prop P
-arity P 1
+notation P_
 const P
 
 use (P 0) and (forall $n in Nat (P $n implies P ($n+1)))   "base-and-step"

@@ -1,0 +1,12 @@
+; With `calc on`, a line that repeats a fact as written is cited as that fact, `by 11b`, not computed,
+; `by calc(11b)` (todo 94): the plain citation where both work. A line that differs from the fact
+; only by what the calculator computes is still `calc` of it.
+load analysis
+calc on
+const x
+let ε > 0
+    assume 0 < abs(x - 2) ∧ abs(x - 2) < ε / 3
+        abs(x - 2) < ε / 3              ; by 8b, as written
+        0 < abs(x - 2)                  ; by 8a
+use x = (-5) * 5
+x = -25                                 ; by calc(11): computed

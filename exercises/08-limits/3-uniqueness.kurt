@@ -9,7 +9,7 @@
 
 load theory/limits
 const a, L, M
-arity a 1
+notation a_
 
 ; (a) Only 0 is smaller in absolute value than every e > 0. (`$x` is any number: after this part,
 ;     Kurt uses the fact for any term in place of `$x`, e.g. for `L - M` in (c).)
@@ -27,13 +27,13 @@ qed
 ;     gives `∃ $n ∈ Nat ($n > N)`, and `pick n ∈ Nat and n > N` takes it. Then
 ;     L - M = (L - a(n)) + (a(n) - M) ("sub-split"), and abs(L - a(n)) = abs(a(n) - L)
 ;     ("abs-sub-sym").
-show converges(a, L) ∧ converges(a, M) ⇒ ∀ $e > 0 (abs(L - M) < $e)
+show converges(a_, L) ∧ converges(a_, M) ⇒ ∀ $e > 0 (abs(L - M) < $e)
 proof
     todo
 qed
 
 ; (c) The limit is unique.
-show converges(a, L) ∧ converges(a, M) ⇒ L = M
+show converges(a_, L) ∧ converges(a_, M) ⇒ L = M
 proof
     todo
 qed

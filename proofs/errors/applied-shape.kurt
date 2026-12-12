@@ -1,0 +1,8 @@
+; an operator with its holes applied to an operator with its holes, `-_(-_(1))`: the inner one is read without
+; its argument, the message says that a shape names an operator and how to apply it (todo 96)
+load number
+expect "TypeError" "`-_` is the shape of an operator, which names it"
+    -_(-_(1)) = 1
+expect "TypeError" "to apply it, write its arguments in its holes"
+    not_(not_(true)) iff true
+-(-1) = 1

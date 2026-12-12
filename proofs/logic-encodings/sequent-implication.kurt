@@ -6,9 +6,9 @@
 notation _→_ 30 29
 notation ⊢_ 90
 notation _⊢_ 10 10
-arity extend 2
+notation extend__
 
-const →, ⊢, extend, empty
+const →, ⊢_, _⊢_, extend, empty
 prop _⊢_ 0, ⊢_ 0
 
 var A, B, Γ

@@ -3,7 +3,7 @@
 ; Kontraposition and the "Andere nützliche Formeln" are in 11a-proofs.kurt and tautologies.kurt.
 load 11a-proofs, set
 const P
-arity P 1
+notation P_
 
 ; "Noch mehr nützliche Formeln" (i): ¬∀x P(x) ⇔ ∃x ¬P(x)
 show ¬(∀ x P(x))  ⇔  ∃ x ¬P(x)                                       "not-forall"
@@ -89,7 +89,7 @@ qed
 
 ; "Kontraposition": the two forms of injectivity of f: A → B are the same
 const f
-arity f 1
+notation f_
 
 ; contraposition, with x ≠ y for ¬(x = y) (read as the same, equality.kurt's `inline`)
 show ($a ≠ $b ⇒ $c ≠ $d)  ⇔  ($c = $d ⇒ $a = $b)                     "contraposition-neq"

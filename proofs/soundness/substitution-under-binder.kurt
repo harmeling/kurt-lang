@@ -2,7 +2,7 @@
 ; binder binds `$z`, while the outer binder's `$x` remains free in its body until instantiation.
 
 load logic
-arity P 2
+notation P__
 prop P__ 0
 const a
 

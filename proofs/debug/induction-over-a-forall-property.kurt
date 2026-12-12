@@ -5,14 +5,14 @@
 ; for the property.) The same makes a rule concluding `∀ $t %P` usable, not only `∀ $s (sub $t $s %P)`.
 load logic
 const leaf, c
-arity node 2
+notation node__
 prop R
-arity R 2
+notation R__
 var M, Q, l, r
 
 ; trees: the structural induction, with the conclusion `∀ M %P`
 prop S
-arity S 2
+notation S__
 use (sub M leaf %P) ∧ (∀ l ∀ r (sub M l %P ∧ sub M r %P ⇒ sub M (node l r) %P))  ⇒  ∀ M %P   "tree-induction-2"
 use S leaf c                                                          "S-leaf"
 use ∀ l ∀ r ((S l c) ∧ (S r c)  ⇒  S (node l r) c)                    "S-node"

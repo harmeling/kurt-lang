@@ -2,7 +2,7 @@
 ; replacing the `∈` of `∀ $k ∈ Nat`), instead of failing with an EvalError
 load natural
 const sum
-arity sum 3
+notation sum___
 binder sum
 use (sum x (0, 0) x) = 0
 use ∀ $k ∈ Nat  ($k = $k)

@@ -8,7 +8,7 @@ any x, y
 real n, m
 set u
 prop P
-arity P 1
+notation P_
 
 ; restriction: from all objects to the numbers, and from the sets to the numbers
 sandbox

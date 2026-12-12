@@ -4,7 +4,7 @@
 ; specific instance `Q c` must not count as `forall $x (Q $x)`.
 load propositional
 prop Q, R, S
-arity Q 1
+notation Q_
 const c
 use ((forall $x (Q $x)) and R) implies S   "ax"
 use R

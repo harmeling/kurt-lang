@@ -10,7 +10,7 @@
 ; wrongly *rejected* with `got ['x', 'x']` naming `x` as a disallowed new symbol on the RHS.
 load logic
 prop Q
-arity Q 1
+notation Q_
 const z
 use Q z
 def p iff forall x Q x

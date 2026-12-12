@@ -4,7 +4,7 @@
 ; (a derived fact used to get the dependent reading of a rule's `$T`, see `POSTULATED`)
 load logic, equality
 const Q
-arity Q 3
+notation Q___
 binder Q
 use (Q $v $a $c) = $c     "q-const"
 let c

@@ -282,7 +282,7 @@ class TestBudgets(unittest.TestCase):
             result = json.loads(done.stdout)
             self.assertEqual((result['error_kind'], result['error_line'], result['exhausted'], result['cancelled']),
                              ('ResourceError', SLOW_LINE, True, False))
-            self.assertEqual([e['error_kind'] for e in result['events'] if e['kind'] == 'error'], ['ResourceError'])
+            self.assertEqual([e['error_kind'] for e in result['events'] if e['kind'] == 'undecided'], ['ResourceError'])   # (no verdict: its own kind, todo 70 c)
             done = subprocess.run([sys.executable, str(PROJECT_ROOT / 'src' / 'kurt' / 'kurt.py'), '--no-kurtc', '--budget', str(COLD_BUDGET), path],
                                   capture_output=True, text=True, cwd=tmp)
             self.assertEqual(done.returncode, 1)
@@ -323,7 +323,7 @@ class TestBudgets(unittest.TestCase):
         server.texts[uri], server.versions[uri] = SLOW, 1
         server.check(uri)
         published = [m for m in lsp_messages(writer) if m.get('method') == 'textDocument/publishDiagnostics']
-        errors = [d for d in published[-1]['params']['diagnostics'] if d['severity'] == 1]
+        errors = [d for d in published[-1]['params']['diagnostics'] if d['severity'] == 2]     # (no verdict: a warning, todo 70 c)
         self.assertEqual(len(errors), 1)
         self.assertEqual(errors[0]['range']['start']['line'], SLOW_LINE - 1)
         self.assertTrue(errors[0]['message'].startswith(f'ResourceError: the search for this line stopped after {COLD_BUDGET:g} s, its budget'), errors[0]['message'])
@@ -397,8 +397,31 @@ class TestBudgets(unittest.TestCase):
             self.assertNotIn('can not derive', report)
             done = subprocess.run([sys.executable, str(PROJECT_ROOT / 'scripts' / 'grade_exercise.py'), '--budget', str(GRADER_BUDGET), exercise, solution],
                                   capture_output=True, text=True, cwd=tmp)
-            self.assertEqual(done.returncode, 1, done.stderr)
+            # (no verdict, todo 70 c: not counted against the student -- its own outcome, exit code 2)
+            self.assertEqual(done.returncode, 2, done.stderr)
             self.assertIn('not decided', done.stdout)
+            self.assertEqual(done.stdout.strip().splitlines()[-1], 'NOT DECIDED')
+            verdict, _ = grade_exercise.graded(grade_exercise.Path(exercise), grade_exercise.Path(solution), budget=GRADER_BUDGET)
+            self.assertEqual(verdict, grade_exercise.NOT_DECIDED)
+            # (a solution with a real error besides is not complete)
+            with open(solution, 'w', encoding='utf-8') as f:
+                f.write('load scene\nshow G\nproof\n    G\nqed\nA0 ) A1\n')       # (a `ParseError`)
+            verdict, _ = grade_exercise.graded(grade_exercise.Path(exercise), grade_exercise.Path(solution), budget=GRADER_BUDGET)
+            self.assertEqual(verdict, grade_exercise.NOT_COMPLETE)
+
+    def test_a_line_without_a_verdict_is_an_event_of_its_own(self):
+        # todo 70 c: `--json` calls it `undecided` (not `error`), the editors show a warning, not an error
+        result = session(time_limit=BUDGET).check_text(SLOW)
+        self.assertEqual([e['kind'] for e in result.events if e.get('error_kind') == 'ResourceError'], ['undecided'])
+        self.assertNotIn('error', [e['kind'] for e in result.events])
+        server = kurt.LanguageServer(io.BytesIO(), io.BytesIO())
+        server.budget = BUDGET
+        uri = 'file:///tmp/undecided.kurt'
+        server.texts[uri], server.versions[uri] = SLOW, 1
+        server.check(uri, 1)
+        published = [m for m in lsp_messages(server.writer) if m.get('method') == 'textDocument/publishDiagnostics']
+        severities = [d['severity'] for d in published[-1]['params']['diagnostics'] if 'ResourceError' in d['message']]
+        self.assertEqual(severities, [2])
 
     def test_the_library_has_the_default_budget_too(self):
         # `check_text` without a `RunConfig` had no budget (a garbled statement could keep the search busy

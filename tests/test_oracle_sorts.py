@@ -62,13 +62,22 @@ class TestOracleSorts(unittest.TestCase):
         text = 'load set\nconst x, A\nuse ((∀ X ∈ Pow(A) (x ∈ X)) ∧ {x} ∈ Pow(A)) ⇒ x ∈ {x}  "inst"\n'
         self.assertTrue(instance_valid(text, 'inst'))
 
-    def test_an_applied_mapping_has_the_sort_of_the_mapping(self):
-        # `f L` of a mapping `f` (`set f`) is a set, as Kurt reads it: a binder over the sets reaches
+    def test_an_applied_mapping_has_the_declared_sort_of_its_values(self):
+        # `f L` of a mapping `f` with `set f(_)` is a set, as Kurt reads it: a binder over the sets reaches
         # its value (the instance of "forall-cond-elim" in proofs/classics/knaster-tarski.kurt, which
-        # the oracle refuted with `f L` a value of `any`)
-        text = 'load set\nset f\nconst A, L\nuse ((∀ X ∈ Pow(A) (X ⊂ A)) ∧ f L ∈ Pow(A)) ⇒ f L ⊂ A  "inst"\n'
+        # the oracle refuted with `f L` a value of `any`; since todo 103 the value of an object has no sort
+        # without the declaration)
+        text = 'load set\nset f\nset f(_)\nconst A, L\nuse ((∀ X ∈ Pow(A) (X ⊂ A)) ∧ f L ∈ Pow(A)) ⇒ f L ⊂ A  "inst"\n'
         self.assertTrue(instance_valid(text, 'inst'))
 
+
+    def test_backwards_implication_and_inequality_are_modelled(self):
+        # `⇐` and `≠` are the operators `_invimplies_` and `_neq_` (their names since `notation`, a92d03bf): the
+        # oracle read them as random relations and refuted propositional.kurt's "invimplies-def" in
+        # proofs/soundness/load-prop-invimplies-syntax-and-def-survive.kurt (job 129492)
+        text = 'load equality\nprop A, B\nconst a, b\nuse (A ⇒ B) ⇒ (B ⇐ A)  "inv"\nuse (a ≠ b) ⇔ ¬(a = b)  "neq"\n'
+        self.assertTrue(instance_valid(text, 'inv'))
+        self.assertTrue(instance_valid(text, 'neq'))
 
 class TestOracleArithmetic(unittest.TestCase):
     # with arithmetic (the calculator's `+`, `<`, `∈ Nat`): the numbers are the rationals

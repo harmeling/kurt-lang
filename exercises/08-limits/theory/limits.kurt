@@ -4,17 +4,17 @@
 ; number; declare it with `const a` and `arity a 1`, and write its terms `a(n)`. A sequence
 ; given by a formula, a(n) = 1 / n, is a premise of the exercise: `(∀ n ∈ Nat (a(n) = 1 / n))`.
 ;
-;     converges(a, L)     the sequence a converges to L (L is the limit of a)
+;     converges(a_, L)     the sequence a converges to L (L is the limit of a)
 ;     abs(x)              the absolute value |x| (from analysis.kurt)
 ;     Nat                 the natural numbers 0, 1, 2, ... (from natural.kurt)
 ;
 ; The definition (for every ε > 0, from some point N on, all terms are closer to L than ε):
 ;
-;     "converges-def"   converges(a, L) ⇔ ∀ e > 0 ∃ N ∀ n ∈ Nat (n > N ⇒ abs(a(n) - L) < e)
+;     "converges-def"   converges(a_, L) ⇔ ∀ e > 0 ∃ N ∀ n ∈ Nat (n > N ⇒ abs(a(n) - L) < e)
 ;
-; To prove `converges(a, L)`, prove the right side: `let e > 0`, find an N (a number, it needn't
+; To prove `converges(a_, L)`, prove the right side: `let e > 0`, find an N (a number, it needn't
 ; be natural), and prove `∀ n ∈ Nat (n > N ⇒ ...)` with `let n ∈ Nat` and `assume n > N`.
-; To use `converges(a, L)`, get the right side, instantiate it at your ε (it needs `ε > 0` as a
+; To use `converges(a_, L)`, get the right side, instantiate it at your ε (it needs `ε > 0` as a
 ; fact), and `pick N with ∀ n ∈ Nat (...)`.
 ;
 ; Tools (with number.kurt, the laws of numbers, and analysis.kurt, the rules of abs):
@@ -48,7 +48,7 @@ prop converges(_,_) 0
 ; the limit of a sequence -- the sequence is an operator (`arity a 1`, `a(n)`), so its place is an
 ; operator variable `σ` (an operator is not an object, doc/kurt-ref.md §5.3)
 var σ
-arity σ 1
+notation σ_
 use converges((σ), $L) ⇔ ∀ $e > 0 ∃ $N ∀ $n ∈ Nat ($n > $N ⇒ abs(σ($n) - $L) < $e)   "converges-def"
 
 ; the Archimedean property of the real numbers

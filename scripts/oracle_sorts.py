@@ -205,7 +205,7 @@ def role(kb, op: str) -> str:
         if kb.has_role(op, r):
             return r
     return {k.AND_SYMBOL: 'and', k.IMPL_SYMBOL: 'implies', 'true': 'true', 'existsunique': 'unique',
-            'neq': 'neq', 'invimplies': 'invimplies'}.get(op, '')
+            '_neq_': 'neq', '_invimplies_': 'invimplies'}.get(op, '')     # (the operators' names of `notation`: `_neq_`, not `neq`)
 
 
 def evaluate(e: k.Expr, m: Model, env: dict, kb) -> object:

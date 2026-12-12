@@ -16,7 +16,7 @@ let X ∈ Pow(A)
 ; ... with any condition, not only a relation (found by the differential run, ~/.cache/kurt-os
 ; fuzz_sorts.py, 2026-10-19: `real x` before `let x with P(x)` gave a `KernelError`)
 prop P
-arity P 1
+notation P_
 real y
 let y with P(y)
     P(y)

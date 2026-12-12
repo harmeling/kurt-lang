@@ -26,7 +26,8 @@ class TestStrictMode(unittest.TestCase):
     def test_rejects_unproven_statements(self):
         for source in ['prop A\nuse A\n', 'prop A\ntodo A\n', 'notation _lt_ 20 20\nprop _lt_ 0\nchain lt\n',
                        'notation _plus_ 60 60\nbuiltin _plus_ add\n',       # a `calc` binding is like an axiom
-                       'notation _plus_ 60 60\nsym plus\n', 'notation _plus_ 60 60\nflat plus\n']:   # so are `sym` and `flat`
+                       'notation _plus_ 60 60\nsym plus\n', 'notation _plus_ 60 60\nflat plus\n',   # so are `sym` and `flat`
+                       'load set\nconst f\nset f(_)\n']:     # and the sort of the values of a mapping (todo 103)
             with self.subTest(source=source), tempfile.TemporaryDirectory() as tmp:
                 with self.assertRaises(kurt.KurtException) as caught:
                     self.check(source, tmp)

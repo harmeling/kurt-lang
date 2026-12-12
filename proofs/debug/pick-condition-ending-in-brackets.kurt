@@ -4,7 +4,7 @@
 ; dedents"). Found by the consistency check of tutorial lesson 09 (2026-10-09).
 load logic, number
 prop P, Q
-arity P 1
+notation P_
 const P, Q
 use exists $x > 0 P($x)
 use forall $x ((($x > 0) and P($x)) implies Q)

@@ -138,6 +138,58 @@ class TestCannotUnify(unittest.TestCase):
                         self.assertEqual(next(unify_exprs_with_patterns([(e, p)], State.empty(), self.kb), None), None)
         self.assertGreater(clashes, 1000)
 
+    def test_every_clash_fails_in_the_unifier_with_calc(self):
+        # with `calc on` (2026-12-11; before, the checks were off): a term of the pattern with an
+        # operation of the calculator at its top may compute (`may_compute`: `$x times 2` with `$x := 1`
+        # is `2`, `0 plus a` is `a`), the expression doesn't -- also with `e_computes` (the pattern
+        # first, `cannot_conclude`), and with a state whose blocked variable `$y` keeps itself, so that
+        # `$y times b` computes to nothing (`could_compute`)
+        self.kb.add_infix("eq", 20, 20)
+        self.kb.add_sym("eq")
+        self.kb.bind_builtin("_eq_", "eq")
+        self.kb.add_infix("times", 70, 70)
+        self.kb.add_flat("times")
+        self.kb.add_sym("times")
+        self.kb.bind_builtin("_plus_", "add")
+        self.kb.bind_builtin("_times_", "multiply")
+        self.kb.calc = True
+        leaves: list[Expr] = [sym("a"), sym("b"), Token(label="INT", value=0), Token(label="INT", value=1),
+                              Token(label="INT", value=2), sym("$x"), sym("$y")]
+        def terms(depth: int) -> list[Expr]:
+            if depth == 0:
+                return list(leaves)
+            smaller = terms(depth - 1)
+            few = smaller[:7] + [t for t in smaller if isinstance(t, list)][:3]
+            result = list(smaller)
+            for t in few:
+                result.append(app("f", t))
+                for u in few[:5]:
+                    result.append(app("_plus_", t, u))
+                    result.append(app("_times_", t, u))
+                    result.append(app("_eq_", t, u))
+            return result
+        all_terms = terms(2)
+        states = [State.empty(), State({}, frozenset({"$y"}), frozenset())]
+        clashes = 0
+        for e in all_terms:
+            for p in all_terms:
+                for s in states:
+                    if cannot_unify(e, p, self.kb, s=s):
+                        clashes += 1
+                        with self.subTest(e=expr_str(e, self.kb), p=expr_str(p, self.kb), s=s):
+                            self.assertEqual(next(unify_exprs_with_patterns([(e, p)], s, self.kb), None), None)
+                    if cannot_unify(p, e, self.kb, e_computes=True, s=s):
+                        clashes += 1
+                        with self.subTest(e=expr_str(e, self.kb), p=expr_str(p, self.kb), s=s, e_computes=True):
+                            self.assertEqual(next(unify_exprs_with_patterns([(e, p)], s, self.kb), None), None)
+        self.assertGreater(clashes, 1000)
+        # and some that do compute
+        two = Token(label="INT", value=2)
+        self.assertFalse(cannot_unify(two, app("_times_", sym("$x"), two), self.kb))
+        self.assertFalse(cannot_unify(sym("a"), app("_plus_", sym("$x"), sym("a")), self.kb))
+        self.assertTrue(cannot_unify(two, app("_times_", sym("$y"), sym("b")), self.kb, s=states[1]))
+        self.assertFalse(cannot_unify(two, app("_times_", sym("$y"), sym("b")), self.kb, s=states[0]))
+
 
 if __name__ == '__main__':
     unittest.main()

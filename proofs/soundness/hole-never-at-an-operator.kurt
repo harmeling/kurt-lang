@@ -13,20 +13,20 @@
 load propositional, equality
 const c
 prop R 0 1              ; `R` takes a statement
-arity R 1
+notation R_
 expect "TypeError" "`_=_` is an operator without its arguments"
     use R ((not (not _=_)) c c) "r="
 
 ; the same with a `prop` operator of its own
 prop P
-arity P 2
-expect "TypeError" "`P` is an operator without its arguments"
+notation P__
+expect "TypeError" "`P__` is an operator without its arguments"
     use R ((not (not P)) c c) "rp"
 ; and the other way (`%A := S`, `%b := ¬¬S`)
 prop S
-arity S 2
+notation S__
 use R (S c c) "rs"
-expect "TypeError" "`S` is an operator without its arguments"
+expect "TypeError" "`S__` is an operator without its arguments"
     R ((not (not S)) c c)
 
 ; the hole at an argument still works: `%b := P c c`, `%a := ¬¬(P c c)`
@@ -57,11 +57,11 @@ prop _sim_ 0
 ; mapping of set.kurt (proofs/set-theory/function-extensionality.kurt). Since todo 32 the same
 ; holds for predicate symbols: `U ⇔ V` with `arity U 1` is a type error
 const f, g
-arity f 1, g 1
-expect "TypeError" "`f` is an operator without its arguments"
+notation f_, g_
+expect "TypeError" "`f_` is an operator without its arguments"
     use f = g "fg"
 prop U, V
-arity U 1, V 1
-expect "TypeError" "`U` is an operator without its arguments"
+notation U_, V_
+expect "TypeError" "`U_` is an operator without its arguments"
     use U ⇔ V "uv"
 ; (stated for their arguments, it does: `∀ x (U x ⇔ V x)`, with `load logic`)

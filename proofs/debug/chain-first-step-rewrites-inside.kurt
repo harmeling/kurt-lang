@@ -4,7 +4,7 @@
 load equality, logic, set
 const G, e, a
 notation _⋆_ 70 70
-arity inv 1
+notation inv_
 use $a ∈ G  ⇒  inv($a) ⋆ $a = e                     "left-inverse"
 use $a ∈ G  ⇒  e ⋆ $a = $a                          "left-neutral"
 use a ∈ G

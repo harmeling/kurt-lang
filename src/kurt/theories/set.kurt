@@ -30,8 +30,8 @@ lean Obj ZFSet
 
 ; syntax
 notation _in_ 25 25      ; element
-notation _|_ 10 10       ; separator for set comprehension
-binder   |               ; `{ $z ∈ $A | P $z }` binds `$z`, like `∀ $z ∈ $A ...`
+; the set-builder `{ $z ∈ $A | P $z }` is a shape of its own, `{_|_}`, read with the curly brackets
+; (below): a binder, its first hole binds `$z`, like `∀ $z ∈ $A ...`; `|` is no symbol of its own
 notation _subset_ 18 18      ; subset
 notation _superset_ 18 18    ; superset: `A ⊃ B` is read as `B ⊂ A` (the `inline` below)
 notation _notin_ 25 25       ; not an element: `x ∉ A` is read as `not (x ∈ A)`
@@ -49,20 +49,20 @@ alias    ⊇ superset
 alias    ∉ notin
 alias    ∪ union
 alias    ∩ intersect
-notation {_}             ; curly brackets
-; sets written with braces: `{a, b, c}` by its elements, `{x ∈ A | P}` by a property (the
+notation {_}, {_|_}      ; curly brackets, and the set-builder
+binder   {_|_}           ; sets written with braces: `{a, b, c}` by its elements, `{x ∈ A | P}` by a property (the
 ; set-builder), `{}` the empty set -- three different kinds of terms, so that the rule for `{$y}`
 ; ("singleton") reads neither a set-builder nor a list as one element
-builtin { } setbrackets, _|_ setbuilder
+builtin { } setbrackets, {_|_} setbuilder
 ; `map A B` is the *set* of all mappings from A to B (in LaTeX `B^A`), and `f : A → B` says that `f` is
 ; one of them: it is read as `f ∈ map A B` (the `inline` below). `:` and `→` are parts of this one
 ; shape, no symbols of their own: `x : A` and `A → B` alone are errors (lambda.kurt's `M : A` is another shape, `_:_`)
-arity    map 2
+notation map__
 alias    → to            ; (the ASCII name: `f : A to B`)
 notation _:_→_ 25 25     ; as tightly as `∈`: `f : A → B ∧ g : B → C`, `g ∘ f : A → C`
 ; `calc on` decides `3 ∈ Nat` for a set that is bound to the calculator (natural.kurt's `calc Nat naturals`)
 builtin _in_ element
-notation _cross_ 45 45   ; Cartesian product
+notation _cross_ 45 44   ; Cartesian product, right associative (since 45>44): `A × B × C` is `A × (B × C)`, as a triple is ("triple")
 alias    × cross
 
 ; the sorts: the places that are sets -- the right of `∈`, both sides of `⊂`, the results of the
@@ -78,7 +78,7 @@ set _cross_ 0 1 2
 set      map__ 0 1 2
 set      Pow 0 1         ; the power set
 set      { 0             ; `{a, b}`, `{x ∈ A | P}`: a set, its elements anything
-set _|_ 0                ; the set-builder `{x ∈ A | P}`: a set, its variable anything
+set {_|_} 0              ; the set-builder `{x ∈ A | P}`: a set, its variable anything
 set      ( 0             ; the pair `(a, b)`: a set (Kuratowski), its components anything
 ; the elements of `map A B` and of `Pow(A)` are sets, but a fact or a position says nothing about the sort of
 ; an element (todo 35): a proof that needs `c ∈ Pow(A)` as a set says so, `set c`
@@ -234,9 +234,12 @@ qed
 ; are equal if their components are.
 use ($a, $b) = ($c, $d)  ≡  $a = $c ∧ $b = $d                      "pair-eq"
 use ($a, $b, $c) = ($d, $e, $f)  ≡  $a = $d ∧ $b = $e ∧ $c = $f    "triple-eq"
+; a triple is the pair of its first component and the pair of the other two (todo 106 a): so
+; `(a, b, c) ∈ A × B × C` by "product" twice, and a mapping on `A × B × C` takes `f(a, b, c)`
+use ($a, $b, $c) = ($a, ($b, $c))                                  "triple"
 const fst, snd
-arity fst 1
-arity snd 1
+notation fst_
+notation snd_
 ; (`fst`, `snd` without a sort: of anything -- `fst c` of a `let c` in a proof about all objects
 ; mustn't make `c` a set; for an object that is no pair, they are some object, as in Lean)
 use fst($a, $b) = $a                                              "fst"
@@ -436,6 +439,14 @@ qed
 ; element of each A ∈ F.
 def AC  ⇔  ∀ $F ((∀ $A ∈ $F ∃ $x ($x ∈ $A))  ⇒  ∃ $B ∃ $h ($h : $F → $B ∧ ∀ $A ∈ $F ($h($A) ∈ $A)))   "axiom-of-choice"
 
+; replacement, defined but not assumed (as `AC`, todo 116): a file that wants it says `use replacement(%F)`,
+; for every formula F at once (a schema: `%F` is free), and `kurt --foundation` names that line. Where F
+; relates each x ∈ A to exactly one y, the y's form a set B -- the image of A, `{g(x) | x ∈ A}` for
+; `g(x) = y`. F speaks of the pair (x, y) (`sub $p (x, y) %F`, an instance reads `snd (x, y) = g(fst (x, y))`);
+; with nested `sub` (todo 122) it will speak of x and y themselves
+prop replacement 0 1
+def replacement(%F)  ⇔  ∀ A ((∀ x ∈ A ∃! y (sub $p (x, y) %F))  ⇒  ∃ B ∀ y (y ∈ B ⇔ ∃ x ∈ A (sub $p (x, y) %F)))   "replacement"
+
 ;; the rules as theorems of Mathlib (see the `lean` declarations above): the sets are those of
 ;; Mathlib's model of ZFC, so every rule is a theorem there -- separation too, for every property;
 ;; the tactics don't name the variables (`intros`): Kurt orders them its own way
@@ -448,6 +459,7 @@ lean "union" intros; simp only [ZFSet.mem_union]; try exact or_comm
 lean "power-set" intros; simp only [ZFSet.mem_powerset, ZFSet.subset_def, subset]
 lean "pair-eq" intros; exact ZFSet.pair_inj
 lean "triple-eq" intros; simp only [ZFSet.pair_inj]
+lean "triple" intros; rfl
 lean "fst" have key : ∀ a b : Obj, Classical.epsilon (fun a_ => ∃ b_, ZFSet.pair a b = ZFSet.pair a_ b_) = a := fun a b =>
 lean "fst"   (ZFSet.pair_inj.mp (Classical.epsilon_spec (p := fun a_ => ∃ b_, ZFSet.pair a b = ZFSet.pair a_ b_) ⟨a, b, rfl⟩).choose_spec).1.symm
 lean "fst" intros; apply key

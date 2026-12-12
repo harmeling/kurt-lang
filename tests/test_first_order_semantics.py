@@ -55,8 +55,8 @@ class Unsupported(Exception):
     """A symbol the model doesn't interpret: the statement is skipped, with this reason."""
 
 
-BINDERS = ('forall', 'exists', 'existsunique')
-SETBUILDER = '|'
+BINDERS = ('forall', 'exists', 'existsunique', 'the')
+SETBUILDER = '{_|_}'                    # (the shape of set.kurt's set-builder, todo 104)
 
 
 def token_name(e):
@@ -214,6 +214,11 @@ class Evaluator:
             if op == 'existsunique':
                 witnesses = (env2 for env2 in instances if self.eval(body, env2))
                 return len(list(itertools.islice(witnesses, 2))) == 1
+            if op == 'the':
+                # the description (todo 95): the one x with the body, else any element -- here the last, so that
+                # its rule, conditional on unique existence, is checked where the default is not the witness
+                witnesses = [env2[v] for env2 in instances if self.eval(body, env2)]
+                return witnesses[0] if len(witnesses) == 1 else self.model.domain[-1]
             return frozenset(env2[v] for env2 in instances if self.eval(body, env2))
         values = [self.eval(arg, env) for arg in args]
         if is_variable(op) or isinstance(head, list):   # `$f $a`, `($g ∘ $f) $a`: the application of a value
@@ -479,8 +484,11 @@ class TestFirstOrderSemantics(unittest.TestCase):
         for formula in statements:
             self.assertIn(formula.keyword, ('use', 'def', ''), formula.label)   # axioms and theorems
             if formula.keyword == 'def' and isinstance(formula.expr, list) and token_name(formula.expr[0]) == 'iff' \
-                    and not isinstance(formula.expr[1], list):
-                continue    # `def AC ⇔ ...` (set.kurt): a name for a statement, not assumed -- true in every model that reads the name as its body
+                    and (not isinstance(formula.expr[1], list)
+                         or all(not isinstance(a, list) and (token_name(a) or '').startswith('%') for a in formula.expr[1][1:])):
+                # `def AC ⇔ ...`, `def replacement(%F) ⇔ ...` (set.kurt): a name for a statement (of statements), not
+                # assumed -- true in every model that reads the name as its body
+                continue
             check = check_statement(formula, models, kb)
             self.assertGreater(check.samples, 0, formula.label)
             op = token_name(formula.expr[0]) if isinstance(formula.expr, list) else None
@@ -549,6 +557,11 @@ class TestFirstOrderSemantics(unittest.TestCase):
         wrong = self.wrong_rule(f, kb, 'exists-unique', [parts[0], weak, parts[2]])
         with self.assertRaisesRegex(AssertionError, 'exists-unique'):
             check_statement(wrong, self.PURE_MODELS, kb)
+        # "the" without its premise, `($a = the $x %P) ⇔ sub $x $a %P` (todo 95): false where no x or two have P
+        f = by_label['the']
+        wrong = self.wrong_rule(f, kb, 'the-unconditional', as_list(f.expr)[2])
+        with self.assertRaisesRegex(AssertionError, 'the-unconditional'):
+            check_statement(wrong, self.PURE_MODELS, kb)
         # and in the set universes: `$c ∈ $a ∪ $b ≡ $c ∈ $a ∧ $c ∈ $b`
         kb, statements = load_theory('set')
         f = next(f for f in statements if f.label == 'union')
@@ -569,9 +582,9 @@ class TestFirstOrderSemantics(unittest.TestCase):
             'forall-elim', 'exists-intro', 'forall-cond-elim', 'exists-cond-intro',
             'forall-cond-def', 'exists-cond-def', 'forall-iff', 'exists-iff',
             'existsunique-def', 'existsunique-cond-def', 'existsunique-intro',
-            'existsunique-exists', 'existsunique-unique',
+            'existsunique-exists', 'existsunique-unique', 'the',
         })
-        # all 13 in every model of 1 to 5 elements (a schema variable over one bound variable:
+        # all 14 in every model of 1 to 5 elements (a schema variable over one bound variable:
         # 2^5 tables in the largest)
         self.assertTrue(all(c.largest == 5 for c in checks.values()), {c.label: c.largest for c in checks.values()})
 
@@ -583,7 +596,7 @@ class TestFirstOrderSemantics(unittest.TestCase):
         checks = self.check_theory('set', self.SET_MODELS, {
             # the axioms
             'extensionality', 'separation', 'separation-in', 'empty-set', 'singleton', 'union', 'power-set',
-            'pair-eq', 'triple-eq', 'fst', 'snd', 'product', 'product-pairs', 'function-space',
+            'pair-eq', 'triple-eq', 'triple', 'fst', 'snd', 'product', 'product-pairs', 'function-space',
             'apply',
             # the definitions
             'subset', 'intersection', 'setminus',
@@ -593,11 +606,11 @@ class TestFirstOrderSemantics(unittest.TestCase):
             # the composition (axioms and theorems)
             'in-compose', 'compose-pairs', 'compose-pair', 'compose-mapping', 'compose-apply',
         })
-        # all 31 in the universe of 5 sets; those with few free variables and binders in the larger
+        # all 32 in the universe of 5 sets; those with few free variables and binders in the larger
         # ones too (the rest would take 10^5 to 10^10 samples there)
         largest = {label: c.largest for label, c in checks.items()}
         self.assertEqual({label for label in largest if largest[label] == 21}, {
-            'extensionality', 'empty-set', 'singleton', 'union', 'power-set', 'fst', 'snd',
+            'extensionality', 'empty-set', 'singleton', 'union', 'power-set', 'triple', 'fst', 'snd',
             'product-pairs', 'subset', 'intersection', 'subset-cond', 'eq-def',
             'nonempty-element', 'element-nonempty', 'in-intersection', 'setminus', 'in-setminus',
         })

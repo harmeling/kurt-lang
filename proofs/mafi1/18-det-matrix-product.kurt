@@ -34,9 +34,6 @@ qed
 show $A ∈ Mat ∧ $C ∈ GL ∧ $B = ((inv $C) · $A) · $C  ⇒  det($A) = det($B)   "det-similar"
 proof
     assume $A ∈ Mat ∧ $C ∈ GL ∧ $B = ((inv $C) · $A) · $C
-        $A ∈ Mat
-        $C ∈ GL
-        $B = ((inv $C) · $A) · $C
         $C ∈ Mat
         inv $C ∈ Mat
         (inv $C) · $A ∈ Mat

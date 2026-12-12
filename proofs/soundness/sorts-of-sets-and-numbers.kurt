@@ -51,7 +51,7 @@ sandbox
 ; the numbers, also if the last line doesn't say so
 const R
 prop R
-arity R 1
+notation R_
 use ∀ $n ($n + 0 = $n ⇒ R $n)
 let c
     c + 0 = c

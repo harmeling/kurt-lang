@@ -2,7 +2,7 @@
 load natural
 default any
 prop Pa
-arity Pa 1
+notation Pa_
 use ∀ z (Pa z)                     "all-pa"
 any c
 use Pa c                           "pa-c"

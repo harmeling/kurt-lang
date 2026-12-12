@@ -12,12 +12,12 @@ qed
 
 ; a positive-arity symbol still needs its arguments -- `f()` there is a clear, specific
 ; rejection, not a confusing "argument is an empty placeholder" parse
-arity g 1
+notation g_
 expect "EvalError" "empty brackets `()` cannot supply an argument for `g`"
     g()
 
 ; ordinary calls with real arguments are unaffected
 const a
-arity h 1
+notation h_
 use h a
 h a

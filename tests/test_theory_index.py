@@ -18,10 +18,11 @@ class TestTheoryIndex(unittest.TestCase):
         original = kurt.KnowledgeBase.theory_candidates
         calls = [0]
 
-        def checked(kb, pattern):
-            with_index = list(original(kb, pattern))
-            without = [f for f in kb.all_theory() if kb.calc or not kurt.cannot_unify(f.simplified_expr, pattern, kb)]
-            self.assertEqual([id(f) for f in with_index if kb.calc or not kurt.cannot_unify(f.simplified_expr, pattern, kb)],
+        def checked(kb, pattern, s=None):
+            # (with `calc on` too, with the state of the match: a place that may compute, `may_compute`)
+            with_index = list(original(kb, pattern, s))
+            without = [f for f in kb.all_theory() if not kurt.cannot_unify(f.simplified_expr, pattern, kb, s=s)]
+            self.assertEqual([id(f) for f in with_index if not kurt.cannot_unify(f.simplified_expr, pattern, kb, s=s)],
                              [id(f) for f in without], kurt.expr_str(pattern, kb))
             calls[0] += 1
             return iter(with_index)
@@ -68,7 +69,7 @@ class TestTheoryIndex(unittest.TestCase):
             answer = original(self_, f)
             if answer:
                 pattern = self_.pattern_expr
-                self.assertTrue(kurt.cannot_unify(f.simplified_expr, pattern, self_.kb),
+                self.assertTrue(kurt.cannot_unify(f.simplified_expr, pattern, self_.kb, s=self_.state),
                                 f'{kurt.expr_str(f.simplified_expr, self_.kb)} against {kurt.expr_str(pattern, self_.kb)}')
                 rejected[0] += 1
             return answer

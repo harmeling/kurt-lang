@@ -2,7 +2,7 @@
 ; the result `∀ x (k iff P x)` would prove `P c ⇒ P d`
 load logic
 prop P
-arity P 1
+notation P_
 const P, c, d
 show (P c) implies (P d)
 proof

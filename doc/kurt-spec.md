@@ -71,7 +71,15 @@ name, `$x` a term variable; a statement variable is schematic only -- binders ra
 **2.2 Sorts.** `sort s` declares a sort; `s OP POS...` declares that a result or argument of `OP`
 has it. Without positions, `s c` declares an object `c` of sort `s` (place 0): it can't become an
 operator afterwards (`arity`, `prefix`, `infix`, `postfix`), and for an operator the place of its
-value is written, `s OP 0`. `any` is a core sort of every file (todo
+value is written, `s OP 0`. An *application of an object* -- `f a` with `f` no operator, no function symbol
+(no `arity`, no sorted argument place), no binder, no predicate: `f` applied as a mapping -- has no sort,
+whatever the sort of `f` and its place (todo 103: its value is fixed by `f` and `a`, so a sort for it would be a
+claim about `f`; doc/kurt-kernel.md §8.1), except the sort declared for the values of `f`, `S f(_)`, a claim
+about `f` made before anything is said about it (that such an `f` exists is assumed: `--strict` refuses
+it, as `flat`): a constant `f` is then one of the objects whose values all
+lie in `D_S`, a variable `f` ranges over them (a bound variable has no such sort), and an instance of such a
+variable is a symbol whose values have `S` or a subsort. A symbol defined by a `def` has the sort of its
+definition. `any` is a core sort of every file (todo
 35), the supersort of every sort: every value fits where `any` is required, and a value of sort
 `any` fits no other sorted position. It can't be declared again. Every symbol without a sort is
 over all objects, `any`: a variable, a bound variable and a block's constant (one reading, inside a
@@ -95,7 +103,10 @@ variable the author wrote `$$x` (polymorphic: a sort variable of the rule, one s
 for a binder of any smaller sort: each `sub` then checks that what it puts in has the variable's
 sort. A `$$x` occurs only where it is bound, in `sub`s and as a side of `=` (not in `$$x ∈ $a`: the
 elements of the sort matter), it is bound inside the rule (not by an outer `∀`), and it has no sort
-of its own. All sorts are inhabited.
+of its own. All sorts are inhabited. A *description* (logic.kurt's `the x P(x)`, the binder with the role
+`description`) has the sort of its bound variable, not a sort of the symbol: it denotes an object of
+that sort -- one with P(x) where exactly one has it, else some object of the sort, which exists since
+every sort is inhabited (doc/kurt-kernel.md §8.1).
 
 **2.3a Overloading (stage 1).** An operator may have several signatures on the same places, when
 their sorts are in one chain (`real _+_ 0 1 2`, `complex _+_ 0 1 2`, `real ⊂ complex`); a theory of Kurt
@@ -153,7 +164,9 @@ its signature gives a statement as its result -- that is the result of its appli
 operator with a term as its result is no term either: a `$`-variable doesn't take it, and in a
 formula it is a type error, except as the argument of an operator parameter, the place of an
 operator variable in the left side of a definition (`_+_` in `group(R, _+_, 0, -_)`, by group.kurt's
-`def group($G, _∘_, $e, ι) ⇔ ...`). A function that is a value is a mapping (set.kurt). Each use of a fact renames its variables fresh, so a variable name is never
+`def group($G, _∘_, $e, ι_) ⇔ ...`; a function symbol is written with its holes there too, `ι_`), where it must fit the signature the declarations of the operator
+variable fix: its number of arguments, whatever the shape (prefix, postfix, infix, mixfix or a function symbol),
+and its statement places, not its shape, binding powers or sorts. A function that is a value is a mapping (set.kurt). Each use of a fact renames its variables fresh, so a variable name is never
 shared between a fact and a goal. Where a statement is required -- an argument of a connective, a quantifier's body, a
 line -- a bare operator (also one with a statement as its result) is a type error (`¬ P` with `arity P 2`, `A ∧ (=)`, `P ⇔ Q`), also
 inside an operator that is itself an expression (`(¬ (=)) a b`).
@@ -200,7 +213,10 @@ and a binder without one never matches `sub $x $v %C`.
 **3.7 Instances and bound variables (capture).** A value of a schematic variable must not contain
 a variable that is bound at the place where the schematic variable occurs -- except:
 
-- a `%`-variable may (that is what `(∀ $x %A) ⇒ sub $x $a %A` is about); and
+- a `%`-variable `%A` may contain the bound variable `$x` if every occurrence of `%A` in the rule is
+  inside a binder over `$x` or inside `sub $x ... %A` (that is what `(∀ $x %A) ⇒ sub $x $a %A` is about;
+  in `sep(%F) ⇔ ∀ A ∃ B ∀ y (... sub $p y %F)` the value of `%F` can't contain `B`, the first `%F` is
+  outside the `∃ B`), and always a variable that only `sub`s bind (the `$p` here); and
 - a `$`-variable `$T` of a *postulated* formula (`use`, `def`, `todo`; not a variable of an outer
   `∀` it writes out) may contain the bound variable `$i` if `$T` occurs as the whole body of a
   binder over `$i`, and otherwise only inside binders over `$i` or inside `sub $i ... $T`: such a

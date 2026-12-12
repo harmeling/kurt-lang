@@ -3,7 +3,7 @@
 ; the same at every place of `k`, and `a ∈ Nat` must be known
 load natural
 var n, m
-const g, h
+notation g_, h_    ; functions on the numbers (an object applied has no sort, todo 103)
 assume n ∈ Nat ∧ m ∈ Nat
     assume ∀ k ∈ Nat (k <= n ⇒ g(n+k) = h(n) + k*n)
         n <= n ⇒ g(n+n) = h(n) + n*n

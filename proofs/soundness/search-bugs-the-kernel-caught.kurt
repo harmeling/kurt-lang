@@ -3,10 +3,10 @@
 ; four are false), or find the right step (the last)
 load analysis
 prop P, Q, R, S
-arity P 1
-arity Q 2
-arity R 1
-arity S 1
+notation P_
+notation Q__
+notation R_
+notation S_
 const c
 
 ; matching two binders renamed the goal's bound variable to the rule's, which was free there
@@ -33,7 +33,7 @@ var ⋆
 notation _⋆_ 70 70
 use ($a = $b) ⇒ (($a ⋆ $d) = ($b ⋆ $d))   "congruence"
 const f
-arity f 1
+notation f_
 expect "ProofError"
     (max $v (f $v)) = (max $w (f $v))
 

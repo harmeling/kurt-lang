@@ -5,7 +5,7 @@
 load natural
 default real
 const sum
-arity sum 3
+notation sum___
 binder sum
 use (sum $i ($a, $b + 1) $T) = (sub $i ($b + 1) $T) + (sum $i ($a, $b) $T)  "sum-last"
 const n

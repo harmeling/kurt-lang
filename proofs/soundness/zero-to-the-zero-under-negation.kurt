@@ -1,0 +1,29 @@
+; `calc` leaves `0 ^ 0` open (number.kurt and complex.kurt don't give it a value), also under a negation
+; and next to `i`. GitHub kurt-lang issue 1: the negation asked "computable?" with the evaluator of the
+; complex numbers, which gave `0 ^ 0` the value 1, and "holds?" with the one of the real numbers, which
+; has no value for it -- so `¬(0 ^ 0 = 0 ^ 0)` was accepted by calc, and from it `false`
+load complex
+calc on
+
+expect "ProofError"
+    ¬(0 ^ 0 = 0 ^ 0)
+expect "ProofError"
+    0 ^ 0 ≠ 1
+expect "ProofError"
+    ¬((1 - 1) ^ 0 = 1)
+expect "ProofError"
+    ¬(0 ^ (2 - 2) = 7)
+
+; the positive direction with `i`
+expect "ProofError"
+    0 ^ 0 + i = 1 + i
+expect "ProofError"
+    0 ^ 0 * i = i
+
+; what the calculator does compute, still
+i ≠ 0
+1 + i ≠ 1
+(1 + 2 * i) * (3 - i) = 5 + 5 * i
+2 ^ 0 = 1
+¬(2 ^ 0 = 2)
+i ^ 0 = 1

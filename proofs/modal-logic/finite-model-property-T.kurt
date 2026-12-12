@@ -24,7 +24,7 @@ load propositional, equality, logic, set, finite
 
 ; the formulas
 const fls, atom, box, imp
-arity atom 1
+notation atom_
 notation box_ 80
 notation _imp_ 30 29
 alias □ box
@@ -32,9 +32,9 @@ alias ⇢ imp
 
 ; truth in a world of a model, theorems of T, the filtration
 notation sat(_,_,_,_), countermodel(_,_,_,_)
-arity thm 1, closed 1
+notation thm_, closed_
 notation tp(_,_,_,_), FW(_,_,_,_), FR(_,_,_,_)
-arity FV 1
+notation FV_
 set tp(_,_,_,_) 0, FW(_,_,_,_) 0, FR(_,_,_,_) 0, FV_ 0
 
 var D

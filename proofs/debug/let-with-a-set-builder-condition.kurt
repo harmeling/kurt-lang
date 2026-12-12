@@ -3,7 +3,7 @@
 ; ("would bind another variable outside the block", since 2026-10-12 fixed in search and kernel)
 load set
 const A
-arity P 1
+notation P_
 let c ∈ { y ∈ A | P(y) }
     c ∈ { y ∈ A | P(y) }
 ∀ c ∈ { y ∈ A | P(y) } (c ∈ { y ∈ A | P(y) })

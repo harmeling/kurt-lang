@@ -8,7 +8,7 @@
 ; on an ancestor level. Confirmed directly before the fix. Fixed the same way as
 ; arity-redeclaration-across-load-rejected.kurt: use the ancestor-aware `is_arity_set`/
 ; `get_arity` instead of raw dict access. See doc/kurt-soundness.md #4.1.
-arity myforall 2
+notation myforall__
 sandbox
     binder myforall
     true

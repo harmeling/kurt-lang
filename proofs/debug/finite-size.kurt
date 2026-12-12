@@ -1,0 +1,10 @@
+; todo 95: finite.kurt's `size(A)`, "the n with hassize(A, n)" (a `def` with logic.kurt's `the`), is a number:
+; where A has 3 elements, size(A) = 3, and size(A) + 1 = 4
+load finite
+calc on
+const A
+set A
+use hassize(A, 3)
+size(A) = 3                                    ; size-of
+size(A) + 1 = 3 + 1
+size(A) + 1 = 4

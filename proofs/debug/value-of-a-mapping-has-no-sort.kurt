@@ -1,0 +1,37 @@
+; todo 103: the value `f(a)` of an object `f` (a mapping: no `arity`, applied as set.kurt's `f : A → B`) has no
+; sort, whatever the sort of `f` and wherever it stands: its value is fixed by `f` and `a`, so a sort from the
+; place would be a claim about `f` (in the ZF model `g = {(1, {∅})}`, `g(1)` is no number). Before, `set f` made
+; `f(1)` a set, and an `f` without a sort was inferred a number from its place (`real h ; sort inferred`).
+; A number equal to the value comes from number.kurt's "real-number" (`f(1) ∈ Real` by "apply-in").
+load set, number
+calc on
+const f
+set f
+real y, z
+use f : Real → Real
+use (1, 2) ∈ f
+f(1) = 2                                       ; apply
+expect "TypeError" "has no sort"
+    f(1) + 1 = 3
+; the place of a value doesn't make it a number: `g(1) + 0 = g(1)` (number.kurt's "add-zero" for a number) is a
+; type error, since in the ZF model `g(1)` may be no number (`g = {(1, {∅})}`) -- and `set g` gives its values no sort
+const g
+set g
+expect "TypeError" "has no sort"
+    g(1) + 0 = g(1)
+f : Real → Real ∧ 1 ∈ Real
+(1, f(1)) ∈ f ∧ f(1) ∈ Real                    ; apply-in
+f(1) ∈ Real
+∃ y (y = f(1))                                 ; real-number
+pick y with y = f(1)
+    y = 2
+    y + 1 = 2 + 1
+    y + 1 = 3
+    y = f(1) ∧ y + 1 = 3
+    ∃ z (z = f(1) ∧ z + 1 = 3)
+∃ z (z = f(1) ∧ z + 1 = 3)
+
+; nor is a sort inferred for an object from the place of its value
+const h
+expect "TypeError" "has no sort"
+    h(1) + 0 = h(1)

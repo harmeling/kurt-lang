@@ -4,6 +4,12 @@ on:
   push:
   pull_request:
 
+# a new push cancels the run of an older one on the same branch (a burst of commits on `agent`
+# would queue a full run each); on main every run finishes
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   test:
     runs-on: ubuntu-latest

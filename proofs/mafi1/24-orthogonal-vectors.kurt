@@ -1,6 +1,6 @@
 ; orthogonal vectors, the orthogonal complement (course "Mathematik für Informatik 1" (mafi1), lecture 24); orthogonality and Pythagoras are in scalar-product.kurt
 load scalar-product
-arity Perp 1
+notation Perp_
 
 ; Definition: M^⊥ := { v ∈ V | ∀ u ∈ M : v ⊥ u }, the orthogonal complement of M ⊂ V
 ; (with v ⊥ u written out as ⟨v, u⟩ = 0)
@@ -75,8 +75,6 @@ qed
 show $M ⊂ V ∧ 0 ∈ $M  ⇒  $M ∩ Perp($M) = {0}                         "Perp-meet"
 proof
     assume $M ⊂ V ∧ 0 ∈ $M
-        $M ⊂ V
-        0 ∈ $M
         let v
             ; "⊂": let v ∈ M ∩ M^⊥
             assume v ∈ $M ∩ Perp($M)

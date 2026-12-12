@@ -1,0 +1,21 @@
+; todo 106 (a): a product of three sets and a mapping of three arguments. `×` is right associative,
+; `A × B × C` is `A × (B × C)`, and a triple is the pair of its first component and the pair of the
+; other two (set.kurt's "triple", how the Lean export writes a triple: `rfl` there). Not a flat `×`:
+; that made `(A × B) × C` and `A × (B × C)` one term, and "product" then gave false facts in the ZF model.
+load set
+const A, B, C, D, a, b, c, f
+set A, B, C, D, f
+use a ∈ A
+use b ∈ B
+use c ∈ C
+use f : A × B × C → D
+(a, b, c) = (a, (b, c))
+(b, c) ∈ B × C
+(a, (b, c)) ∈ A × (B × C)
+(a, b, c) ∈ A × B × C
+f : A × B × C → D ∧ (a, b, c) ∈ A × B × C
+((a, b, c), f(a, b, c)) ∈ f ∧ f(a, b, c) ∈ D
+f(a, b, c) ∈ D
+; the other bracketing is another set: `(0, 0, 0)` is `(0, (0, 0))`, no element of `({0} × {0}) × {0}`
+expect "ProofError"
+    (0, 0, 0) ∈ ({0} × {0}) × {0}

@@ -4,7 +4,7 @@
 ; (tests/test_export_lean.py, EXPECTED_TEXT; found by finite.kurt's `comp(v, u, X, Z) x` and `∅ x`)
 load set
 const a, b
-arity pairs 1
+notation pairs_
 def pairs($x) = {($x, $x)}                     "pairs"
 use ∅ a = b                                    "empty-applied"
 use pairs(a) a = b                             "term-applied"

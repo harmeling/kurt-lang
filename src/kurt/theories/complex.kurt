@@ -72,8 +72,8 @@ use $n ∈ Nat ⇒ $a ^ ($n + 1) = $a ^ $n * $a  "complex-pow-succ"
 
 ;; real part, imaginary part: a real-valued function of a complex number
 const re, im
-arity re 1
-arity im 1
+notation re_
+notation im_
 real re_ 0
 complex re_ 1
 real im_ 0
@@ -93,7 +93,7 @@ use im(i) = 1                                "im-i"
 
 ;; the conjugate
 const conj
-arity conj 1
+notation conj_
 complex conj_ 0 1
 tex conj_ \overline{$1}
 use conj(conj($a)) = $a                      "conj-conj"
@@ -105,7 +105,7 @@ use conj($x) = $x                            "conj-real"
 
 ;; the modulus: a non-negative real, `|z|² = Re² + Im²`
 const cabs
-arity cabs 1
+notation cabs_
 real cabs_ 0
 complex cabs_ 1
 tex cabs_ \left|$1\right|

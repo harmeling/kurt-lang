@@ -6,6 +6,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from typing import cast
 
 import kurt.kurt as kurt
 
@@ -182,6 +183,49 @@ class TestKernelRejects(unittest.TestCase):
                           'use exists $z (R $z $z)', 'Q'])
         self.assert_rejected(self.verdicts(text, variants), {'capture': 'capture'})
 
+    def test_statement_variable_captures_only_in_every_scope(self):
+        # `%F` stands outside the binders too (`sep(%F)`): its value can't contain the `B` of `∃ B`, or
+        # separation is Russell's paradox -- accepted until 2026-12-12 (a statement variable could
+        # capture any variable bound where it stood; proofs/soundness/statement-variable-captures-only-in-every-scope.kurt)
+        def membership(e, b):
+            # the rule's `y ∈ B`, with `B` the variable of its `∃`
+            match e:
+                case [op, y, kurt.Token(value=v)] if v == b and isinstance(y, kurt.Token):
+                    return op
+                case [*children]:
+                    return next((m for c in children if (m := membership(c, b)) is not None), None)
+            return None
+        def exists_variable(e, kb):
+            match e:
+                case [kurt.Token(value=op), cond, *_] if op == kurt.EXISTS_SYMBOL:
+                    return kurt.k_bound(cond, kb)
+                case [*children]:
+                    return next((b for c in children if (b := exists_variable(c, kb)) is not None), None)
+            return None
+        def variants(cert, kb):
+            if cert.rule is None or cert.rule.label not in ('sep', 'sep2-intro'):
+                return {}
+            f = next(v for v in cert.values if kb.is_bool(v) and kurt.expr_str(cert.values[v], kb).startswith('P '))
+            p = cert.values[f][1]
+            b = exists_variable(cert.expr, kb)
+            assert b is not None
+            value = [token(kurt.NOT_SYMBOL), [membership(cert.expr, b), p, token(b)]]
+            forged = dataclasses.replace(cert, values={**cert.values, f: value})
+            if cert.rule.label == 'sep2-intro':      # (the goal the forged value makes: the premise is checked after it)
+                forged = dataclasses.replace(forged, goal=[cert.expr[2][0], value],
+                                             facts=[fact_named(kb, '∀ A (∃ B (∀ y ((y ∈ B) ⇔ ((y ∈ A) ∧ (¬ (c ∈ B))))))')])
+            return {'capture': forged}
+        setup = ['load set', 'prop sep 0 1', 'def sep(%F)  ⇔  ∀ A ∃ B ∀ y (y ∈ B ⇔ y ∈ A ∧ sub $p y %F)     "sep"',
+                 'use sep(%F)', 'prop P 0', 'prop sep2 0 1']
+        conclusion = '\n'.join(setup + ['∀ A ∃ B ∀ y (y ∈ B ⇔ y ∈ A ∧ P(y))'])
+        self.assert_rejected(self.verdicts(conclusion, variants, lambda cert: cert.rule is not None and cert.rule.label == 'sep'),
+                             {'capture': 'would capture'})
+        premise = '\n'.join(setup + ['use (∀ A ∃ B ∀ y (y ∈ B ⇔ y ∈ A ∧ sub $p y %G)) ⇒ sep2(%G)     "sep2-intro"',
+                                     'const c', 'use ∀ A ∃ B ∀ y (y ∈ B ⇔ y ∈ A ∧ P(c))',
+                                     'use ∀ A ∃ B ∀ y (y ∈ B ⇔ y ∈ A ∧ ¬(c ∈ B))', 'sep2(P(c))'])
+        self.assert_rejected(self.verdicts(premise, variants, lambda cert: cert.rule is not None and cert.rule.label == 'sep2-intro'),
+                             {'capture': 'would capture'})
+
     def test_rule_with_sub(self):
         # "equal-elim", with a hole in the value of `%A`: another value for `$b` is rejected
         def variants(cert, kb):
@@ -262,7 +306,7 @@ class TestKernelRejects(unittest.TestCase):
             other = [v for v in cert.values if v not in (hole, iff, b)]
             changed = {}
             for name, op in [('%b := P', token('P'))] if 'P' in kurt.expr_str(cert.goal, kb) else [('%b := =', token('='))]:
-                fact = fact_named(kb, 'R ((not (not P)) c c)' if op.value == 'P' else 'R ((not (not _=_)) c c)')
+                fact = fact_named(kb, 'R ((not (not P__)) c c)' if op.value == 'P' else 'R ((not (not _=_)) c c)')
                 facts = [f if f.label != 'rnn' else fact for f in cert.facts]
                 values = {**cert.values, hole: [token('R'), [x, token('c'), token('c')]], b: op,
                           iff: [token('not'), [token('not'), op]], **{v: op for v in other}}
@@ -432,6 +476,329 @@ class TestShortForm(unittest.TestCase):
         self.assertEqual(lines[i + 1].strip(), '; by 2(3)')
         self.assertTrue(any(line.lstrip(' 0123456789').startswith('use A implies B') and line.endswith('; the rule') for line in lines))
         self.assertTrue(numbered(out, 5, 'by 3'), out)    # no comment: as before
+
+
+def outside_copy(f: kurt.Formula, kb) -> kurt.Formula:
+    # the same formula, but not the fact of the theory: a forged certificate may cite it, the kernel finds it nowhere
+    other = kurt.Formula(kb, f.expr, '', '', '', '', '', '')
+    other.simplified_expr = f.simplified_expr
+    return other
+
+
+def block_with(cert: kurt.Certificate, **changes) -> kurt.Certificate:
+    # the certificate of closing a block, with a changed copy of its level (the level itself stays as it is)
+    block = copy.copy(cert.block)
+    for name, value in changes.items():
+        setattr(block, name, value)
+    return dataclasses.replace(cert, block=block)
+
+
+class WithoutRole:
+    # a level as the kernel reads it, but no symbol has the engine role `role` (every real file loads
+    # logic, which gives the negation and the universal quantifier their roles)
+    def __init__(self, kb, role: str):
+        self._kb, self._role = kb, role
+
+    def __getattr__(self, name):
+        return getattr(self._kb, name)
+
+    def role_symbol(self, role: str):
+        return None if role == self._role else self._kb.role_symbol(role)
+
+
+class TestKernelRejectsEachCheck(unittest.TestCase):
+    # each check of the kernel rejects a certificate forged to fail it (todo 123: until 2026-12-12 these
+    # checks were in the kernel, but no test made a certificate that only they reject)
+
+    def verdicts(self, text, which, variants):
+        found = [v for cert, v in check_during_run(text, variants) if which(cert)]
+        self.assertTrue(found, 'no such step')
+        verdicts = found[0]
+        self.assertIsNone(verdicts.pop('as is'))
+        return verdicts
+
+    def assert_rejected(self, verdicts, fragments):
+        self.assertEqual(sorted(verdicts), sorted(fragments))
+        for name, fragment in fragments.items():
+            self.assertIsNotNone(verdicts[name], f'the kernel accepts the wrong step "{name}"')
+            self.assertIn(fragment, verdicts[name], name)
+
+    def test_assume_block(self):
+        def variants(cert, kb):
+            if cert.kind != 'impl-intro':
+                return {}
+            return {'a let block': block_with(cert, mode_str='let'),
+                    'two assumptions': block_with(cert, mode_args=[token('A'), token('A')]),
+                    'unknown rule': dataclasses.replace(cert, kind='no-such-rule')}
+        text = 'load propositional\nprop A, B\nuse A implies B\nassume A\n    B\ntrue'
+        self.assert_rejected(self.verdicts(text, lambda c: c.kind == 'impl-intro', variants),
+                             {'a let block': 'not an `assume` or `case` block',
+                              'two assumptions': 'not an `assume` or `case` block',
+                              'unknown rule': 'unknown block rule'})
+
+    def test_let_block(self):
+        def variants(cert, kb):
+            if cert.kind != 'forall-intro':
+                return {}
+            return {'an assume block': block_with(cert, mode_str='assume'),
+                    'no names': block_with(cert, let_names=[]),
+                    'not new': block_with(cert, let_names=['P'])}
+        text = 'load logic\nprop P\narity P 1\nconst P\nuse P $y\nlet x\n    P x\ntrue'
+        self.assert_rejected(self.verdicts(text, lambda c: c.kind == 'forall-intro', variants),
+                             {'an assume block': 'not a `let` block', 'no names': 'without its names',
+                              'not new': '`P` was not new'})
+
+    def test_pick_block(self):
+        def variants(cert, kb):
+            if cert.kind != 'exists-elim':
+                return {}
+            block = cert.block
+            implication = next(f for f in block.parent.all_theory() if kurt.is_implication(f.expr))
+            return {'a let block': block_with(cert, mode_str='let'),
+                    'no source': block_with(cert, pick_source=None),
+                    'witness not new': block_with(cert, mode_args=[token('Q')]),
+                    'source not known': block_with(cert, pick_source=outside_copy(block.pick_source, kb)),
+                    'not an existential': block_with(cert, pick_source=implication),
+                    'other fact': block_with(cert, pick_fact=implication)}
+        text = 'load logic\nprop P, Q\narity P 1\nconst P, Q\nuse ∃ $x P $x\nuse P $y implies Q\npick c with P c\n    Q\nQ'
+        self.assert_rejected(self.verdicts(text, lambda c: c.kind == 'exists-elim', variants),
+                             {'a let block': 'not a `pick` block', 'no source': 'not a `pick` block',
+                              'witness not new': 'was not new in the `pick` block',
+                              'source not known': 'existential fact is not in the theory',
+                              'not an existential': 'not an existential',
+                              'other fact': 'about the witness is not'})
+
+    def test_case_elimination(self):
+        def variants(cert, kb):
+            if cert.kind != 'case-elim':
+                return {}
+            return {'rule data': dataclasses.replace(cert, expr=cert.goal),
+                    'unknown fact': dataclasses.replace(cert, facts=[cert.facts[0], outside_copy(cert.facts[1], kb), *cert.facts[2:]]),
+                    'no facts': dataclasses.replace(cert, facts=[]),
+                    'no disjunction first': dataclasses.replace(cert, facts=cert.facts[1:] + cert.facts[:1]),
+                    'no implication': dataclasses.replace(cert, facts=[cert.facts[0], cert.facts[0], *cert.facts[2:]])}
+        text = '\n'.join(['load propositional', 'prop A, B, C, G', 'use A or B or C',
+                          'use A implies G', 'use B implies G', 'use C implies G', 'G'])
+        self.assert_rejected(self.verdicts(text, lambda c: c.kind == 'case-elim', variants),
+                             {'rule data': 'unexpected rule-instantiation data', 'unknown fact': 'case fact is not in the theory',
+                              'no facts': 'no disjunction', 'no disjunction first': 'not a disjunction',
+                              'no implication': 'not an implication'})
+
+    def test_calc_fact(self):
+        def variants(cert, kb):
+            if cert.kind != 'calc-fact':
+                return {}
+            return {'unknown fact': dataclasses.replace(cert, rule=outside_copy(cert.rule, kb))}
+        text = 'load number\ncalc on\nconst x\nuse x = (-5) * 5\nx = -25'
+        self.assert_rejected(self.verdicts(text, lambda c: c.kind == 'calc-fact', variants),
+                             {'unknown fact': 'the fact is not in the theory'})
+
+    def test_rule_facts_and_form(self):
+        def variants(cert, kb):
+            if cert.kind != 'rule':
+                return {}
+            fact = fact_named(kb, 'A')
+            return {'unknown fact': dataclasses.replace(cert, facts=[outside_copy(f, kb) for f in cert.facts]),
+                    'unknown form': dataclasses.replace(cert, form='backwards'),
+                    'a fact with a premise': dataclasses.replace(cert, form='fact', facts=[fact])}
+        text = 'prop A, B\nuse A implies B\nuse A\nB'
+        self.assert_rejected(self.verdicts(text, lambda c: c.kind == 'rule', variants),
+                             {'unknown fact': 'a fact is not in the theory', 'unknown form': 'unknown form',
+                              'a fact with a premise': 'a fact has no premise'})
+
+    def test_no_ellipsis_as_a_value(self):
+        def variants(cert, kb):
+            if cert.kind != 'rule' or not cert.values:
+                return {}
+            v = value_named(cert, kb, 'c')
+            return {'ellipsis': dataclasses.replace(cert, values={**cert.values, v: token(kurt.ELLIPSIS_SYMBOL)})}
+        text = 'prop P\narity P 1\nconst P, c\nuse P $x\nP c'
+        self.assert_rejected(self.verdicts(text, lambda c: c.kind == 'rule', variants),
+                             {'ellipsis': 'which is no term'})
+
+    def test_fresh_variables_of_a_forall_premise(self):
+        # (the step of `test_premise_variable_stays_generic`: the premise `∀ $x (R $x $T)`, stripped with a fresh name)
+        def variants(cert, kb):
+            if cert.kind != 'rule' or not cert.premise_fresh:
+                return {}
+            (e,) = cert.premise_fresh
+            return {'named twice': dataclasses.replace(cert, fact_fresh=[(e,)]),
+                    'in the goal': dataclasses.replace(cert, goal=token(e)),
+                    'with a value': dataclasses.replace(cert, values={**cert.values, e: token('c')})}
+        text = '\n'.join(['load logic', 'prop R, Q', 'arity R 2', 'const R, Q, c',
+                          'use (forall $x (R $x $T)) implies Q', 'use R $a c', 'Q'])
+        self.assert_rejected(self.verdicts(text, lambda c: c.kind == 'rule' and bool(c.premise_fresh), variants),
+                             {'named twice': 'named twice', 'in the goal': 'occur in the goal or a fact',
+                              'with a value': 'got a value'})
+
+    def test_computed_part_of_the_premise(self):
+        # `calc on`: the premise `1 < 2` is computed, not a fact -- a certificate that computes `2 < 1` instead is rejected
+        def variants(cert, kb):
+            if cert.kind != 'rule' or not cert.calc:
+                return {}
+            op, a, b = cert.calc[0]
+            return {'false': dataclasses.replace(cert, calc=[[op, b, a]])}
+        text = 'load number\ncalc on\nprop Q\nuse 1 < 2 implies Q\nQ'
+        self.assert_rejected(self.verdicts(text, lambda c: c.kind == 'rule' and bool(c.calc), variants),
+                             {'false': 'computed by the calculator does not hold'})
+
+    def test_no_role_of_negation_or_universal(self):
+        # `not-intro` needs the negation, `forall-intro` the universal quantifier: without the role, no result
+        def variants(cert, kb):
+            if cert.kind not in ('not-intro', 'forall-intro'):
+                return {}
+            role = 'negation' if cert.kind == 'not-intro' else 'universal'
+            return {'no role': block_with(cert, parent=WithoutRole(cert.block.parent, role))}
+        text = 'load logic\nprop A\nuse A implies false\nassume A\n    false\nnot A'
+        self.assert_rejected(self.verdicts(text, lambda c: c.kind == 'not-intro', variants),
+                             {'no role': 'no symbol has the role of the negation'})
+        text = 'load logic\nprop P\narity P 1\nconst P\nuse P $y\nlet x\n    P x\ntrue'
+        self.assert_rejected(self.verdicts(text, lambda c: c.kind == 'forall-intro', variants),
+                             {'no role': 'no symbol has the role of the universal quantifier'})
+
+    def test_witness_of_a_smaller_sort(self):
+        # a witness of `∃ x` over all objects is not a set: the block may not use it as one
+        def variants(cert, kb):
+            if cert.kind != 'exists-elim':
+                return {}
+            witness, sort = cert.block.mode_args[0].value, cert.block.pos_sort
+            return {'a set': block_with(cert, pos_sort=lambda s, p: 'set' if s == witness else sort(s, p))}
+        text = 'load set\nprop P, Q\narity P 1\nconst P, Q\nuse ∃ $x P $x\nuse P $y implies Q\npick c with P c\n    Q\nQ'
+        self.assert_rejected(self.verdicts(text, lambda c: c.kind == 'exists-elim', variants),
+                             {'a set': 'the witness `c` has the sort `set`'})
+
+    def test_let_skips_a_statement_variable(self):
+        # the search refuses `let A` of a statement (a TypeError), the kernel skips it: a `let A, x` block
+        # gives `∀ x P x`, with no quantifier over `A`
+        def variants(cert, kb):
+            if cert.kind != 'forall-intro':
+                return {}
+            block = cert.block
+            return {'with A': block_with(cert, mode_args=[token('A'), *block.mode_args], let_names=['A', *block.let_names])}
+        text = 'load logic\nprop P, A\nvar A\narity P 1\nconst P\nuse P $y\nlet x\n    P x\ntrue'
+        self.assertEqual(self.verdicts(text, lambda c: c.kind == 'forall-intro', variants), {'with A': None})
+
+
+def kernel_env_after(text: str) -> 'kurt.KernelEnv':
+    # the knowledge base at the last step of `text`, as the kernel reads it
+    found = []
+    check_during_run(text, lambda cert, kb: found.append(kb) or {})
+    return kurt.KernelEnv(found[-1])
+
+
+class TestKernelHelpersRefuse(unittest.TestCase):
+    # the kernel's helpers, called directly where no forged certificate reaches them (todo 123): the
+    # defensive branches (no expression at all) and the cases that only a forged value could make
+
+    @classmethod
+    def setUpClass(cls):
+        cls.kb = kernel_env_after('load set\nprop A, B, C\nvar A, B, C\nnotation P_\nprop P_ 0\nvar real x\nvar g, z\n'
+                                  'const D\nset D\nvar f\nset f(_)\nnotation _⊛_ 50 50\nvar _⊛_\ntrue')
+        forall = cls.kb.role_symbol('universal')
+        assert forall is not None
+        cls.forall = forall
+
+    def test_no_expression(self):
+        kb, e = self.kb, cast(kurt.Expr, 5)     # no token, no list: what no parser makes
+        for name, call in [('k_free', lambda: kurt.k_free(e, kb)), ('k_constants', lambda: kurt.k_constants(e, kb)),
+                           ('k_replace', lambda: kurt.k_replace(e, 'x', token('D'), kb)),
+                           ('k_evaluate', lambda: kurt.k_evaluate(e, kb)),
+                           ('k_instantiate', lambda: kurt.k_instantiate(e, {}, {}, kb, scopes={}))]:
+            with self.subTest(name), self.assertRaisesRegex(kurt.KernelReject, 'unexpected expression'):
+                call()
+        self.assertIsNone(kurt.k_reading(e, kb))
+
+    def test_instantiate_finds_the_scopes_itself(self):
+        P = lambda t: [token('P'), t]
+        self.assertEqual(kurt.k_instantiate(P(token('x')), {'x': token('D')}, {}, self.kb), P(token('D')))
+
+    def test_evaluate_sub(self):
+        kb, P = self.kb, lambda t: [token('P'), t]
+        sub = lambda x, t, A: [token(kurt.SUB_SYMBOL), token(x), token(t), A]
+        self.assertEqual(kurt.k_evaluate(sub('x', 'D', token('A')), kb), sub('x', 'D', token('A')))     # `%A` still unknown: stays
+        with self.assertRaisesRegex(kurt.KernelReject, 'does not have the sort `real` of `x`'):
+            kurt.k_evaluate(sub('x', 'D', P(token('x'))), kb)
+        with self.assertRaisesRegex(kurt.KernelReject, 'no mapping object whose values have the sort `set`'):
+            kurt.k_evaluate(sub('f', 'g', P(token('f'))), kb)
+        with self.assertRaisesRegex(kurt.KernelReject, 'contains its bound variable `z`'):
+            kurt.k_evaluate([token(self.forall), sub('g', 'z', P(token('z'))), P(token('z'))], kb)
+
+    def test_relativized_binder_of_no_sort(self):
+        # `x` (a number) may range over a smaller sort only: `g` ranges over everything
+        with self.assertRaisesRegex(kurt.KernelReject, r"has the sort \['real'\], its value `g` of everything"):
+            kurt.k_instance([token(self.forall), token('x'), [token('P'), token('x')]], {'x': token('g')}, {}, self.kb, relativizable={'x'})
+
+    def test_value_sorts_and_kinds(self):
+        kb = self.kb
+        self.assertEqual(kurt.k_value_sorts([token(kurt.SUB_SYMBOL), token('g'), token('D'), token('x')], kb), {'real'})
+        self.assertEqual(kurt.k_value_sorts([token('_⊛_'), token('D'), token('D')], kb), set())     # an operator variable
+        self.assertEqual(kurt.k_value_sorts(kurt.Token('STRING', 'a'), kb), set())
+        self.assertTrue(kurt.k_is_statement(kurt.Token('TODO', 'todo'), kb))
+        self.assertFalse(kurt.k_has_kind('x', token('_⊛_'), kb))        # an operator is no term
+
+    def test_not_the_rule_of_binary_or_elimination(self):
+        implies = lambda premise: [token(kurt.IMPL_SYMBOL), [token(kurt.AND_SYMBOL), *premise], token('C')]
+        disjunction = lambda a, b: [token(kurt.OR_SYMBOL), a, b]
+        for name, premise in [('two parts', [token('A'), token('B')]),
+                              ('no disjunction', [token('A'), token('B'), token('C')]),
+                              ('no statement variables', [disjunction([token('P'), token('x')], token('B')), token('A'), token('B')]),
+                              ('the same variable', [disjunction(token('A'), token('A')), token('A'), token('B')])]:
+            with self.subTest(name):
+                self.assertFalse(kurt.k_is_binary_or_elim_rule(implies(premise), self.kb))
+
+    def test_reading_of_a_condition_that_binds_nothing(self):
+        kb, forall = self.kb, self.forall
+        bad = [token(forall), [token('_in_'), token('D'), token('D')], token('A')]
+        self.assertIsNone(kurt.k_reading(bad, kb))
+        self.assertIsNone(kurt.k_reading([token(forall), token('y'), bad], kb))
+        self.assertIsNone(kurt.k_reading([token(kurt.AND_SYMBOL), token('A'), bad], kb))
+        self.assertIsNone(kurt.k_reading_changes(kb, kb, bad, token('A')))      # (the other checks report it)
+
+    def test_stripped_names_stop_at_no_universal(self):
+        rule = next(c for c, _ in check_during_run('load logic\nprop A, B\nuse A implies B\nuse A\nB', lambda c, kb: {}) if c.kind == 'rule')
+        forged = dataclasses.replace(rule, form='impl', expr=[token(kurt.IMPL_SYMBOL), token('A'), token('B')], premise_fresh=['n1'])
+        self.assertEqual(kurt.k_stripped_names(forged, self.kb), ({}, {}))
+
+    def test_overload_with_no_fitting_profile(self):
+        kb = copy.deepcopy(kurt.initial_kb)
+        with contextlib.redirect_stdout(io.StringIO()):
+            kurt.load_file('complex.kurt', kb)
+        env = kurt.KernelEnv(kb)
+        # arguments of no known sort fit no profile: the greatest
+        self.assertEqual(kurt.k_overload_result('_+_', [token('zz'), token('zz')], env.pos_sorts('_+_', 0), env), 'complex')
+
+    def test_a_block_result_that_binds_another_variable(self):
+        found = {}
+        def variants(cert, kb):
+            if cert.kind == 'exists-elim':
+                forall = kb.role_symbol('universal')
+                assert forall is not None
+                found['verdict'] = kurt.k_reading_changes(kurt.KernelEnv(cert.block), kurt.KernelEnv(cert.block.parent),
+                                                          [token(forall), token('y'), [token('P'), token('y')]], token('Q'))
+            return {}
+        check_during_run('load set\nnotation P_\nprop P_ 0\nconst Q\nprop Q\nuse ∃ $x P $x\nuse P $y implies Q\npick c with P c\n    Q\nQ', variants)
+        self.assertIn('would bind another variable outside the block', found['verdict'])
+
+    def test_value_of_a_variable_with_a_sort_of_its_values(self):
+        # `set h(_)`: the value of `h` in a step must be a mapping object whose values are sets, `k` is none
+        def variants(cert, kb):
+            if cert.kind != 'rule':
+                return {}
+            return {f'k for {v}': dataclasses.replace(cert, values={**cert.values, v: token('k')})
+                    for v in cert.values if kb.value_sorts(v)}
+        text = ('load set\nvar A, h, x\nset h\nset h(_)\nvar Y\nset Y\nuse ∃ Y (Y = h(x))\n'
+                'const g, k\nset g, k\nset g(_)\n∃ Y (Y = g(x))')
+        verdicts = self.verdicts_of(text, variants)
+        self.assertTrue(verdicts)
+        for name, verdict in verdicts.items():
+            self.assertIn('is no mapping object whose values have the sort `set`', verdict or '', name)
+
+    def verdicts_of(self, text, variants):
+        found = {}
+        for _, verdicts in check_during_run(text, variants):
+            verdicts.pop('as is')
+            found.update(verdicts)
+        return found
 
 
 class TestKernelErrorStops(unittest.TestCase):

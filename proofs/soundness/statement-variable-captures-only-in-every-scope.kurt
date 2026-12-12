@@ -1,0 +1,22 @@
+; A statement variable of a rule may take a value with a bound variable of the rule only if every
+; occurrence of it stands in that variable's scope (a binder over it, or a `sub` for it), as `%A` in
+; "forall-elim" does (`∀ $x %A`, `sub $x $t %A`). The parameter `%F` of a `def` also stands outside every
+; binder (`sep(%F)`), and Kurt let it capture the `B` of `∃ B`: separation became Russell's paradox and
+; proved `false` (found 2026-12-12; the search and the kernel let a statement variable capture any bound
+; variable where it stands).
+load set
+prop sep 0 1
+def sep(%F)  ⇔  ∀ A ∃ B ∀ y (y ∈ B ⇔ y ∈ A ∧ sub $p y %F)     "sep"
+use sep(%F)
+const A0, a
+set A0
+prop P 0
+use a ∈ A0
+
+; separation with a condition that doesn't mention `B`: fine
+∀ A ∃ B ∀ y (y ∈ B ⇔ y ∈ A ∧ P(y))
+∀ A ∃ B ∀ y (y ∈ B ⇔ y ∈ A ∧ ¬P(y))
+
+; ... with one that does: the `B` of the condition is not the `B` of `∃ B`
+expect "ProofError" "can not derive"
+    ∀ A ∃ B ∀ y (y ∈ B ⇔ y ∈ A ∧ ¬(y ∈ B))

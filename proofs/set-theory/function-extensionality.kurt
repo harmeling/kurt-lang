@@ -25,6 +25,6 @@ f ∈ M                                 ; by "element-1-of-2" and `M = {f, g}`
 
 ; an operator is not an object: comparing two function symbols is a type error
 const h1, h2
-arity h1 1, h2 1
-expect "TypeError" "`h1` is an operator without its arguments"
+notation h1_, h2_
+expect "TypeError" "`h1_` is an operator without its arguments"
     use h1 = h2

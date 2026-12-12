@@ -13,7 +13,7 @@ expect "EvalError" "can not also be an infix operator"
 expect "EvalError" "can not also be a postfix operator"
     notation _g 82
 
-arity h 1                       ; h is a function symbol
+notation h_                     ; h is a function symbol
 expect "EvalError" "the place 0, `set h_ 0`"
     set h
 set h_ 0                         ; ... whose values are sets

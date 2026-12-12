@@ -2,7 +2,7 @@
 ; logic.kurt's "exists-cond-def" says (`∃ (sub $x $v %C) %P` is `∃ $w ((sub $x $w %C) and (sub $v $w %P))`)
 load logic, number
 prop P, Q
-arity P 1, Q 1
+notation P_, Q_
 use ∃ $y > 0 P $y
 pick c with c > 0 ∧ P c
     P c

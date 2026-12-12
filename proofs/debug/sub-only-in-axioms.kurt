@@ -2,7 +2,7 @@
 ; only stand for its own result, so write that instead
 load logic
 prop P
-arity P 1
+notation P_
 const c
 use P c
 expect "EvalError" "`sub` is only allowed in `use` and `def`"

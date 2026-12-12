@@ -5,8 +5,8 @@ load equality
 sort a c
 sort b c                         ; c ⊂ a, c ⊂ b: the diamond without a top below `any`
 const f, g
-arity f 1
-arity g 1
+notation f_
+notation g_
 a f_ 1
 b g_ 1
 const k
@@ -18,8 +18,8 @@ expect "TypeError" "used as `b`"
 sort p
 sort q
 const h1, h2
-arity h1 1
-arity h2 1
+notation h1_
+notation h2_
 p h1_ 1
 q h2_ 1
 const m

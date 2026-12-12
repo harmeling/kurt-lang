@@ -113,8 +113,9 @@ flowchart TD
    value, and no term variable of the rule may depend on it. This is the condition whose
    absence was the worst bug ever found (`doc/kurt-soundness.md` §0).
 6. **Filling in.** The values are put in *without renaming* (`k_instantiate`): a value may contain
-   a variable bound at its place only where that is meant -- a statement variable `%A` may, a term `$T` only
-   its own bound variable (`k_dependencies`). Then each `sub $x $a T` is evaluated by the kernel's
+   a variable bound at its place only where that is meant -- a statement variable `%A` one whose scope
+   holds every occurrence of `%A` (`k_statement_scopes`), a term `$T` only its own bound variable
+   (`k_dependencies`). Then each `sub $x $a T` is evaluated by the kernel's
    own capture-avoiding substitution (`k_replace`).
 7. **The conclusion is the goal**, up to renaming bound variables (`k_equal`).
 8. **The premise is covered by the facts**: each part of it is an instance of a fact, or a
@@ -229,7 +230,8 @@ use P(c)
 
 The conclusion `exists $x (P $x)` is the goal up to the name of the bound variable. The premise
 `sub $x c (P $x)` is evaluated by the kernel to `P c`, the fact of line 3. The statement variable `%A` may
-contain the bound `$x`; a term variable `$T` couldn't (§3, step 6).
+contain the bound `$x`, since both of its occurrences are in the scope of `$x` (the `∀` and the `sub`);
+a term variable `$T` couldn't (§3, step 6).
 
 ## 4. The other kinds of steps
 
@@ -269,7 +271,9 @@ With complex.kurt (`builtin i imaginary`) the computation includes exact complex
 `i` and the operations of the calculator has a value `re + im * i` with rational parts (`gaussian_value`), which `calculate`
 writes in one form (`gaussian_expr`: `5 + 5 * i`, `i * i` is `-1`), and `numeric_comparison_holds` compares them for `=` and
 `≠`. It is the same code in the search and the kernel (like the rest of the normalization, §7), and every operation of it
-is exact arithmetic on fractions; a power only with an exponent from 0 to 64, a division only by a non-zero number.
+is exact arithmetic on fractions; a power only with an exponent from 0 to 64 (and not `0 ^ 0`, which the theories leave open),
+a division only by a non-zero number. A negated comparison holds only if the comparison was computed by the same evaluator
+that finds it false (soundness §8.53).
 
 ### 4.2 `case`: n alternatives
 
@@ -500,6 +504,10 @@ A model `M` has:
   in that sort.
 - `prop` operators are relations, `=` is identity, and the calculator's operations are the real
   ones on `D_num ⊇ ℝ`.
+- a description (`builtin the description`, logic.kurt's `the`) is, for each sort `S`, a choice
+  function `ε_S` on the subsets of `D_S` (`ε_S(A) ∈ A` for a non-empty `A`, some object of `D_S`
+  for the empty one -- `D_S` is non-empty): `the x:S φ` denotes `ε_S({d ∈ D_S | φ(d)})`. Where exactly
+  one object of `D_S` satisfies `φ`, that is it, so the polymorphic rule "the" holds for every sort.
 
 An assignment `ρ` maps each variable of sort `S` to an object of `D_S`, and a variable without a
 sort to one of `D`. A formula is true in `M` iff it is true under every assignment. `∀ x:S φ` is
@@ -516,6 +524,20 @@ Two lemmas carry most of the weight:
     kernel needn't check the arguments. (For an overloaded operator the result sort is the least
     sort of the application, 8.5.)
   - A number denotes an object of `D_num`.
+  - A description `the x:S φ` denotes an object of `D_S` (`k_value_sorts` gives it the sort of its
+    variable, `k_binder_sorts`; todo 95).
+  - An application `f a` of an object `f` (no operator, no function symbol: `k_is_object_application`)
+    has no sort, so only `S = any` holds (todo 103). Its value is `f` applied as a mapping, fixed by
+    `f` and `a`: neither the sort of `f` (a set of pairs) nor a place says what it is. (Giving it the sort
+    of its place was unsound: in the ZF model, `f = {(1, {∅})}` makes `f(1) = {∅}`, and "add-zero"
+    for a real `f(1)` would give `f(1) + 0 = f(1)`, false there.) With `S f(_)` declared (`value_sorts`),
+    `f a` has the sort `S`: a constant `f` is chosen among the objects `d` with `app(d, a) ∈ D_S` for
+    every `a` -- that there is one is an assumption about the model, so `--strict` refuses the
+    declaration, as `flat`; in the ZF model of the Lean export every object is a set, so `set f(_)`
+    holds for every object there; the declaration is made before anything is said about `f`,
+    as a constant's sort --, a variable `f` ranges over them, and the kernel instantiates
+    it only with a symbol whose values have `S` or a subsort (`k_has_value_sort`). A bound variable has
+    no such sort, and a symbol defined by a `def` (`is_defined`) has the sort of its definition.
   - Without a sort, only `S = any` holds.
 - **Substitution.** `φ[x := t]` under `ρ` is `φ` under `ρ[x ↦ value of t]`, provided that the
   value is in `D_sort(x)` (checked by `k_has_sort`) and the substitution doesn't capture

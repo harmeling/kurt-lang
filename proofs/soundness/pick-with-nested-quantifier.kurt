@@ -10,7 +10,7 @@
 ; doc/kurt-soundness.md #3.3.
 load logic
 prop R
-arity R 2
+notation R__
 use exists x (forall y (R x y))
 pick c with forall y (R c y)
     true

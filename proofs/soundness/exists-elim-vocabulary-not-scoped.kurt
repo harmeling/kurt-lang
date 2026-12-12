@@ -5,7 +5,7 @@
 ; to the block as the witness `y` itself. See doc/kurt-soundness.md.
 load logic
 prop Q, P
-arity Q 1
+notation Q_
 use exists x Q x
 sandbox                ; `use` is only allowed at the top level, or in a `sandbox`
     pick y with Q y

@@ -21,7 +21,7 @@ expect "ProofError"
 
 ; `0 * x` is `0`, and `1 * x` is `x`
 const P
-arity P 1
+notation P_
 use P x
 expect "ProofError"
     P (0 * x)

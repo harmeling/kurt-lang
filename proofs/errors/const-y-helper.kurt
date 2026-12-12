@@ -1,5 +1,5 @@
 ; for no-crashes.kurt: a file that exports a constant `y`
 prop P
-arity P 1
+notation P_
 const y
 use P y   "P-y"

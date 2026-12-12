@@ -1,0 +1,70 @@
+; term-induction-names.kurt -- induction over terms with a binder of Kurt, opened with a name (todo 118,
+; doc/kurt-current-limits.md §2.6). The terms: `leaf`, a name `v n` (`n` of the sort `nm` of names),
+; `ap M N`, and `lam x M` with `lam` a binder of Kurt. The obvious induction axiom, a case
+; `∀ x ∀ M (A(M) ⇒ A(lam x M))`, proves `false` (kurt-current-limits §2.5: its `M` doesn't depend on
+; `x`); a case that opens the body with any term is false too (`open (lam x x) y` is `y`, so the case
+; for `lam x x` holds for every A). Here the `lam` case is over the lam-terms `L` themselves, first-order,
+; and opens `L` only with a name: "for every name n, A(open L (v n))" -- a term smaller than `L`.
+;
+; Sound by induction on the size, in the model of the closed terms (up to renaming of bound
+; variables): `lam x M` is the term that binds x in M, `open (lam x M) t` is M with t for x, `lamterm`
+; holds of the lam-terms, and `open L (v n)` has the size of the body when `L` is a lam-term.
+; Usable: below, "every term is of one of the four kinds" is proved for all terms with it.
+load propositional, equality, logic
+sort nm, tm
+arity v 1, ap 2, lam 2, open 2
+prop lamterm 0
+arity lamterm 1
+binder lam
+const leaf, v, ap, open, lamterm
+tm leaf
+tm v_ 0
+nm v_ 1
+tm ap__ 0 1 2
+tm open__ 0 1 2
+tm lamterm_ 1
+var M, N
+tm M, N
+
+use open (lam $x M) $y = sub $x $y M                     "open"
+use lamterm (lam $x M)                                   "lamterm"
+
+use (sub $s leaf %A) ∧ (∀ n sub $s (v n) %A) ∧ (∀ P ∀ Q ((sub $s P %A) ∧ (sub $s Q %A) ⇒ sub $s (ap P Q) %A)) ∧ (∀ L ((lamterm L) ∧ (∀ n sub $s (open L (v n)) %A) ⇒ sub $s L %A))  ⇒  ∀ $t sub $s $t %A   "ind"
+
+; every term is one of the four kinds -- a theorem about all terms, by "ind"
+def kind($t)  ⇔  $t = leaf ∨ (∃ n ($t = v n)) ∨ (∃ P ∃ Q ($t = ap P Q)) ∨ lamterm $t     "kind"
+show ∀ t kind(t)
+proof
+    leaf = leaf
+    leaf = leaf ∨ (∃ n (leaf = v n)) ∨ (∃ P ∃ Q (leaf = ap P Q)) ∨ lamterm leaf
+    kind(leaf)
+    let n
+        v n = v n
+        ∃ m (v n = v m)
+        v n = leaf ∨ (∃ m (v n = v m)) ∨ (∃ P ∃ Q (v n = ap P Q)) ∨ lamterm (v n)
+        kind(v n)
+    ∀ n kind(v n)
+    let P, Q
+        assume kind(P) ∧ kind(Q)
+            ap P Q = ap P Q
+            ∃ Q2 (ap P Q = ap P Q2)
+            ∃ P2 ∃ Q2 (ap P Q = ap P2 Q2)
+            ap P Q = leaf ∨ (∃ m (ap P Q = v m)) ∨ (∃ P2 ∃ Q2 (ap P Q = ap P2 Q2)) ∨ lamterm (ap P Q)
+            kind(ap P Q)
+    ∀ P ∀ Q (kind(P) ∧ kind(Q) ⇒ kind(ap P Q))
+    let L
+        assume lamterm L ∧ ∀ n kind(open L (v n))
+            lamterm L
+            L = leaf ∨ (∃ m (L = v m)) ∨ (∃ P ∃ Q (L = ap P Q)) ∨ lamterm L
+            kind(L)
+    ∀ L (lamterm L ∧ ∀ n kind(open L (v n)) ⇒ kind(L))
+    kind(leaf) ∧ ∀ n kind(v n) ∧ (∀ P ∀ Q (kind(P) ∧ kind(Q) ⇒ kind(ap P Q))) ∧ (∀ L (lamterm L ∧ ∀ n kind(open L (v n)) ⇒ kind(L)))
+    ∀ t kind(t)                                                                  ; ind
+qed
+
+; The attack of kurt-current-limits §2.5 doesn't go through: "every lam-term is a constant function"
+; would need, in the `lam` case, that a lam-term `L` is `lam z c` -- but `lamterm L` says nothing of
+; the shape of `L` (its inversion, `lamterm L ⇒ ∃ x ∃ M (L = lam x M)`, would need an `M` that depends
+; on `x`: no formula), and the hypothesis for the names doesn't give it either.
+expect "ProofError"
+    lam y y = leaf ∨ (∃ m (lam y y = v m)) ∨ (∃ P ∃ Q (lam y y = ap P Q)) ∨ (∃ c (lam y y = lam z c))

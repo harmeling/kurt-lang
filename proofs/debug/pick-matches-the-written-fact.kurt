@@ -18,7 +18,7 @@ qed
 ; for a moment on 2026-10-15, the kernel refused (the "false rejection" of todo 48 was a right one)
 var x
 const R
-arity R 2
+notation R__
 prop R__ 0
 use ∃ z (R z x)
 expect "ProofError" "can not find an existential formula that matches the `pick`"

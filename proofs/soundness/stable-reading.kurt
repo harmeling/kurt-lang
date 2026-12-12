@@ -7,7 +7,7 @@ load natural
 const P, Q
 prop Q
 prop P
-arity P 1
+notation P_
 use (∀ x (P x)) ⇒ Q                 ; `x` over all objects: `P`'s place has no sort
 use P 1
 use P {1}                           ; (the place still takes every object)
