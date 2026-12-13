@@ -8,8 +8,8 @@ This is a reference for the current behaviour of Kurt: what each keyword
 does, what the grammar allows, and what is and isn't checked. It describes
 things as they are, not as they're planned to become. The logic itself -- which symbols are variables,
 when a line follows, what a block proves, what crosses a file boundary, who may postulate -- is
-specified in `kurt-spec.md`, short and normative. To actually learn Kurt hands-on, start with
-`keywords/00-true.kurt` and work through the numbered lessons instead; this
+specified in `kurt-spec.md`, short and normative. To learn Kurt hands-on, start with the tutorial,
+`tutorial/00-check-a-proof-file.kurt`, or the keyword lessons, `keywords/00-true.kurt`, instead; this
 document is for looking things up once you already know roughly what you're
 looking for.
 
@@ -19,41 +19,49 @@ the source.
 
 ## 0. The goal of Kurt
 
-Lean, Isabelle, Coq, Mizar, Metamath and others exist to formalize
-substantial mathematics: large libraries, strong automation, decades of
-engineering behind each. Kurt isn't trying to do that, and measured against
-that goal it looks small. It was designed for a
-different goal: a student learning to prove things should get the same
-fast, specific, automatic feedback that a test suite gives someone learning
-to program. A proof is a text a person can read -- one claim per line, no
-tactics or rule names to learn, and each line carries the reason the checker
-found for it, immediately.
+People who write programs can run their code and find out within seconds whether it does what
+they meant. A proof on paper lacks this loop: a reader checks it, often days later. Proof
+assistants give immediate feedback, but the proofs they check are often hard to read. Kurt is a
+proof language in which a proof is readable, structured and checked at the same time. Each line
+states one claim. Blocks for assumptions, cases, arbitrary objects and witnesses are indented, so
+the structure of the argument is visible on the page. Kurt checks every line and says why it
+holds, or which premise is missing. There are no tactics or rule names to learn: Kurt finds the
+rules in the theories the proof loads.
 
-That goal is also why Kurt's search only ever finds and reports *one*
-inference step per line (§6.1), rather than letting a tactic or an automated
-solver jump from premises to a conclusion in one call. A tactic that closes
-a goal in one step can save real work, but it also hides the steps it took
--- the file does not contain them for a reader to check. Writing out every
-single step is slower, and that's the point: it's the same discipline as
-refusing to write "clearly" or "trivially" or "obviously" in a proof on paper, and
-it's where whatever understanding a proof is supposed to produce actually
-happens. Kurt is built to make that slower way of proving the easy, checked
-default, not an inefficiency to automate away later.
+Kurt is made for the reader of a proof, whether the proof comes from a person or a machine. As
+machines get better at finding proofs, it matters more that people can read and understand them,
+one step at a time. A checker that only answers *accepted* says that a claim holds, not why. Kurt's
+output explains the proof line by line, and `--foundation` (§1) says on what a theorem rests: its
+axioms, definitions, admitted steps and computed steps. Whoever writes proofs, or learns to write
+them, gets the feedback that tests give to programmers. The message for a failed line names the
+rules that came closest and their missing premises. It tells the writer what to add next, a person
+or an AI agent alike (most of the larger proofs in `proofs/classics/` and `proofs/mafi1/` were
+written by agents this way).
 
-The price is real and stays real: no large library of already-formalized
-mathematics, and limited automation. The kernel itself (`doc/kurt-kernel.md`
-§7) is independent of the *search's reasoning* -- unification, substitution,
-alpha-equivalence and binder handling are separately implemented in the
-kernel and cross-tested against the search's versions -- but both still call
-the same parser, and the same `flat`/`sym`/`calc` rules for when two terms
-count as equal. A bug in either of those would fool the search and the
-kernel identically, which the kernel's own independent checks can't catch.
-Metamath's and HOL Light's kernels keep that part inside (or checked by)
-their own minimal trusted core instead, so it isn't shared with whatever
-found the proof. That trade was made for the teaching goal above, not as a
-stage on the way to becoming a system like those. Whether the same
-readability also matters for proofs a language model produces, which a
-person still has to understand, is a separate, open question.
+Lean, Isabelle, Coq, Mizar, Metamath and others exist to formalize substantial mathematics: large
+libraries, strong automation, decades of engineering behind each. Kurt does not compete with them
+on that, and measured against that goal it looks small. Its goal is the readable proof.
+
+That goal is why Kurt's search finds and reports *one* inference step per line (§6.1), rather than
+letting a tactic or an automated solver jump from premises to a conclusion in one call. A tactic
+that closes a goal in one step can save real work, but the file does not contain the steps it took
+for a reader to check. One step need not be a small step: a lemma, proved earlier or stated with
+`use`, makes a long argument a single step. So the writer chooses how much detail a proof shows
+(`proofs/classics/infinitely-many-primes-short.kurt` is Euclid's proof at the length of the proof on
+paper). What Kurt rules out is a step that the file does not show. It is the discipline of refusing
+to write "clearly" or "obviously" in a proof on paper, made the checked default.
+
+The price is real and stays real: no large library of already-formalized mathematics, and limited
+automation. The kernel itself (`doc/kurt-kernel.md` §7) is independent of the *search's reasoning*.
+Unification, substitution, alpha-equivalence and binder handling are separately implemented in the
+kernel and cross-tested against the search's versions. But both still call the same parser, and
+the same `flat`/`sym`/`calc` rules for when two terms count as equal. A bug in either of those would
+fool the search and the kernel identically, which the kernel's own independent checks can't catch.
+Metamath's and HOL Light's kernels keep that part inside (or checked by) their own minimal trusted
+core instead, so it isn't shared with whatever found the proof. Kurt traded this for a checker
+whose logic, grammar and notation are readable `.kurt` files, not as a stage on the way to becoming
+a system like those. The export to Lean (`--lean`, §1) is an independent check of a whole proof
+from outside.
 
 ### 0.1 Where Kurt goes beyond many-sorted first-order logic
 
@@ -88,7 +96,7 @@ lists what was added). *Alternative:* every symbol declared with its sort before
 
 **Binders with conditions, lists and a binding power (§4.4).** `∀ x > 0 P`, `∃ x ∈ A, y ∈ B P`,
 `sum k (1, n) f(k)`; `binder SYMBOL POWER` says how far the body reaches, `nested` that a list of variables
-nests. *Use:* the notation of the lecture, and the same for `sum`, `lim`, `integral`, `{x ∈ A | P}`. *Pro:*
+nests. *Use:* the notation of mathematics on paper, and the same for `sum`, `lim`, `integral`, `{x ∈ A | P}`. *Pro:*
 conditioned quantifiers have rules of their own (`∀ x > 0`), so a step is not "unfold the condition, then
 instantiate". *Con:* each binder's rules are axioms of its theory (the audit lists them); the condition
 syntax is a convention the parser must agree on with the kernel (it does, one implementation). *Alternative:*
@@ -128,12 +136,12 @@ and instantiated per structure (Isabelle's locales, Lean's structures and type c
 object; binders range over terms; there is no choice operator (ε), and the one description operator, logic.kurt's
 `the x P(x)`, says something only where exactly one x has P(x) (§4.4). *Use:* the logic stays
 first-order. *Pro:* every step is a fact about objects, and the soundness argument stays short. *Con:*
-no `Prop`-valued functions, no `if P then a else b`, no `ε`; some proofs of the lecture need a theory
+no `Prop`-valued functions, no `if P then a else b`, no `ε`; some proofs on paper need a theory
 (the characteristic function by cases). *Alternative:* the higher-order encodings (`proofs/logic-encodings/`).
 
 **Partial functions are total (`a / 0`).** `a / 0` is some object, and the rules carry the conditions:
 `b ≠ 0 ⇒ (a / b) * b = a`. *Pro:* no sort of the nonzero numbers, no hidden assumption (as in Lean).
-*Con:* `1 / 0` is some number that nothing is known about, and a student who forgets the condition finds the rule does not
+*Con:* `1 / 0` is some number that nothing is known about, and a writer who forgets the condition finds the rule does not
 apply -- the failure explanation says which condition is missing. *Alternative:* a sort of nonzero numbers, or
 a guard in every term.
 
@@ -146,13 +154,13 @@ introduced by its equations as `use` axioms in a theory, with a Lean proof or as
 **Natural-deduction blocks and chains (§9, §4.6).** `assume`, `case`, `let`, `pick`, `proof`/`qed`
 mirror the rules of natural deduction; a chain `a = b`, `  < c` is a calculation. *Use:* a proof is
 laid out the way a person writes it. *Pro:* the indentation is the structure; a block closed wrongly is a
-layout error. *Con:* the layout is part of the syntax (a student must learn it), and a statement that
+layout error. *Con:* the layout is part of the syntax (a writer must learn it), and a statement that
 runs over several lines needs an open bracket or an operator at the end of the line (§2.1). *Alternative:*
 a linear list of formulas with line numbers and justifications.
 
 **Search with a certificate for each step (`derive_expr`, `kernel_verify`; `doc/kurt-kernel.md`).** The
 search finds *one* step per line and the kernel checks it again without search; a step it rejects stops
-the file. *Use:* immediate feedback for a student without trusting the search. *Pro:* the trusted part
+the file. *Use:* immediate feedback for each line without trusting the search. *Pro:* the trusted part
 is small (kernel plus parser), and the failure explanation can use the search freely. *Con:* a second
 implementation of unification, substitution and alpha-equivalence has to be kept in step with the
 search (the differential run and the fuzzer exist for that), and a single step is all the search
@@ -160,7 +168,7 @@ offers (no tactics; deliberate, §0). *Alternative:* tactics and a proof term, a
 
 **Theories are files (`load`, `local`, §8).** Rules, grammar, sorts and notation live in `.kurt` files
 that a proof loads; only labelled facts and the symbols they need cross a file boundary. *Pro:* the logic
-is data, a student can read and change it, and no theory is built into the program. *Con:* no
+is data, a reader can open, read and change it, and no theory is built into the program. *Con:* no
 namespaces (§11.2), so the syntax of a symbol is declared by one file only (another file may add
 signatures, as complex.kurt does for `+`); the load time of a theory is a cost for
 every file that uses it (`load number` takes a few seconds). *Alternative:* a built-in library with fixed names.
@@ -169,7 +177,7 @@ every file that uses it (`load number` takes a few seconds). *Alternative:* a bu
 admitted visibly and every report lists it; an `expect "ProofError"` checks that an error happens; each
 fact reports what it rests on. *Pro:* an unfinished proof can not pass for a finished one; a rule of
 the checker has a regression test written in Kurt. *Con:* a `todo` is a hole the whole file depends on
-until it is filled; nothing prevents a student from leaving one (the grader counts them). *Alternative:*
+until it is filled; nothing prevents a writer from leaving one (every report and `--foundation` list them, and `--strict` counts them). *Alternative:*
 `sorry` that only a warning shows.
 
 **Budgets (§1).** The search for a line has a time budget (60 s on the command line, 30 s in the editors);
@@ -215,7 +223,7 @@ checker alone.
 
 **In the browser:** the playground, [www.kurt-lang.org](https://www.kurt-lang.org), runs the same
 Kurt, checked as you type, with the tutorial, the keyword lessons, the exercises, the theories and
-the proofs of a lecture in its menus. A link can open one of these files:
+the proofs of a lecture (mafi1) and of the paper (classics, natural numbers, analysis) in its menus. A link can open one of these files:
 `https://www.kurt-lang.org/#file=` followed by its path in the playground, e.g.
 `#file=exercises/01-knights-and-knaves/2-two-islanders.kurt`,
 `#file=tutorial/02-prove-an-implication.kurt` or `#file=theories/set.kurt` (`&line=12` after it: at that line); it shows the
@@ -237,7 +245,7 @@ session don't affect the exit code either.
 it goes on after an error in the checked file, so it finds all errors that don't depend on each
 other; each is printed when it is found, the lines after it get their reasons as usual, and the
 file ends with `Proof not checked: N errors.` (exit code `1`). To go on, Kurt does internally
-what a student would do to get past the error -- the file isn't changed:
+what a writer would do to get past the error -- the file isn't changed:
 
 - a formula that can't be derived is admitted, as `todo` would (so the lines that use it don't
   fail because of it);
@@ -446,7 +454,7 @@ is *established, relative to* these axioms and definitions; one with a `todo` (o
 `--all-errors`, a line admitted after an error) is *accepted relative to* it. The class of a fact
 stays what it is (§6.3.1): `use` is an axiom, also where it could be proved. After the facts, the
 reverse: each postulate with the facts that rest on it -- for a change of an axiom, this is who is
-affected. For a teacher choosing a trusted set of theories: which `use`s a theorem really needs.
+affected. For whoever chooses a trusted set of theories (a reviewer, a teacher): which `use`s a theorem really needs.
 `kurt --foundation LABEL foo.kurt` (or `kurt foo.kurt --foundation LABEL`) shows one fact, found by its
 label or its line: a theorem with what it rests on, an axiom, definition or `todo` with the facts of the
 file resting on it. In an editor (`kurt --lsp`), the hover of a theorem at the top level says it in
@@ -936,7 +944,7 @@ form: a sort in front of the list, no places (`real x 0` is the sort line of §5
   (`sum $i ($a, $b) $T`; doc/kurt-soundness.md §8.10).
 
 The alternative -- variables only with a sigil, no `var` -- was weighed and
-rejected: it would make the theories and lecture notes uglier for a tidiness
+rejected: it would make the theories and the proofs uglier for a tidiness
 that the warning and the `; schema:` output already give.
 
 **The sigils, in one place.** A variable written with a sigil is a variable by its name alone,
@@ -1840,7 +1848,7 @@ it gave to the file's symbols do, as sorts do. `default` alone names the one in 
 is the same as none: a symbol without a sort is any object anyway, and a constant gets its sort at
 its first sorted use. number.kurt,
 natural.kurt, divisibility.kurt, interval.kurt and the analysis theories have `default real`; set.kurt,
-group.kurt, field.kurt and vectorspace.kurt have none (their symbols are over all objects). A student's file has none, unless it wants one: after `default real`, every
+group.kurt, field.kurt and vectorspace.kurt have none (their symbols are over all objects). A proof file has none, unless it wants one: after `default real`, every
 symbol that has no other sort is a number. "No other sort" includes what the line itself says: in
 `use A = {n ∈ Nat | n > 2}` the other side of `=` is a set, so a new `A` is a set there, not a
 number (`proofs/soundness/default-yields-to-equality.kurt`).
