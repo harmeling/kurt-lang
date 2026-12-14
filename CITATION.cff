@@ -3,9 +3,10 @@ message: "If you use Kurt, please cite it as below."
 type: software
 title: "Kurt: a proof language with an automatic checker"
 abstract: >-
-  Kurt is a programming language for writing mathematical proofs in a form close to how people
-  write them, and a checker that tells you immediately, line by line, whether each step follows.
-  It is meant for students learning to prove things.
+  Kurt is a proof language in which a proof is readable, structured and automatically checked.
+  Each line states one claim. Kurt checks every line and says why it holds, or which premise is
+  missing. The rules of logic and mathematics are plain-text theory files written in Kurt. Kurt is
+  made for the reader of a proof, whether the proof comes from a person or a machine.
 authors:
   - family-names: Harmeling
     given-names: Stefan

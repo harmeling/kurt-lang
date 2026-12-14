@@ -1394,7 +1394,7 @@ packaged theories. What they found, and what was fixed (each with its regression
   digits, and a longer literal is a `ScanError`. Not a soundness bug, but a misreading: `^` was
   left-associative and weaker than the prefix `-` (`- 2 ^ 2` was `4`); now `notation _^_ 75 74` and
   `notation -_ 72`. (`powers-and-big-numbers.kurt`)
-- Crashes (a Python traceback instead of an error; not unsound, but a student can't tell): a chain
+- Crashes (a Python traceback instead of an error; not unsound, but a user can't tell): a chain
   continuation with more after it (`  < b = c`), a line at a chain's indentation that didn't
   continue it (the next dedent then closed one block too many -- also a chain continuing a
   block-opening line), several `pick`s on one line, `local` at the start of a line, an operator
@@ -1998,7 +1998,7 @@ Decided (the author, 2026-10-19): one reading, *a binder without a sort is over 
 removed `term`. Implemented (the `term` parts are gone with it):
 
 - `binder_node_sorts` reads such a binder as `any` (`ANY_SORTS`), and the kernel's `k_binder_sorts`
-  reads it through the same function. A student's inner `∀ x (x ∈ A ⇔ x ∈ B)` now meets
+  reads it through the same function. A proof's inner `∀ x (x ∈ A ⇔ x ∈ B)` now meets
   "extensionality" without `default any`, and the witness of `∃ x` without a sort is any object.
 - `term` constrains: a variable declared `term z` takes only a value of `term` (`variable_sorts`
   keeps it). A variable or a block's constant without a sort (`stands_for_any_object`) stands for
