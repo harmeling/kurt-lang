@@ -8,6 +8,22 @@ so the structure of the argument is visible on the page. Kurt checks every line 
 holds, or which premise is missing. You don't write the reasons and need no tactics: Kurt finds
 the rules in the theories the proof loads.
 
+The paper [arXiv:2612.20362](https://arxiv.org/abs/2612.20362) introduces the language and its
+design. When you use Kurt in your work, please [cite the paper](#how-to-cite).
+
+To have an AI agent explain Kurt to you, give it this prompt:
+
+```
+Explain Kurt, the proof language, to me. Read the paper
+https://arxiv.org/abs/2612.20362 and the repository
+https://github.com/harmeling/kurt-lang (README.md and llms.txt first,
+doc/kurt-ref.md for details). Tell me what Kurt is for, show a short
+Kurt proof and explain it line by line, how Kurt checks a proof and why
+the check can be trusted, and how Kurt differs from proof assistants
+such as Lean or Isabelle. End with how I can try it myself. Rely on
+these sources, and say when they don't answer a question.
+```
+
 As machines get better at finding proofs, it matters more that people can read and understand
 them, one step at a time. Kurt is made for this reader, whether the proof comes from a person or a
 machine. Whoever writes proofs, or learns to write them, gets the feedback that tests give to
@@ -261,7 +277,25 @@ running. When you compare unexpected behavior with someone else, it tells you wh
 same code. The commands `sha256sum kurt.py` (Linux), `shasum -a 256 kurt.py` (macOS) and
 `Get-FileHash kurt.py` (PowerShell) compute it. Their first 12 characters are the ones Kurt prints.
 
+## How to cite
+
+When you use Kurt in your work, please cite the paper:
+
+```bibtex
+@misc{harmeling2026kurt,
+  author        = {Stefan Harmeling},
+  title         = {Kurt Proof Language: Made for Human Understanding and Automated Checking, with Ten Open Problems},
+  year          = {2026},
+  eprint        = {2612.20362},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.LO},
+  url           = {https://arxiv.org/abs/2612.20362}
+}
+```
+
+GitHub's "Cite this repository" button gives the same from `CITATION.cff`.
+
 ## License
 
-[MIT](./LICENSE) © 2016-2026 Stefan Harmeling. When you use or cite Kurt, please link back to
-this repository. A star on GitHub is also welcome.
+[MIT](./LICENSE) © 2016-2026 Stefan Harmeling. When you use Kurt, please cite the paper as above and link back
+to this repository. A star on GitHub is also welcome.

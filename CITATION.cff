@@ -1,5 +1,5 @@
 cff-version: 1.2.0
-message: "If you use Kurt, please cite it as below."
+message: "If you use Kurt, please cite the paper below."
 type: software
 title: "Kurt: a proof language with an automatic checker"
 abstract: >-
@@ -16,6 +16,21 @@ date-released: 2026-12-12
 license: MIT
 url: "https://www.kurt-lang.org"
 repository-code: "https://github.com/harmeling/kurt-lang"
+preferred-citation:
+  type: article
+  title: "Kurt Proof Language: Made for Human Understanding and Automated Checking, with Ten Open Problems"
+  authors:
+    - family-names: Harmeling
+      given-names: Stefan
+      affiliation: TU Dortmund
+  year: 2026
+  journal: "arXiv preprint"
+  url: "https://arxiv.org/abs/2612.20362"
+  identifiers:
+    - type: doi
+      value: "10.48550/arXiv.2612.20362"
+    - type: other
+      value: "arXiv:2612.20362"
 keywords:
   - proof checker
   - logic

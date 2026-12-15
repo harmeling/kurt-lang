@@ -1,9 +1,10 @@
 # Kurt
 
-> Kurt is a small proof language with an automatic checker, for students learning to write
-> mathematical proofs. A proof is a text file (`.kurt`) of claims, one per line, with indented
-> blocks (`assume`, `let`, `pick`, `case`, `proof`); Kurt checks each line and prints why it
-> holds. The implementation is one dependency-free Python file, `src/kurt/kurt.py`.
+> Kurt is a proof language in which a proof is readable, structured and automatically checked.
+> A proof is a text file (`.kurt`) of claims, one per line, with indented blocks (`assume`, `let`,
+> `pick`, `case`, `proof`). Kurt checks each line and says why it holds, or which premise is
+> missing. Kurt is made for the reader of a proof, whether the proof comes from a person or a
+> machine. The implementation is one dependency-free Python file, `src/kurt/kurt.py`.
 
 Writing Kurt proofs, the essentials:
 
@@ -14,14 +15,16 @@ Writing Kurt proofs, the essentials:
   `interval`, `complex`, `analysis`, `continuity`, `sequences`, `derivative`, `integral`, `finite`,
   `group`, `field`, `vectorspace`, `matrix`, `modal`, `lambda`. A symbol is declared by one file only,
   so some can't be loaded together (`number` and `field`, `propositional` and `modal`).
-- `use F "label"` states an axiom; `show F` / `proof` / (indented steps) / `qed` proves a claim;
-  a plain line `F` is a claim that must follow in one step from what is there.
-- `assume A` opens a block; its last line `B` gives `A implies B` when the block closes by
-  dedenting. `let x` gives `forall x ...`, `pick c with P c` uses `exists`.
-- Check a file with `kurt FILE.kurt` (or `python -m kurt FILE.kurt`); `kurt --strict` rejects
-  axioms and `todo` outside Kurt's own theories.
+- `use F "label"` states an axiom. `show F` / `proof` / (indented steps) / `qed` proves a claim.
+  A plain line `F` is a claim that must follow in one step from what is there.
+- `assume A` opens a block. Its last line `B` gives `A implies B` when the block closes by
+  dedenting. `let x` gives `forall x ...`, and `pick c with P c` uses `exists`.
+- Check a file with `kurt FILE.kurt` (or `python -m kurt FILE.kurt`). The option `kurt --strict`
+  rejects axioms and `todo` outside Kurt's own theories.
 
-Website: https://www.kurt-lang.org (the playground, Kurt in the browser); repository: https://github.com/harmeling/kurt-lang
+- Paper: https://arxiv.org/abs/2612.20362 (the language and its design)
+- Website: https://www.kurt-lang.org (the playground, Kurt in the browser)
+- Repository: https://github.com/harmeling/kurt-lang
 
 ## Docs
 
