@@ -1,5 +1,11 @@
 # Kurt
 
+[![CI](https://github.com/harmeling/kurt-lang/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/harmeling/kurt-lang/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/kurt-lang)](https://pypi.org/project/kurt-lang/)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)](https://pypi.org/project/kurt-lang/)
+[![arXiv:2612.20362](https://img.shields.io/badge/arXiv-2612.20362-b31b1b)](https://arxiv.org/abs/2612.20362)
+[![Try it in the playground](https://img.shields.io/badge/try_it-playground-2ebe6e)](https://www.kurt-lang.org)
+
 <img src="https://raw.githubusercontent.com/harmeling/kurt-syntax/main/images/logo.svg" alt="the logo of Kurt: ⊢kurt" width="96" align="right">
 
 Kurt is a proof language in which a proof is readable, structured and automatically checked. Each
