@@ -1,6 +1,13 @@
 # The Kurt Proof Language Reference
 
-Author: Stefan Harmeling. This reference describes the current behaviour of `src/kurt/kurt.py`.
+Kurt is a proof language in which a proof is readable, structured and automatically checked. The
+paper [arXiv:2612.20362](https://arxiv.org/abs/2612.20362) introduces the language and its design.
+The code is on [GitHub](https://github.com/harmeling/kurt-lang). The
+[playground](https://www.kurt-lang.org) runs Kurt in the browser, without installing anything.
+
+This reference was written by AI coding agents (Anthropic's Claude, in Claude Code) at the direction of
+Stefan Harmeling, the author of Kurt. He reviews the changes but has not checked every line. The reference
+describes the current behaviour of `src/kurt/kurt.py`.
 
 ---
 

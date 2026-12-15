@@ -35,8 +35,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 GITHUB = 'https://github.com/harmeling/kurt-lang/'
-SITE_URL = 'https://harmeling.github.io/kurt-web/reference/'
-PLAYGROUND_URL = 'https://harmeling.github.io/kurt-web/'
+SITE_URL = 'https://www.kurt-lang.org/reference/'
+PLAYGROUND_URL = 'https://www.kurt-lang.org/'
+PAPER_URL = 'https://arxiv.org/abs/2612.20362'
 PRIVATE = ('dev/', 'CLAUDE.md', '.claude/')       # not in the public repository (scripts/publish-public.sh)
 
 TOP = re.compile(r'^## (\d+)\. (.+?)\s*$')
@@ -276,14 +277,14 @@ def mkdocs_config(pages: list[Page], version: str, site_url: str, hook: Path) ->
     return {
         'site_name': f'Kurt {version} Reference',
         'site_url': site_url,
-        'site_description': 'The reference of Kurt, a proof language for students',
+        'site_description': 'The reference of Kurt, a proof language in which a proof is readable, structured and automatically checked',
         'repo_url': 'https://github.com/harmeling/kurt-lang',
         'repo_name': 'harmeling/kurt-lang',
         'edit_uri': '',
         'docs_dir': 'docs',
         'use_directory_urls': True,
         'nav': [{('Start' if p.number is None else p.title.replace('`', '')): p.file} for p in pages]
-               + [{'Playground': PLAYGROUND_URL}],
+               + [{'Playground': PLAYGROUND_URL}, {'Paper': PAPER_URL}],
         'theme': {
             'name': 'material',
             'font': False,                       # no Google Fonts: the system's fonts, nothing from elsewhere

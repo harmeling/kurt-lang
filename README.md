@@ -47,7 +47,7 @@ turns a link back into a file. Section 1 of the reference describes both kinds o
 
 The reference describes the whole language in one place: [`doc/kurt-ref.md`](doc/kurt-ref.md). It
 is also a website with a search and a page per section,
-[harmeling.github.io/kurt-web/reference](https://harmeling.github.io/kurt-web/reference/).
+[www.kurt-lang.org/reference](https://www.kurt-lang.org/reference/).
 
 ## A first proof
 
@@ -172,7 +172,7 @@ time. For checks in parallel, use several processes.
   relations, groups, induction, limits and calculus. Each exercise loads the scene of its topic and
   leaves the proofs to do. The script `scripts/grade_exercise.py` grades a solution.
 - [`doc/kurt-ref.md`](doc/kurt-ref.md) is the language reference. It is also a website with a search
-  and a page per section, <https://harmeling.github.io/kurt-web/reference/>, next to the playground.
+  and a page per section, <https://www.kurt-lang.org/reference/>, next to the playground.
 - [`doc/kurt-spec.md`](doc/kurt-spec.md) specifies the logic: variables, the step relation, the
   rules of the blocks, definitions, files, trust and the kernel.
 - [`doc/kurt-soundness.md`](doc/kurt-soundness.md) says what the checker's correctness rests on,
