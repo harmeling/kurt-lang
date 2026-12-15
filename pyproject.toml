@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "kurt-lang"
 dynamic = ["version"]     # from `version` in src/kurt/kurt.py
-description = "Kurt: a programming language for mathematical proofs close to how humans write them, checked automatically."
+description = "Kurt: a proof language in which a proof is readable, structured and automatically checked."
 authors = [ { name = "Stefan Harmeling", email = "stefan.harmeling@cs.tu-dortmund.de" } ]
 readme = "README.md"
 license = { file = "LICENSE" }

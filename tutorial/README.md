@@ -1,9 +1,8 @@
 # The Kurt tutorial
 
-Task by task, one lesson each: "How do I prove an implication?", "How do I introduce a universal
-quantifier?", or "Why did this step fail?" Every lesson is a Kurt file: run it
-(`kurt 02-prove-an-implication.kurt`), change it, run it again. (It used to be the cookbook,
-a document that is gone.)
+The tutorial answers one task per lesson, such as "How do I prove an implication?", "How do I
+introduce a universal quantifier?" or "Why did this step fail?" Every lesson is a Kurt file. Run it
+with `kurt 02-prove-an-implication.kurt`, change it and run it again.
 
 - [`00-check-a-proof-file.kurt`](00-check-a-proof-file.kurt): Check a proof file
 - [`01-apply-an-implication-modus-ponens.kurt`](01-apply-an-implication-modus-ponens.kurt): Apply an implication: modus ponens
@@ -39,21 +38,26 @@ a document that is gone.)
 - [`29a-intervals-and-progressions.kurt`](29a-intervals-and-progressions.kurt): The numbers between two numbers: `Icc a b`, `Ioo a b`, and `{a, ..., c}`
 - [`30-prove-in-a-category.kurt`](30-prove-in-a-category.kurt): Prove in a category: the axioms, and an inverse is unique
 
-The lessons of [`keywords/`](../keywords/) explain Kurt's keywords and ideas one by one, and
-[`doc/kurt-ref.md`](../doc/kurt-ref.md) is the complete language reference. More examples:
+The lessons of [`keywords/`](../keywords/) explain Kurt's keywords and ideas one by one. The file
+[`doc/kurt-ref.md`](../doc/kurt-ref.md) is the complete language reference. The directory `proofs/`
+has more examples:
 
-- `proofs/natural-deduction/`: implication, negation, cases, quantifiers, and equality.
-- `proofs/arithmetic/`: calculation, algebraic rewriting, order, exponents, and factorial.
+- `proofs/natural-deduction/`: implication, negation, cases, quantifiers and equality.
+- `proofs/arithmetic/`: calculation, algebraic rewriting, order, exponents and factorial.
 - `proofs/natural-numbers/`: induction, Peano-style examples, √2 is irrational.
-- `proofs/set-theory/`: membership, products, powersets, tuples, and mappings.
+- `proofs/set-theory/`: membership, products, powersets, tuples and mappings.
 - `proofs/analysis/`: maxima, suprema, epsilon-delta limits, limit laws, continuity, derivatives,
   integrals, sequences and series.
 - `proofs/linear-algebra/`: groups, injective maps, matrix literals, Cauchy-Schwarz.
 - `proofs/mafi1/`: the proofs of a linear algebra lecture.
-- `proofs/lambda-calculus/`: typing, evaluation, preservation, and confluence of lambda terms.
-- `proofs/modal-logic/`: necessitation, K, T, and the dualities of `□` and `◇`.
+- `proofs/lambda-calculus/`: typing, evaluation, preservation and confluence of lambda terms.
+- `proofs/modal-logic/`: necessitation, K, T and the dualities of `□` and `◇`.
 - `proofs/logic-encodings/`: logics written as object terms: a sequent calculus, ordered resources.
 - `proofs/complex/`: the complex numbers, powers and the modulus.
 - `proofs/classics/`: Cantor, infinitely many primes, the intermediate value theorem, Knaster-Tarski,
   Lagrange, Church-Rosser.
 - `proofs/soundness/`: adversarial examples showing what Kurt must reject.
+
+Each of these proof files is also a test of Kurt, so every example checks with the current version.
+The directory `proofs/soundness/` is different from the others: its files show proofs that Kurt
+must reject.
