@@ -14,14 +14,9 @@ design. When you use Kurt in your work, please [cite the paper](#how-to-cite).
 To have an AI agent explain Kurt to you, give it this prompt:
 
 ```
-Explain Kurt, the proof language, to me. Read the paper
-https://arxiv.org/abs/2612.20362 and the repository
-https://github.com/harmeling/kurt-lang (README.md and llms.txt first,
-doc/kurt-ref.md for details). Tell me what Kurt is for, show a short
-Kurt proof and explain it line by line, how Kurt checks a proof and why
-the check can be trusted, and how Kurt differs from proof assistants
-such as Lean or Isabelle. End with how I can try it myself. Rely on
-these sources, and say when they don't answer a question.
+Read https://raw.githubusercontent.com/harmeling/kurt-lang/main/README.md
+and explain Kurt to me. If you need details, read
+https://raw.githubusercontent.com/harmeling/kurt-lang/main/doc/kurt-ref.md
 ```
 
 As machines get better at finding proofs, it matters more that people can read and understand
