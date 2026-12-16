@@ -278,6 +278,15 @@ running. When you compare unexpected behavior with someone else, it tells you wh
 same code. The commands `sha256sum kurt.py` (Linux), `shasum -a 256 kurt.py` (macOS) and
 `Get-FileHash kurt.py` (PowerShell) compute it. Their first 12 characters are the ones Kurt prints.
 
+## News
+
+New versions of Kurt and other news appear on GitHub. To get them by e-mail,
+[watch the repository](https://github.com/harmeling/kurt-lang/subscription), choose *Custom* and tick *Releases* for each new
+version with its changes, or *Discussions* for the [announcements](https://github.com/harmeling/kurt-lang/discussions/categories/announcements).
+Without a GitHub account, a feed reader can follow the feeds of the [releases](https://github.com/harmeling/kurt-lang/releases.atom)
+and of the [announcements](https://github.com/harmeling/kurt-lang/discussions/categories/announcements.atom). Questions and ideas are
+welcome in the discussions. A bug belongs in the [issues](https://github.com/harmeling/kurt-lang/issues).
+
 ## How to cite
 
 When you use Kurt in your work, please cite the paper:
